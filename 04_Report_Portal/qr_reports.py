@@ -17,6 +17,7 @@ from onhire_record import AGE_FIELDS, age_fields, display_name_order, unconfirme
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
 from qr_identity import matched_pairs
 from qr_store_activity import summarise as summarise_store_activity
+from worker_shifts import last_issue_evidence
 
 
 @lru_cache(maxsize=12)
@@ -115,7 +116,35 @@ def _hires(records, rental_as_at, assigned=None):
             for name, items in sorted(by_type.items(), key=lambda p: p[0].casefold())]
 
 
-def _return_groups(hires, assigned):
+def _worker_shift(data, hires, movements, roster_rows=()):
+    """Only the selected identity's scoped records may contribute to its badge."""
+    observed = last_issue_evidence(data, hires, movements)
+    rostered = set()
+    for row in (*hires, *roster_rows):
+        evidence = row.get('shift_evidence') or {}
+        if evidence.get('source') == 'roster' and evidence.get('shift') in ('day', 'night') and evidence.get('shift_date'):
+            rostered.add((evidence['shift'], evidence['shift_date']))
+    if len(rostered) == 1:
+        shift, day = rostered.pop()
+        return dict(observed, source='roster', shift=shift, shift_date=day)
+    return observed
+
+
+def _crew_shifts(data, records, profiles, assigned):
+    by_holder = defaultdict(list)
+    for row in records['hires']:
+        profile = assigned.get(row['item'], (None, None))[1]
+        if profile is not None:
+            by_holder[profile].append(row)
+    movements = defaultdict(list)
+    for row in records['movements']:
+        profile = _named_profile(row, profiles)
+        if profile in by_holder:
+            movements[profile].append(row)
+    return {profile: _worker_shift(data, held, movements[profile]) for profile, held in by_holder.items()}
+
+
+def _return_groups(hires, assigned, shifts):
     """Group the company’s current stock by confirmed holder, keeping distinct profiles separate."""
     names, rows = {}, defaultdict(list)
     for tool in hires:
@@ -133,7 +162,7 @@ def _return_groups(hires, assigned):
             indexes[holder.casefold()] += 1
             holder += f" (record {indexes[holder.casefold()]} of {labels[holder.casefold()]})"
         items = sorted(rows[profile], key=lambda a: (a['date'] or '~', a['time'] or '~', a['name'], a['item']))
-        groups.append(dict(holder=holder, items=items))
+        groups.append(dict(holder=holder, items=items, shift_evidence=shifts.get(profile)))
     return groups
 
 
@@ -169,7 +198,7 @@ def company(data_dir, company_id):
     profiles = _record_profiles(records)
     assigned = _assigned_holders(records['hires'], profiles)
     hires = _hires(records['hires'], data.get('rental_pulled_at') or data['asat'], assigned)
-    return_groups = _return_groups(hires, assigned)
+    return_groups = _return_groups(hires, assigned, _crew_shifts(data, records, profiles, assigned))
     instruction = _return_instruction(data)
     checklist_groups = [dict(holder=g['holder'], items=[{k:v for k,v in item.items() if k not in AGE_FIELDS}
                                                        for item in g['items']]) for g in return_groups]
@@ -705,7 +734,9 @@ def personal(data_dir, exact_barcode):
     history = _history(data_dir, who, registry, data)
     store = _store_activity(data, records)
     handover = dict(latest_return=_latest_return(data, metrics), last_activity_date=(store['last_at'] or '')[:10] or None)
-    return dict(kind='person', name=who['name'], company=who['company'], asat=data['asat'], hires=hires,
+    roster_rows = (row for row in data.get('workers', ()) if _matches(row, who, pairs) and row.get('shift_evidence'))
+    shift = _worker_shift(data, records['hires'], records['movements'], roster_rows)
+    return dict(kind='person', name=who['name'], company=who['company'], asat=data['asat'], hires=hires, shift_evidence=shift,
                 hire_count=sum(g['count'] for g in hires), coverage=first['coverage'], return_instruction=_return_instruction(data),
                 history=history, story=[first, *history], shift_comparison=_shift_comparison(first, history),
                 handover=handover, store_activity=store, **metrics)

@@ -1772,8 +1772,10 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
 /*__SHIFT_TRENDS_CSS__*/
 /*__HISTORICAL_CHARTS_CSS__*/
 /*__TOOLING_INSIGHTS_CSS__*/
+/*__RENTAL_SNAPSHOT_HISTORY_CSS__*/
 /*__RETURN_FOLLOWUP_CSS__*/
 /*__ONHIRE_GEAR_CSS__*/
+/*__STOCK_CATALOGUE_CSS__*/
 </style>
 </head>
 <body>
@@ -1860,6 +1862,8 @@ __CONTACTS__
 
 <section class="view pb" id="v-tooling" data-tab="Tooling">
 <div class="vh"><h2>Tooling</h2><p id="tl-lead"></p></div>
+<section id="tool-stock" class="catalogue-stock" aria-label="Tooling by equipment family" hidden></section>
+<section id="tool-stock-history" aria-labelledby="tool-history-title" hidden></section>
 <section id="tooling-insights" aria-label="Fleet ownership and variant demand" hidden></section>
 <div class="card" id="util-card" hidden>
 <div class="ut-heading"><h3>Rental fleet utilisation</h3><div id="ut-modes" class="seg noprint" role="group" aria-label="Utilisation measure">
@@ -1899,6 +1903,22 @@ __CONTACTS__
 
 <section class="view pb" id="v-consumables" data-tab="Consumables">
 <div class="vh"><h2>Consumables</h2><p id="cn-lead"></p></div>
+<section class="catalogue-stock" id="cn-catalogue" aria-label="Consumables by category" hidden>
+  <div class="catalogue-controls">
+    <label>Category<select id="cn-category"><option value="">All categories</option></select></label>
+    <label>Find a product<input id="cn-search" type="search" placeholder="Name, size, SKU, MMG code or bin" autocomplete="off"></label>
+    <details class="catalogue-refine" id="cn-refine"><summary>Filters and order</summary><div class="catalogue-refine-fields">
+    <label>Stock filter<select id="cn-stock-state"><option value="">All products</option><option value="low">Below confirmed minimum</option><option value="zero">Zero on shelf</option><option value="unknown">Unknown shelf quantity</option><option value="issued">Issued this shutdown</option></select></label>
+    <label>Order within category<select id="cn-sort"><option value="name">Name A–Z</option><option value="issued">Most issued</option><option value="shelf">Lowest shelf quantity</option></select></label>
+    <button class="btn ghost" id="cn-reset" type="button">Clear filters</button>
+    </div></details>
+  </div>
+  <p class="catalogue-status" id="cn-catalogue-status" role="status" tabindex="-1"></p>
+  <div id="cn-catalogue-list" class="catalogue-families"></div>
+  <nav class="catalogue-pagination" id="cn-pagination" aria-label="Consumables pages" hidden>
+    <button class="btn ghost" id="cn-prev" type="button">Previous products</button><button class="btn" id="cn-next" type="button">Next products</button>
+  </nav>
+</section>
 <div class="stats" id="cn-stats"></div>
 <div class="card" id="belowcard" style="margin-top:16px"><h3 id="below-h"></h3><div class="sub" id="below-sub"></div><div id="below"></div></div>
 <article class="card noprint" id="cu-report" hidden>
@@ -2134,7 +2154,10 @@ __CONTACTS__
 <div id="tip"></div>
 
 <script data-shift-trends>/*__SHIFT_TRENDS_JS__*/</script>
+<script data-consumables-catalogue>/*__CONSUMABLES_CATALOGUE_JS__*/</script>
 <script data-historical-charts>/*__HISTORICAL_CHARTS_JS__*/</script>
+<script data-tooling-catalogue>/*__TOOLING_CATALOGUE_JS__*/</script>
+<script data-rental-snapshot-history>/*__RENTAL_SNAPSHOT_HISTORY_JS__*/</script>
 <script data-tooling-insights>/*__TOOLING_INSIGHTS_JS__*/</script>
 <script data-onhire-gear>/*__ONHIRE_GEAR_JS__*/</script>
 <script data-return-followup>/*__RETURN_FOLLOWUP_JS__*/</script>
@@ -3115,13 +3138,57 @@ function initUtilisation(model, history){
 
 /* ---------- tooling ---------- */
 function initTooling(){
+ const host=$('#tool-stock');
+ let inspect, analysis, lastProduct;
+ function loadDetails(){
+  if(!inspect)inspect=initToolingDetails(true);
+  return inspect;
+ }
+ function viewAssets(owner,variant,trigger,assetId){
+  lastProduct=trigger;analysis.open=true;loadDetails()?.(owner,variant);
+  if(assetId){
+   const find=$('#ut-asset-find');find.value=assetId;find.dispatchEvent(new Event('input'));
+  }
+ }
+ if(STATIC||!window.MMGToolingCatalogue?.mount(host,D,viewAssets)){
+  initToolingDetails(false);return;
+ }
+ const view=$('#v-tooling');view.classList.add('catalogue-view');
+ $('#tl-lead').textContent='Rental stock · '+D.asat+' AEST';
+ analysis=document.createElement('details');
+ analysis.className='catalogue-analysis';analysis.id='tool-stock-analysis';
+ const summary=document.createElement('summary');
+ summary.textContent='Utilisation, stock history, asset register and test tags';
+ analysis.append(summary);
+ host.after(analysis);
+ while(analysis.nextElementSibling)analysis.append(analysis.nextElementSibling);
+ const back=document.createElement('button');
+ back.type='button';back.className='btn ghost';back.textContent='Back to tooling catalogue';
+ $('#ut-assets').append(back);
+ back.onclick=()=>{analysis.open=false;(lastProduct?.isConnected?lastProduct:$('#tool-stock-search')).focus()};
+ analysis.addEventListener('toggle',()=>{if(analysis.open)loadDetails()});
+ const link=document.createElement('button');
+ link.type='button';link.className='lk catalogue-report-link';link.textContent=D.rental_snapshot_history?.periods?.length?'Utilisation & stock history':'Utilisation trends';
+ link.setAttribute('aria-controls',analysis.id);
+ link.onclick=()=>{
+  analysis.open=true;loadDetails();
+  const target=$('#tool-history-title')||$('#ti-demand-title')||summary;target.tabIndex=-1;
+  target.focus({preventScroll:true});
+  const top=document.querySelector('header.top'),bounds=top.getBoundingClientRect();
+  const offset=getComputedStyle(top).position==='sticky'?Math.max(0,bounds.bottom):0;
+  window.scrollTo({top:Math.max(0,scrollY+target.getBoundingClientRect().top-offset-16),behavior:'instant'});
+ };
+ $('#tl-lead').before(link);
+}
+function initToolingDetails(catalogue){
+if(!STATIC)window.MMGRentalSnapshotHistory?.mount($('#tool-stock-history'),D.rental_snapshot_history);
 const inspectAssets=initUtilisation(D.utilisation,D.variant_history);
 const enhanced=window.MMGToolingInsights?.mount($('#tooling-insights'),D.utilisation,D.comm,inspectAssets,STATIC);
 browser($('#cb-tools'),'tools');
-$('#tl-lead').textContent=`${fmt(K.coates)} Coates assets and ${fmt(K.other)} ${K.other_owner}-owned assets are recorded in the rental stock pull.${readyCoates==null?'':' '+fmt(readyCoates)+' Coates assets are available for hire.'}`;
+if(!catalogue)$('#tl-lead').textContent=`${fmt(K.coates)} Coates assets and ${fmt(K.other)} ${K.other_owner}-owned assets are recorded in the rental stock pull.${readyCoates==null?'':' '+fmt(readyCoates)+' Coates assets are available for hire.'}`;
 if(enhanced){
   $('#tl-util').closest('.card').remove();
-  $('#tl-lead').textContent='Compare the MMG and Coates fleets, inspect product variants and trace demand across the shutdown.';
+  if(!catalogue)$('#tl-lead').textContent='Compare the MMG and Coates fleets, inspect product variants and trace demand across the shutdown.';
 }else $('#tl-util').innerHTML=dial(K.coates_out,K.coates,'Coates tooling on hire','of the Coates fleet at this pull')+dial(K.other_out,K.other,`${K.other_owner}-owned equipment out`,`of the ${K.other_owner} fleet at this pull`)+dial(D.comm?.on,D.comm?.fleet,'Radio equipment on hire','of radio-related rental assets at this pull');
 bars($('#tl-tools'),D.tools_util.map(t=>{
   const k=t.dk||t.name.toUpperCase();
@@ -3137,23 +3204,24 @@ const tag=`<svg viewBox="0 0 200 138" width="170" role="img" aria-label="${esc(C
 <text x="100" y="119" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1B2028">${esc(C.span)}</text></g></svg>`;
 const grp=(g,gi,all)=>{const ks=all?g.kinds:g.kinds.slice(0,7);return `<div class="tg"><h4>${fmt(g.n)} ${esc(g.title.toLowerCase())} items</h4><div class="sub">${g.out} out with crews now · all tagged ${esc(C.name.toLowerCase())}</div>${ks.map(k=>`<div class="li"><i style="background:${C.hex}"></i><b>${k.n}</b><span>${esc(k.name)}</span></div>`).join('')}${g.kinds.length>7&&!STATIC?`<button class="more noprint" data-g="${gi}">${all?'Show fewer':'Show all '+g.kinds.length+' kinds'}</button>`:''}</div>`};
 const open={};const drawT=()=>{$('#tagged').innerHTML=`<div class="tagrow"><div class="tagbig">${tag}<div class="cn">${esc(C.name)} tag</div><div class="sp">${esc(C.span)}</div></div>${T.groups.map((g,i)=>grp(g,i,open[i]||STATIC)).join('')}</div>`;
-$$('#tagged .more').forEach(b=>b.onclick=()=>{open[b.dataset.g]=!open[b.dataset.g];drawT()})};drawT()}
+$$('#tagged .more').forEach(b=>b.onclick=()=>{open[b.dataset.g]=!open[b.dataset.g];drawT()})};drawT();return inspectAssets}
 
 const CL={};D.clines.forEach(l=>CL[l.name]=l);
 const cpic=(n,c,l=CL[n])=>{return l&&l.cp!=null&&D.cpics&&D.cpics[l.cp]?`<img class="tp${c?' '+c:''}" src="${D.cpics[l.cp]}" alt="" loading="lazy" style="background:#fff">`:''};
 /* ---------- consumables ---------- */
+function salesStockPull(value){
+  if(!value)return 'Time unavailable';
+  const raw=String(value);
+  const date=new Date(/[zZ]|[+-]\d\d:\d\d$/.test(raw)?raw:raw+'+10:00');
+  if(!Number.isFinite(date.valueOf()))return raw;
+  return new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',dateStyle:'medium',timeStyle:'short'}).format(date)+' AEST'
+}
 function initConsumableUsage(report){
   const section=$('#cu-report');
   if(!report||STATIC)return;
   const rows=report.rows||[],history=report.history||[],isFinal=report.status==='final';
   const status=isFinal?'Final':'Provisional';
-  const displayDate=value=>{
-    if(!value)return 'Not recorded';
-    const raw=String(value);
-    const date=new Date(/[zZ]|[+-]\d\d:\d\d$/.test(raw)?raw:raw+'+10:00');
-    if(!Number.isFinite(date.valueOf()))return raw;
-    return new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Brisbane',dateStyle:'medium',timeStyle:'short'}).format(date)+' AEST'
-  };
+  const displayDate=salesStockPull;
   const issuedAt=displayDate(report.as_at),source=report.source||'SiteIQ SALES_STOCK';
   const available=rows.filter(r=>Number.isFinite(r.available_for_mmg)&&r.available_for_mmg>0).length;
   const unknown=rows.filter(r=>!Number.isFinite(r.available_for_mmg)).length;
@@ -3245,10 +3313,33 @@ function initConsumableUsage(report){
 }
 function initConsumables(){
 initConsumableUsage(D.consumable_usage);
-browser($('#cb-cons'),'cons');
-initQrGrid();
+const register=!STATIC && mmgDugaldRiver && window.MMGConsumablesCatalogue?.mount($('#cn-catalogue'),D.stock_categories?.consumables,D,sdsRecords);
+if(register){
+  const analysis=document.createElement('details');
+  analysis.id='cn-analysis';analysis.className='catalogue-analysis';
+  analysis.innerHTML='<summary>Replenishment, usage trends and past shutdowns</summary>';
+  $('#cu-report').after(analysis);
+  analysis.append($('#cn-stats'),$('#belowcard'),$('#cn-types').closest('.grid'),$('#peakcard'));
+  const qrCard=$('#qrcard'),labels=document.createElement('details');
+  qrCard.previousElementSibling.remove();
+  if(D.clines.some(l=>l.qr)){
+    labels.id='cn-labels';labels.className='catalogue-analysis noprint';
+    labels.innerHTML='<summary>Scan a shelf barcode</summary>';
+    analysis.after(labels);labels.append(qrCard);
+    labels.addEventListener('toggle',()=>{if(labels.open&&!qrCard.dataset.ready){initQrGrid();qrCard.dataset.ready='1'}});
+  } else qrCard.remove();
+  $('#cb-cons').previousElementSibling.remove();$('#cb-cons').remove();
+}else{
+  browser($('#cb-cons'),'cons');initQrGrid();
+}
 const dr=D.draws,B=D.below;
-$('#cn-lead').textContent=dr.n?`${plural(dr.n,'consumable issue')} to ${plural(dr.people,'person','people')} this shutdown.`:'No consumable issues recorded in SiteIQ this shutdown.';
+$('#cn-lead').textContent=register?'SiteIQ Sales Stock · '+salesStockPull(D.stock_categories.consumables.as_at || D.sales_asat):dr.n?`${plural(dr.n,'consumable issue')} to ${plural(dr.people,'person','people')} this shutdown.`:'No consumable issues recorded in SiteIQ this shutdown.';
+if(register && !$('#cu-report').hidden){
+  const jump=document.createElement('button');
+  jump.type='button';jump.className='lk catalogue-report-link';jump.textContent='Usage and MMG handback report';jump.setAttribute('aria-controls','cu-report');
+  jump.onclick=()=>{const target=$('#cu-title');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'instant'})};
+  $('#cn-lead').append(' · ',jump);
+}
 stats($('#cn-stats'),[[K.cons_lines,'Lines on the shelf'],[measuredShelf,shelfMissing?'Confirmed shelf units':'Units on the shelf'],[dr.units,'Units drawn this shut'],[minCoverage?B.length:null,B.length==1?'Assessed line below minimum':'Assessed lines below minimum',B.length?'w':'']]);
 if(B.length){$('#below-h').textContent=`Top up first · ${plural(B.length,'line')} below minimum`;
 $('#below-sub').textContent=minCoverageText;
@@ -3298,7 +3389,7 @@ c.kinds.map((k,ki)=>`<div class="krow" style="--i:${Math.min(ki,20)}" data-open=
 $$('.cbi',el).forEach(b=>b.onclick=()=>{open=+b.dataset.i;$$('.cbi',el).forEach(x=>x.classList.toggle('on',x===b));panel()});panel()}
 function initQrGrid(){const L=D.clines.filter(l=>l.qr),g=$('#qrgrid');if(!L.length)$('#qrcard').remove();else{
 const drawQ=()=>{const q=$('#qr-q').value.trim().toUpperCase(),rs=L.filter(l=>!q||(l.name+' '+l.type+' '+(l.code||'')+' '+l.bar).toUpperCase().includes(q));
-g.innerHTML=rs.map(l=>`<button class="qrt" data-qr="${esc(l.name)}"><span class="q">${qrsvg(l.qr,62)}</span><span><b>${esc(l.name)}</b><small${l.have!=null&&l.min!=null&&l.have<l.min?' class="w"':''}>${shelfLabel(l)} on the shelf${l.have!=null&&l.min!=null&&l.have<l.min?' · top up':''}</small></span></button>`).join('')||'<div class="empty">No consumable matches that.</div>';
+g.innerHTML=rs.map(l=>`<button class="qrt" type="button" data-qr-index="${D.clines.indexOf(l)}"><span class="q">${qrsvg(l.qr,62)}</span><span><b>${esc(l.name)}</b><small${l.have!=null&&l.min!=null&&l.have<l.min?' class="w"':''}>${shelfLabel(l)} on the shelf${l.have!=null&&l.min!=null&&l.have<l.min?' · top up':''}</small></span></button>`).join('')||'<div class="empty">No consumable matches that.</div>';
 $('#qr-foot').textContent=`${rs.length} of ${L.length} lines. The code is the line's SiteIQ barcode.`};$('#qr-q').oninput=drawQ;drawQ()}}
 // The printable report and barcode overlay are full-screen dialogs that can
 // also be opened from a detail drawer. Restore the exact previous inert state.
@@ -3338,11 +3429,11 @@ big.setAttribute('role','dialog');big.setAttribute('aria-modal','true');big.setA
 document.body.appendChild(big);
 const modal=overlayDialog(big);
 big.onclick=e=>{if(e.target===big||e.target.closest('.x'))modal.close()};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-qr]');if(!b)return;e.preventDefault();e.stopPropagation();const l=D.clines.find(x=>x.name==b.dataset.qr);if(!l)return;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-qr],[data-qr-index]');if(!b)return;e.preventDefault();e.stopPropagation();const l=b.dataset.qrIndex!==undefined?D.clines[Number(b.dataset.qrIndex)]:D.clines.find(x=>x.name===b.dataset.qr);if(!l?.qr)return;
 const low=l.have!=null&&l.min!=null&&l.have<l.min,left=l.have!=null&&l.pd>0?Math.floor(l.have/l.pd):null;
 big.innerHTML=`<div class="qrp"><div class="q">${qrsvg(l.qr,340)}</div><h3 id="qr-item-name">${esc(l.name)}</h3><div class="cd">SiteIQ barcode <b>${esc(l.bar)}</b> · SKU ${esc(l.sku)}${l.code?` · ${CLIENT} code ${esc(l.code)}`:''}</div>
 <div class="qrn"><div class="${low?'hot':''}"><b>${shelfLabel(l)}</b><span>On the shelf${low?' · top up':''}</span></div><div><b>${l.min??'–'}</b><span>Minimum</span></div><div><b>${l.max??'–'}</b><span>Maximum</span></div></div>
-${l.pd?`<div class="qre"><b>Estimate:</b> about ${l.pd} used a day, so roughly ${left} ${left==1?'day':'days'} of stock on the shelf.<small>A guide only, from what past shuts used a day. Stock is as at the SiteIQ pull of ${esc(D.asat)}.</small></div>`:`<div class="qre">No usage estimate for this line yet: past shuts did not draw it.<small>Stock is as at the SiteIQ pull of ${esc(D.asat)}.</small></div>`}
+${left!=null?`<div class="qre"><b>Estimate:</b> about ${l.pd} used a day, so roughly ${left} ${left==1?'day':'days'} of stock on the shelf.<small>A guide only, from what past shuts used a day. Stock is as at the SiteIQ sales stock pull of ${esc(salesStockPull(D.sales_asat))}.</small></div>`:`<div class="qre">A stock-days estimate needs a recorded shelf balance and a positive historical daily usage rate.<small>Stock is as at the SiteIQ sales stock pull of ${esc(salesStockPull(D.sales_asat))}.</small></div>`}
 <button class="x" type="button">Close</button></div>`;modal.open(b,big.querySelector('.x'))},true)}
 
 
@@ -3602,8 +3693,10 @@ ct(n){const ls=D.clines.filter(l=>l.type==n||l.word==n);
  return `<div class="dh"><div><h3>${esc(n)}</h3><div class="ssub">${plural(ls.length,'line')} · ${ls.some(l=>l.have!=null)?fmt(ls.reduce((a,l)=>a+(l.have??0),0))+' confirmed shelf units':'No quantities recorded'}${ls.some(l=>l.have==null)?' · '+fmt(ls.filter(l=>l.have==null).length)+' unknown balances':''}</div></div></div><div style="height:10px"></div>`+
  tbl(['Scan','Line',CLIENT+' code','On shelf','Min','Max','Used a day',''],ls.map(l=>`<tr data-open="cl:${esc(l.name)}"><td>${qrb(l.name)}</td><td>${esc(l.name)}</td><td style="color:var(--mu)">${esc(l.code||'')}</td><td class="n">${shelfLabel(l)}</td><td class="n">${l.min??'–'}</td><td class="n">${l.max??'–'}</td><td class="n">${l.pd??'–'}</td><td>${l.have!=null&&l.min!=null&&l.have<l.min?'<span class="pill w">Top up</span>':''}</td></tr>`))},
 stockline(i){const l=D.clines[Number(i)];return this.cl(l?.name,l)},
-cl(n,line){const l=line||D.clines.find(x=>x.name==n);if(!l)return '<div class="dh"><h3>No record</h3></div>';const who=Object.entries(D.draws.by).filter(([k,a])=>a.some(x=>x.name==n));
- return `<div class="dh">${detailPhoto('cons',l.cp,l.name)}<div><h3>${esc(l.name)}</h3><div class="ssub"><span class="lk" data-open="ct:${esc(l.type)}">${esc(l.type)}</span>${l.code?` · ${CLIENT} code ${esc(l.code)}`:''}${l.bin?` · ${CLIENT} bin ${esc(l.bin)}`:''}</div></div>${l.qr?`<button class="qrb" data-qr="${esc(l.name)}" style="margin-left:auto;padding:5px" data-tip="Tap to make it big">${qrsvg(l.qr,74)}</button>`:''}</div>`+stat([[shelfLabel(l),'On the shelf'],[l.min??'–','Minimum'],[l.max??'–','Maximum'],[l.pd??'–','Used a day']])+(l.peak?stat([[l.avgpeak,'Usual busiest day'],[l.peak,'Busiest day on record'],[fmt(l.most),'Most in one shut'],[l.have==null?'—':l.have<l.peak?'Short':'Covered','Shelf against busiest day']]):'')+
+cl(n,line){const l=line||D.clines.find(x=>x.name==n);if(!l)return '<div class="dh"><h3>No record</h3></div>';const sameName=D.clines.filter(x=>x.name===n);
+ const uniqueProduct=sameName.length===1 || (l.sku && sameName.every(x=>x.sku===l.sku));
+ const who=uniqueProduct ? Object.entries(D.draws.by).filter(([,a])=>a.some(x=>x.name===n)) : [];
+ return `<div class="dh">${detailPhoto('cons',l.cp,l.name)}<div><h3>${esc(l.name)}</h3><div class="ssub"><span class="lk" data-open="ct:${esc(l.type)}">${esc(l.type)}</span>${l.code?` · ${CLIENT} code ${esc(l.code)}`:''}${l.bin?` · ${CLIENT} bin ${esc(l.bin)}`:''}</div></div>${l.qr?`<button class="qrb" type="button" data-qr-index="${D.clines.indexOf(l)}" style="margin-left:auto;padding:5px" data-tip="Tap to make it big">${qrsvg(l.qr,74)}</button>`:''}</div>`+stat([[shelfLabel(l),'On the shelf'],[l.min??'–','Minimum'],[l.max??'–','Maximum'],[l.pd??'–','Used a day']])+(l.peak?stat([[l.avgpeak,'Usual busiest day'],[l.peak,'Busiest day on record'],[fmt(l.most),'Most in one shut'],[l.have==null?'—':l.have<l.peak?'Short':'Covered','Shelf against busiest day']]):'')+
  (l.have!=null&&l.min!=null&&l.have<l.min?`<div class="note w"><b>Below minimum.</b> ${fmt(l.min-l.have)} more brings it to the minimum.${l.max==null?'':' To reach maximum: '+fmt(l.max-l.have)+'.'}</div>`:l.have!=null&&l.pd>0?`<div class="note g"><b>About ${Math.floor(l.have/l.pd)} days of stock</b> at the usual rate.</div>`:'')+
  (who.length?`<h5>Drawn this shut by</h5><div class="chips">${who.map(([k,a])=>`<span class="chip" data-open="p:${esc(k)}"><b>${a.find(x=>x.name==n).n}</b>${esc((PB[k]||{name:k}).name)}</span>`).join('')}</div>`:'')}};
 {const dr=$('#drawer'),sc=$('#scrim'),body=$('#dbody');let stack=[],opener=null;
@@ -3650,6 +3743,15 @@ const val=x=>{const m=x.match(/^(\d+)?\s?(?:(\d+)\/(\d+))?\s?Inch/);if(m&&(m[1]|
 const key=n=>{const parts=n.replace(/\s*\([^)]*Owned\)$/,'').split(' - ');let size=0,got=0;const base=[];parts.forEach(x=>{if(!got&&/^\d/.test(x)&&!/Drive$/.test(x)){size=val(x);got=1}else base.push(x)});return [base.join(' - ').toLowerCase(),size]};
 const byItem=(a,b)=>{const A=key(a.desc),B=key(b.desc);return A[0].localeCompare(B[0])||A[1]-B[1]||a.desc.localeCompare(b.desc)||String(a.item).localeCompare(String(b.item))};
 const byWho=(a,b)=>compareHireNames(a.who,b.who)||byItem(a,b);
+const printShifts=new Map((D.hirers||[]).map(h=>[JSON.stringify([h.co,h.name]),h.shift_evidence]));
+function printShift(row){
+ const evidence=printShifts.get(JSON.stringify([row.co,row.who]));
+ return evidence && window.MMGOnHireGear ? MMGOnHireGear.shiftLabel(evidence) : '';
+}
+function printedWorker(row){
+ const shift=printShift(row);
+ return esc(row.who)+(shift?'<small class="paper-shift">'+esc(shift)+'</small>':'');
+}
 const rows=()=>{const q=st.q.trim().toUpperCase();return R.filter(r=>(!st.holder||JSON.stringify([r.co||'',r.who||''])===st.holder)&&(st.own=='all'||(st.own=='coates')==(r.own=='Coates'))&&(!st.cos.size||st.cos.has(r.co))&&(!q||(r.who+' '+r.co+' '+r.desc+' '+r.item).toUpperCase().includes(q)))};
 const when=r=>`<td class="m">${esc(r.date)}</td><td class="m">${esc(r.time)}</td><td class="dy">${esc(days(r))}</td>`;
 const own=r=>r.own=='Coates'?'':`<td class="o">${esc(r.own)} owned</td>`;
@@ -3673,11 +3775,11 @@ const keys=[...G.keys()].sort((a,b)=>{
 const noun=(n,w,ws)=>`${n} ${n==1?w:ws||w+'s'}`;
 const sec=keys.map(k=>{const v=G.get(k),[a,b]=k.split('\u0001');let head,body;
 const ordered=compare=>v.sort(st.oldest?(a,b)=>onHireAgeOrder(a,b)||compare(a,b):compare);
-if(g=='co'){v.sort((a,b)=>compareHireNames(a.who,b.who)||(st.oldest?onHireAgeOrder(a,b):0)||byItem(a,b));let last='';head=['Person:17','Item:30','Item number:20','Date of hire:11','Time:6','Days on hire:8',':8'];body=v.map(r=>{const first=r.who!=last;last=r.who;return `<tr><td class="w">${first?esc(r.who):''}</td><td>${esc(r.desc.replace(/\s*\([^)]*Owned\)$/,''))}${tgd(r.tag)}</td><td class="m">${esc(r.item)}</td>${when(r)}${own(r)||'<td></td>'}</tr>`})}
+if(g=='co'){v.sort((a,b)=>compareHireNames(a.who,b.who)||(st.oldest?onHireAgeOrder(a,b):0)||byItem(a,b));let last='';head=['Person:17','Item:30','Item number:20','Date of hire:11','Time:6','Days on hire:8',':8'];body=v.map(r=>{const first=r.who!=last;last=r.who;return `<tr><td class="w">${first?printedWorker(r):''}</td><td>${esc(r.desc.replace(/\s*\([^)]*Owned\)$/,''))}${tgd(r.tag)}</td><td class="m">${esc(r.item)}</td>${when(r)}${own(r)||'<td></td>'}</tr>`})}
 else if(g=='who'){ordered(byItem);head=['Item:42','Item number:22','Date of hire:12','Time:7','Days on hire:9',':8'];body=v.map(r=>`<tr><td>${esc(r.desc.replace(/\s*\([^)]*Owned\)$/,''))}${tgd(r.tag)}</td><td class="m">${esc(r.item)}</td>${when(r)}${own(r)||'<td></td>'}</tr>`)}
-else{ordered((x,y)=>compareHireNames(x.co,y.co)||compareHireNames(x.who,y.who));head=['Company:22','Person:26','Item number:22','Date of hire:12','Time:8','Days on hire:10'];body=v.map(r=>`<tr><td>${esc(r.co)}</td><td class="w">${esc(r.who)}</td><td class="m">${esc(r.item)}</td>${when(r)}</tr>`)}
+else{ordered((x,y)=>compareHireNames(x.co,y.co)||compareHireNames(x.who,y.who));head=['Company:22','Person:26','Item number:22','Date of hire:12','Time:8','Days on hire:10'];body=v.map(r=>`<tr><td>${esc(r.co)}</td><td class="w">${printedWorker(r)}</td><td class="m">${esc(r.item)}</td>${when(r)}</tr>`)}
 const people=new Set(v.map(r=>r.pk)).size;
-return `<div class="pgh"><h2>${esc(a)}${g=='tool'?tgd(v[0].tag):''}${b?`<small>${esc(b)}</small>`:''}</h2><span>${noun(v.length,'item')}${g=='co'?' · '+noun(people,'person','people'):g=='tool'?' · '+noun(people,'person','people'):''}</span></div><table><thead><tr>${head.map(h=>`<th style="width:${h.split(':')[1]}%">${h.split(':')[0]}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table>`}).join('');
+return `<div class="pgh"><h2>${esc(a)}${g=='tool'?tgd(v[0].tag):''}${b?`<small>${esc(b)}</small>`:''}${g==='who' && printShift(v[0])?`<small>${esc(printShift(v[0]))}</small>`:''}</h2><span>${noun(v.length,'item')}${g=='co'?' · '+noun(people,'person','people'):g=='tool'?' · '+noun(people,'person','people'):''}</span></div><table><thead><tr>${head.map(h=>`<th style="width:${h.split(':')[1]}%">${h.split(':')[0]}</th>`).join('')}</tr></thead><tbody>${body.join('')}</tbody></table>`}).join('');
 const nco=new Set(rs.map(r=>r.co)).size,npe=new Set(rs.map(r=>r.pk)).size,nc=rs.filter(r=>r.own=='Coates').length;
 $('#paper').innerHTML=`<div class="ph"><div class="phl"><span class="pb">COATES</span>${LOGO?`<i></i><img src="${LOGO}" alt="${CLIENT}">`:''}</div><div class="phr"><b>On-hire report</b>SiteIQ pull ${esc(D.asat)}</div></div>
 <div class="ptt"><h1>${esc(D.job.title)}</h1><p>Shutdown tool store · everything out with crews as at ${esc(D.asat_day)} ${esc(D.asat)}</p></div>
@@ -3688,7 +3790,7 @@ $('#paper').innerHTML=`<div class="ph"><div class="phl"><span class="pb">COATES<
 ${sec||'<div class="none">Nothing on hire matches these filters.</div>'}
 <div class="pend"><span>Author: Andrew Fisher | POWERED BY SITEIQ · © 2026 Andrew Fisher. All rights reserved.</span><span>${esc(D.job.title)} · SiteIQ pull ${esc(D.asat)}</span></div>`;
 // Keep complete asset numbers in smaller drafts. Larger filtered reports travel as an attached PDF.
-const detailed=keys.flatMap(k=>G.get(k).map(r=>[r.item,r.desc,r.who,r.co,r.hire_age_band?days(r)+' on hire':days(r)].filter(Boolean).join(' · '))).join('\n');
+const detailed=keys.flatMap(k=>G.get(k).map(r=>[r.item,r.desc,r.who,printShift(r),r.co,r.hire_age_band?days(r)+' on hire':days(r)].filter(Boolean).join(' · '))).join('\n');
 let emailLines=detailed||'No matching assets are on hire.';
 const summary=detailed.length>1400;
 if(summary){
@@ -4641,8 +4743,8 @@ const initialisers=new Map(Object.entries({onhire:initOnHire,tooling:initTooling
 // Move the existing controls and figures into the header; preserve their live handlers and labels.
 const workPages={
   onhire:{stats:':scope > #oh-stats',jumps:CLIENT==='MMG'?[]:[['Find a hire','#oh-q']]},
-  tooling:{jumps:D.utilisation?.insights?[['Compare variants','#ti-search'],['Browse the tool store','#cb-tools']]:[['Find a variant','#ut-find'],['Browse the tool store','#cb-tools']]},
-  consumables:{stats:'#cn-stats',jumps:[['Find a consumable','#qr-q'],['Usage and handback','#cu-title']]},
+  tooling:{jumps:window.MMGToolingCatalogue&&D.stock_categories?.tooling?[]:D.utilisation?.insights?[['Compare variants','#ti-search'],['Browse the tool store','#cb-tools']]:[['Find a variant','#ut-find'],['Browse the tool store','#cb-tools']]},
+  consumables:D.stock_categories?.consumables && window.MMGConsumablesCatalogue ? {} : {stats:'#cn-stats',jumps:[['Find a consumable','#qr-q'],['Usage and handback','#cu-title']]},
   sds:{stats:'#sds-totals',rail:'.sds-toolbar'},
   swms:{},
   rhythm:{stats:'#op-stats',jumps:[['View counter checks','#hire-checks-title'],['View shutdown history','#historical-demand']]},

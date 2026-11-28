@@ -1,0 +1,147 @@
+// The working register shows unique rental assets at the stock pull. The underlying
+// utilisation report remains available for individual assets and historical comparisons.
+window.MMGToolingCatalogue = (() => {
+  const order = new Intl.Collator('en-AU', {numeric:true, sensitivity:'base'});
+  const pageSize = 18;
+  const counts = [['fleet','Fleet'],['available','Available'],['on','On hire']];
+  const format = new Intl.NumberFormat('en-AU');
+  const known = value => Number.isInteger(value) && value >= 0;
+  const display = value => known(value) ? format.format(value) : '—';
+  const fold = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const text = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const options = choices => choices.map(([value,label]) => `<option value="${text(value)}">${text(label)}</option>`).join('');
+  const quantity = (n,unit) => display(n)+' '+(n===1?unit:unit+'s');
+  const familyName = g => g.category || 'Other tooling';
+  const metrics = record => counts.map(([key,label]) =>
+    `<span data-measure="${key}"><b>${display(record[key])}</b><small>${label}</small></span>`).join('');
+
+  function mount(host, data, openAssets) {
+    const model = data.utilisation, evidence = model?.insights, catalogue = data.stock_categories?.tooling;
+    if (!catalogue || !evidence?.variants || !Array.isArray(model.variants)) return false;
+    const variants = model.variants.map(g => ({
+      group:g, record:evidence.variants[g.history_key],
+      search:fold([g.name,g.variant,g.category,...(g.aliases || [])].join(' ')),
+      assetSearch:(g.assets || []).map(a=>({owner:a.owner||'Owner unrecorded',terms:fold([a.id,a.barcode].join(' '))}))
+    })).filter(v => v.record);
+    variants.sort((a,b) => order.compare(familyName(a.group),familyName(b.group)) ||
+      order.compare(a.group.name,b.group.name) || order.compare(a.group.variant,b.group.variant) ||
+      order.compare(a.group.history_key,b.group.history_key));
+    const familyOptions = [...catalogue.categories].sort((a,b) => order.compare(a.name,b.name));
+    const ownerNames = Object.keys(evidence.owners).sort(order.compare);
+    let page = 0;
+    host.hidden = false;
+    host.innerHTML = `<div class="catalogue-owners" aria-label="Assets by owner in the selected equipment family"></div>
+    <div class="catalogue-controls">
+      <label class="catalogue-search">Find a tool<input type="search" id="tool-stock-search" placeholder="Tool, variant or asset number" autocomplete="off"></label>
+      <label>Equipment family<select id="tool-stock-family"><option value="">All families</option>${options(familyOptions.map(f=>[f.name,f.name+' ('+display(f.variants)+')']))}</select></label>
+      <div class="catalogue-filter-bar"><span class="catalogue-status" aria-live="polite" aria-atomic="true" id="tool-stock-count"></span><button type="button" id="tool-stock-filter-toggle" aria-expanded="false" aria-controls="tool-stock-owner-field tool-stock-status-field" hidden>Filters</button></div>
+      <label id="tool-stock-owner-field">Fleet<select id="tool-stock-owner"><option value="">All owners</option>${options(ownerNames.map(o=>[o,o]))}</select></label>
+      <label id="tool-stock-status-field">Show<select id="tool-stock-status">${options([['','All variants'],['available','Available to hire'],['on','Gear on hire'],['none','None available'],['other','Other stock status'],...(model.period?[['used','Used this period']]:[])])}</select></label>
+    </div>
+    <div id="tool-stock-results" tabindex="-1" aria-label="Matching tool variants"></div>
+    <nav class="catalogue-pagination" aria-label="Tooling result pages" hidden><button type="button" data-page="-1">Previous</button><span></span><button type="button" data-page="1">Next</button></nav>`;
+    const get = selector=>host.querySelector(selector);
+    const query=get('#tool-stock-search'), family=get('#tool-stock-family'), owner=get('#tool-stock-owner');
+    const status=get('#tool-stock-status'), results=get('#tool-stock-results'), pager=get('.catalogue-pagination');
+    const narrow=window.matchMedia('(max-width:540px)'), filters=get('#tool-stock-filter-toggle');
+    let expanded=false;
+    function showFilters(){
+      const hide=narrow.matches&&!expanded;
+      get('#tool-stock-owner-field').hidden=hide;
+      get('#tool-stock-status-field').hidden=hide;
+      filters.hidden=!narrow.matches;
+      filters.setAttribute('aria-expanded',String(!hide));
+      filters.textContent='Filters'+(owner.value||status.value?' ('+[owner.value,status.value].filter(Boolean).length+')':'');
+    }
+    filters.addEventListener('click',()=>{expanded=!expanded;showFilters()});
+    narrow.addEventListener('change',showFilters);
+
+    function paintOwners() {
+      const familyStock=familyOptions.find(f=>f.name===family.value);
+      const owners=familyStock ? familyStock.owners : evidence.owners;
+      const shown=owner.value ? [owner.value] : ownerNames;
+      get('.catalogue-owners').innerHTML=shown.map(name=>{
+        const r=owners[name] || {fleet:0,on:0,available:0,other:0};
+        return `<div class="catalogue-owner"><strong>${text(name)}</strong>${family.value?`<small class="catalogue-owner-scope">${text(family.value)}</small>`:''}
+          <div class="catalogue-owner-counts catalogue-metrics">${metrics(r)}</div>
+          ${r.other>0?`<small class="catalogue-other">${quantity(r.other,'asset')} in another status</small>`:''}</div>`;
+      }).join('');
+    }
+
+    function product({group,stock,record}) {
+      const label = group.name || group.variant || 'Unnamed tool';
+      const photo = group.pic != null && data.pics?.[group.pic];
+      const photoHTML = photo ? `<img class="catalogue-product-photo" src="${text(photo)}" loading="lazy" decoding="async" alt="">` :
+        '<span class="catalogue-product-photo is-empty" aria-label="Photo unavailable">Photo unavailable</span>';
+      const displayOwner = owner.value || Object.keys(record.owners).sort(order.compare).join(' / ') || 'Owner unrecorded';
+      const used = model.period && stock.used>0 ? quantity(stock.used,'asset')+' with recorded use' : '';
+      const availability = stock.fleet>0 && stock.available===0 ? (stock.on===stock.fleet?'Fully on hire':'None available') : '';
+      const other = stock.other>0 ? display(stock.other)+' in another status' : '';
+      const notes = [availability,used,other].filter(Boolean).map(text).join(' · ');
+      return `<article class="catalogue-product" data-variant="${text(group.history_key)}">${photoHTML}
+        <div class="catalogue-product-copy"><h4><button type="button" class="catalogue-product-title" data-assets="${text(group.history_key)}" aria-label="${text('View assets for '+label+' · '+displayOwner)}">${text(label)} <span aria-hidden="true" class="catalogue-product-arrow">›</span></button></h4>
+        <small>${text([displayOwner,group.variant].filter(Boolean).join(' · '))}</small></div>
+        <div class="catalogue-product-counts catalogue-metrics">${metrics(stock)}</div>
+        ${notes?`<small class="catalogue-product-note">${notes}</small>`:''}
+      </article>`;
+    }
+    function paint() {
+      const words=fold(query.value).trim().split(/\s+/).filter(Boolean);
+      const selected=[];
+      for(const variant of variants){
+        const stock=owner.value ? variant.record.owners?.[owner.value] : variant.record.total;
+        if(!stock || (family.value && familyName(variant.group)!==family.value) ||
+           !words.every(word=>variant.search.includes(word) || variant.assetSearch.some(a=>
+             (!owner.value||a.owner===owner.value)&&a.terms.includes(word))))continue;
+        if(status.value && !(status.value==='none' ? stock.available===0 : stock[status.value]>0))continue;
+        selected.push({...variant,stock});
+      }
+      const maxPage=Math.max(0,Math.ceil(selected.length/pageSize)-1);
+      page=Math.min(page,maxPage);
+      const start=page*pageSize,visible=selected.slice(start,start+pageSize);
+      const families=new Map();
+      for(const row of visible){
+        const category=familyName(row.group);
+        if(!families.has(category))families.set(category,[]);
+        families.get(category).push(row);
+      }
+      const field=['on','available','other','used'].includes(status.value)?status.value:'fleet';
+      const amount=selected.reduce((n,v)=>n+v.stock[field],0);
+      const unit={on:'on hire',available:'available',other:'in another status',used:'with recorded use'};
+      const balance=unit[field]?display(amount)+' '+unit[field]:quantity(amount,'asset');
+      const period=status.value==='used' && model.period ? ' · Recorded use '+model.period.start.slice(0,10)+' to '+model.period.end.slice(0,10) : '';
+      get('#tool-stock-count').textContent=quantity(selected.length,'variant')+' · '+balance+period;
+      showFilters();
+      results.innerHTML = visible.length ? [...families].map(([name,rows])=>`<section class="catalogue-section" data-family="${text(name)}">
+        <h3 class="catalogue-family-head">${text(name)}</h3><div class="catalogue-product-grid">${rows.map(product).join('')}</div></section>`).join('') :
+        '<p class="empty">No tools match this selection. <button type="button" data-reset>Clear filters</button></p>';
+      pager.hidden=maxPage===0;
+      pager.querySelector('[data-page="-1"]').disabled=page===0;
+      pager.querySelector('[data-page="1"]').disabled=page===maxPage;
+      pager.querySelector('span').textContent=selected.length?`${format.format(start+1)}–${format.format(start+visible.length)} of ${quantity(selected.length,'variant')}`:'';
+    }
+    function resetPage(){page=0;paint();}
+    query.addEventListener('input',resetPage);
+    for(const select of [family,owner])select.addEventListener('change',()=>{paintOwners();resetPage()});
+    status.addEventListener('change',resetPage);
+    host.addEventListener('click',event=>{
+      const button=event.target.closest('button');
+      if(!button)return;
+      if(button.hasAttribute('data-assets')){
+        const group=variants.find(v=>v.group.history_key===button.dataset.assets)?.group;
+        const exact=query.value.trim().toLowerCase();
+        const asset=exact && group?.assets.find(a=>(!owner.value||a.owner===owner.value) &&
+          [a.id,a.barcode].some(code=>String(code||'').toLowerCase()===exact));
+        openAssets(owner.value,button.dataset.assets,button,asset?.id);
+      }else if(button.hasAttribute('data-page')){
+        page+=Number(button.dataset.page);paint();results.focus();
+      }else if(button.hasAttribute('data-reset')){
+        for(const control of [query,family,owner,status])control.value='';
+        paintOwners();resetPage();query.focus();
+      }
+    });
+    paintOwners();paint();
+    return true;
+  }
+  return {mount};
+})();

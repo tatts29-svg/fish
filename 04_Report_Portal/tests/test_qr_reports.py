@@ -89,6 +89,41 @@ class ScopedReports(unittest.TestCase):
         self.assertEqual([g['holder'] for g in groups],['Alex Smith','Éloise Ames','Other Worker','Zulu Scott',None])
         self.assertEqual(groups[-1]['items'][0]['item'],'a-unknown')
 
+    def test_shift_badges_are_scoped_to_the_named_holder_and_current_shutdown(self):
+        # Multiple equipment rows in one pickup window support only one observed shift.
+        def issue(person, day, clock):
+            return dict(person,item="T",name="Tool",start="2026-11-"+day,start_time=clock,end="",end_time="")
+        self.facts["hires"][0].update(date="2026-11-27", time="17:30")
+        self.facts["hires"][2].update(date="2026-11-27", time="05:30")
+        self.facts["hires"].append(dict(self.a,hirer="",item="unassigned",name="Tool",date="2026-11-27",time="20:00"))
+        moves=[issue(self.a,d,h) for d,h in [("25","17:30"),("26","00:10"),("26","18:00")]]
+        self.facts["movements"]=[*moves,issue(self.other,"27","17:29"),issue(self.b,"28","05:10")]
+        self.save()
+        def reports():
+            key=next(c["id"] for c in qr.companies(self.dir)["companies"] if c["name"]=="A Ltd")
+            return qr.personal(self.dir,self.person["barcode"]),qr.company(self.dir,key)
+        worker,company=reports()
+        groups={row["holder"]:row["shift_evidence"] for row in company["return_groups"]}
+        self.assertEqual(worker["shift_evidence"],groups["Alex Smith"])
+        self.assertEqual([worker["shift_evidence"][k] for k in ("source","shift","sample","night_shifts")],
+                         ["pattern","night",3,3])
+        self.assertEqual([groups["Other Worker"][k] for k in ("source","shift","sample")], ["last_issue","day",1])
+        self.assertIsNone(groups[None])
+        self.facts["movements"].append(issue(self.a,"27","05:30"))
+        self.facts["hires"][0]["time"]="05:30"
+        self.save()
+        worker,company=reports()
+        self.assertEqual([worker["shift_evidence"][k] for k in ("source","shift","day_shifts","night_shifts")],
+                         ["last_issue","day",1,2])
+        self.facts["hires"][0]["shift_evidence"]={"source":"roster","shift":"night","shift_date":"2026-11-27",
+                                                  "private_assignment_id":"MUST STAY PRIVATE"}
+        self.save()
+        worker,company=reports()
+        self.assertEqual(worker["shift_evidence"]["source"],"roster")
+        self.assertEqual(worker["shift_evidence"]["shift"],"night")
+        self.assertNotIn("MUST STAY PRIVATE",json.dumps([worker,company]))
+        self.assertEqual([g["shift_evidence"]["source"] for g in company["return_groups"] if g["holder"]=="Other Worker"],["last_issue"])
+
     def test_shift_patterns_are_scoped_by_badge_and_company_before_aggregation(self):
         extra = dict(self.other, item='A-extra', name='Tool', start='2026-11-25', start_time='21:00',
                      end='2026-11-26', end_time='04:15')

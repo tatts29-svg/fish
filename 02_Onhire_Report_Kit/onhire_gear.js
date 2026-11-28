@@ -61,25 +61,57 @@ window.MMGOnHireGear = (() => {
       ${score === null ? '<p>Stars appear after five completed hires with issue and return times.</p>' : ''}</div></details>`;
   }
 
-  function holder([name, rows], record) {
-    const variants = [...groupRows(rows, r => JSON.stringify([r.dk, r.desc, r.own])).values()];
-    variants.sort((a, b) => String(a[0].desc || '').localeCompare(String(b[0].desc || '')));
-    return `<section class="oh-gear-holder" data-holder="${esc(name)}">
-      <h4><span>${esc(name || 'Holder unrecorded')}</span><small>${plural(rows.length,'asset')} still out</small></h4>
-      ${returnRecord(record)}<ul class="oh-products">${variants.map(product).join('')}</ul></section>`;
+  function shiftLabel(evidence) {
+    const duty = {day:'Day shift', night:'Night shift'}[evidence?.shift];
+    if (!duty) return 'Shift unconfirmed';
+    if (evidence.source === 'pattern') return 'Usually ' + duty.toLowerCase();
+    if (evidence.source === 'roster') return 'Rostered · ' + duty;
+    if (evidence.source === 'last_issue') return 'Last issue · ' + duty;
+    return 'Shift unconfirmed';
   }
 
-  function render(container, rows, records) {
+  function shiftBadge(evidence, id) {
+    const shift = evidence?.shift;
+    const source = evidence?.source;
+    if (!['day', 'night'].includes(shift) || !['pattern','last_issue','roster'].includes(source)) {
+      return {badge:'<small class="oh-shift-unknown">Shift unconfirmed</small>', detail:''};
+    }
+    const label = shiftLabel(evidence);
+    const stamp = String(evidence.issued_at || '').slice(0,16).split('T');
+    const count = shift === 'day' ? evidence.day_shifts : evidence.night_shifts;
+    const observations = evidence.sample > 0 ? (shift === 'day' ? 'Day' : 'Night') + '-shift pickups on '
+      + fmt(count) + ' of ' + plural(evidence.sample,'recent shift') + ' with a recorded issue.' : '';
+    const issued = stamp.length === 2 ? 'Latest pickup: ' + shiftDate(stamp[0]) + ' at ' + stamp[1] + ' AEST.' : '';
+    const detail = source === 'roster' ? 'The worker roster confirms this assignment.'
+      : [observations,issued,'Day pickups start at 5:30 am and night pickups at 5:30 pm AEST. Each shift counts once, however many tools were issued.'].filter(Boolean).join(' ');
+    return {badge:'<button type="button" class="oh-shift-badge" data-shift="'+shift+'" aria-expanded="false" aria-controls="'+id+'"><i aria-hidden="true">'+(shift==='day'?'☀':'☾')+'</i>'+esc(label)+'</button>',
+      detail:'<p class="oh-shift-detail" id="'+id+'" hidden>'+esc(detail)+'</p>'};
+  }
+
+  function holder([name, rows], record, evidence, id) {
+    const variants = [...groupRows(rows, r => JSON.stringify([r.dk, r.desc, r.own])).values()];
+    variants.sort((a, b) => String(a[0].desc || '').localeCompare(String(b[0].desc || '')));
+    const shift = shiftBadge(evidence, id);
+    return `<section class="oh-gear-holder" data-holder="${esc(name)}">
+      <h4><span class="oh-holder-identity"><span>${esc(name || 'Holder unrecorded')}</span>${shift.badge}</span><small>${plural(rows.length,'asset')} still out</small></h4>
+      ${shift.detail}${returnRecord(record)}<ul class="oh-products">${variants.map(product).join('')}</ul></section>`;
+  }
+
+  function render(container, rows, records, shiftRecords) {
     if (!rows.length) {
       container.innerHTML = '<p class="empty">No gear is on hire in this selection.</p>';
       return;
     }
     const companies = [...groupRows(rows, r => r.co || '').entries()].sort(compareGroupNames);
+    let index = 0;
     container.innerHTML = companies.map(([company, holdings]) => {
       const workers = groupRows(holdings, r => r.who && r.who !== '—' ? r.who : '');
       return `<section class="oh-gear-company" data-company="${esc(company)}">
         <h3><span>${esc(company || 'Company unrecorded')}</span><small>${plural(holdings.length,'asset')} still out</small></h3>
-        <div class="oh-gear-crew">${[...workers.entries()].sort(compareGroupNames).map(entry => holder(entry, records.get(JSON.stringify([company,entry[0]])))).join('')}</div></section>`;
+        <div class="oh-gear-crew">${[...workers.entries()].sort(compareGroupNames).map(entry => {
+          const key = JSON.stringify([company,entry[0]]);
+          return holder(entry, records.get(key), shiftRecords.get(key), 'oh-shift-' + (++index));
+        }).join('')}</div></section>`;
     }).join('');
   }
 
@@ -132,7 +164,15 @@ window.MMGOnHireGear = (() => {
         if (worker.current) periods.set(JSON.stringify([company.company,worker.holder]), worker.current);
       }
     }
-    return {analysis, toggle, render:rows=>render(gear, rows, periods)};
+    const shiftRecords = new Map((D.hirers || []).map(h => [JSON.stringify([h.co,h.name]), h.shift_evidence]));
+    gear.addEventListener('click', event => {
+      const badge = event.target.closest('.oh-shift-badge');
+      if (!badge) return;
+      const detail = document.getElementById(badge.getAttribute('aria-controls'));
+      detail.hidden = !detail.hidden;
+      badge.setAttribute('aria-expanded', String(!detail.hidden));
+    });
+    return {analysis, toggle, render:rows=>render(gear, rows, periods, shiftRecords)};
   }
-  return {mount};
+  return {mount,shiftLabel};
 })();

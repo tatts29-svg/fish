@@ -267,7 +267,8 @@ def build(job, out):
         cmd.extend(["--qr-report-data", str(Path(out) / "qr-report-data.json"),
                     "--return-history-dir", str(Path(out).parent)])
         for flag, filename in (("hire-interval-history", "hire-interval-history.json"),
-                               ("consumable-usage-history", "consumable_usage_history.json")):
+                               ("consumable-usage-history", "consumable_usage_history.json"),
+                               ("rental-snapshot-history", "historical_rental_stock.json")):
             saved_history = Path(out).parent / filename
             if saved_history.is_file():
                 cmd.extend(["--" + flag, str(saved_history)])

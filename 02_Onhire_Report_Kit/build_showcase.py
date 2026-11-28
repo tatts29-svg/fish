@@ -28,11 +28,13 @@ sys.path.insert(0, HERE)
 import catalogue  # noqa: E402
 import consumable_usage  # noqa: E402
 import historical_cards
+import historical_stock_readings
 import shut_costs  # noqa: E402
 import qr_facts
 import rental_return_patterns
 from onhire_record import age_fields, display_name_order
 import shift_movements
+import stock_categories
 import stocktake  # noqa: E402
 import sds_register  # noqa: E402
 import utilisation  # noqa: E402
@@ -434,7 +436,7 @@ def _replenishment(stock, targets):
     return below, to_max, minimum_lines, maximum_lines
 
 
-def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=None, ops=None, keepers=("", ""), pictures=None, people=None, opening_baseline=None, qr_report_data=None, qr_report_prior=None, approved_names=None, usage_history=None, interval_history=(), return_history_dir=None):
+def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=None, ops=None, keepers=("", ""), pictures=None, people=None, opening_baseline=None, qr_report_data=None, qr_report_prior=None, approved_names=None, usage_history=None, interval_history=(), return_history_dir=None, rental_snapshot_history=None):
     s = kit.the_site(folder)
     kit._NAMES["aliases"] = kit.read_aliases(folder)
     kit._NAMES["owners"] = kit.read_aliases(folder, "OWNER_ALIASES.txt")
@@ -536,6 +538,7 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
         sku = kit._s(r.get("SKU_NUMBER"))
         clines.append({"name": _cons_name(kit, r.get("SKU_DESCRIPTION")), "type": catalogue.cons_category(r.get("SKU_DESCRIPTION")),
                        "word": _cons_type(r.get("SKU_DESCRIPTION")), "have": shelf_balance(r),
+                       "category": stock_categories.consumable_category(r.get("SKU_DESCRIPTION")),
                        "owner": kit.co_name(r["OWNER"]) if r.get("OWNER") else "",
                        "storage_location": " / ".join(dict.fromkeys(kit._s(r.get(k)) for k in ("TOOLSTORE", "STORAGE_UNIT") if kit._s(r.get(k)))),
                        "uom": kit._s(r.get("UOM") or r.get("UNIT_OF_MEASURE")),
@@ -723,6 +726,8 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
     }
     movement_archive = None
     if mmg_staff:
+        if rental_snapshot_history:
+            data["rental_snapshot_history"] = historical_stock_readings.report_snapshot_history(rental_snapshot_history)
         prior_movements = {}
         if qr_report_prior:
             with open(qr_report_prior, encoding="utf-8") as archive:
@@ -742,23 +747,29 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
         data["consumable_usage"] = consumable_usage.build(sales, sales_ref, shut_costs.MMG_SCHEDULE, counter_start,
                                                          minmax, usage_history, final_handover,
                                                          interval_history=interval_history)
+        stock_categories.identify_variants(data["utilisation"]["variants"], rental, pix.of)
+        data["stock_categories"] = stock_categories.build(data)
     if qr_report_data:
         if s.customer.strip().casefold() != "mmg" or "dugald river" not in s.location.casefold():
             raise ValueError("QR reports require the MMG Dugald River job configuration.")
+        histories = shift_roster = None
+        if return_history_dir:
+            sys.path.append(os.path.join(HERE, "..", "04_Report_Portal"))
+            from qr_staff_returns import historical_projection, dated_worker_shifts
+            from functools import partial
+            histories = partial(historical_projection, return_history_dir)
+            shift_roster = partial(dated_worker_shifts, return_history_dir, folder)
         private_facts = qr_facts.write(qr_report_data, kit, raw_rental, sales, p_trans, ref, sales_ref, tref, _date, _time,
                        dname, lambda name: _cons_name(kit, name), qr_report_prior,
                        lambda name, owner: _approved_asset_name(name, owner, approved_names),
                        lambda owner: _asset_owner(kit, owner),
-                       return_instruction=data["return_instruction"], movement_archive=movement_archive)
+                       return_instruction=data["return_instruction"], movement_archive=movement_archive,
+                       shift_roster=shift_roster, shift_opening_date=(data.get("stocktake") or {}).get("arrival"))
         data["holder_return_patterns"] = rental_return_patterns.holder_summaries(private_facts, kit.person_name)
-        histories = None
-        if return_history_dir:
-            # The portal owns archived identity links. Standalone kit builds can
-            # still show all current evidence without a portal or roster.
-            sys.path.append(os.path.join(HERE, "..", "04_Report_Portal"))
-            from qr_staff_returns import historical_projection
-            from functools import partial
-            histories = partial(historical_projection, return_history_dir)
+        from worker_shifts import unconfirmed
+        shifts = {(row["company"], kit.person_name(row["hirer"])): row["shift_evidence"] for row in private_facts["hires"]}
+        for holder in data["hirers"]:
+            holder["shift_evidence"] = shifts.get((holder["co"], holder["name"]), unconfirmed())
         data["return_followup"] = rental_return_patterns.staff_report(private_facts, kit.person_name, histories)
     return data
 
@@ -901,9 +912,13 @@ def render(data, fonts, logo=None, client="MMG"):
                    .format(w=w, b=b) for w, b in sorted(fonts.items()))
     pix = data.pop("_pix", None)
     detail_images = {}
-    data["pics"] = pix.data(detail_images) if pix else []
+    data["pics"] = pix.data(detail_images) if pix else data.get("pics") or []
     if detail_images:
         data["detail_pics"] = detail_images
+    if (data.get("utilisation") or {}).get("insights") and "consumable_usage" in data and "clines" in data:
+        if "stock_categories" not in data:
+            data["stock_categories"] = stock_categories.build(data)
+        stock_categories.apply_pictures(data)
     blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
     with open(PAGE_FILE, encoding="utf-8") as f:
         page = f.read()
@@ -911,6 +926,7 @@ def render(data, fonts, logo=None, client="MMG"):
         "shift_trends": data.get("shift_movements") or (data.get("stocktake") or {}).get("schedule") == shut_costs.MMG_SCHEDULE,
         "historical_charts": data.get("historical_cards"),
         "tooling_insights": (data.get("utilisation") or {}).get("insights"),
+        "rental_snapshot_history": client == "MMG" and (data.get("rental_snapshot_history") or {}).get("periods"),
         "return_followup": data.get("return_followup"),
         "onhire_gear": client == "MMG",
     }
@@ -919,6 +935,11 @@ def render(data, fonts, logo=None, client="MMG"):
             for extension in ("js", "css"):
                 with open(os.path.join(HERE, f"{feature}.{extension}"), encoding="utf-8") as asset:
                     page = page.replace(f"/*__{feature.upper()}_{extension.upper()}__*/", asset.read())
+    if client == "MMG" and data.get("stock_categories"):
+        for filename in ("stock_catalogue.css", "tooling_catalogue.js", "consumables_catalogue.js"):
+            marker = filename.upper().replace(".", "_")
+            with open(os.path.join(HERE, filename), encoding="utf-8") as asset:
+                page = page.replace(f"/*__{marker}__*/", asset.read())
     return (page.replace("__CONTACTS__", contact_cards(data.get("contacts", []))).replace("__FONTS__", face).replace("__CLIENT__", client)
             .replace("__LOGO__", logo or "").replace("__DATA__", blob))
 
@@ -1132,6 +1153,7 @@ def main(argv=None):
     ap.add_argument("--costs", help="typed roster and charges for the shut (kept outside git); adds the Labour and costs tab")
     ap.add_argument("--history")
     ap.add_argument("--sds-register", help="job-specific reviewed stock-to-SDS mapping (JSON, with local copies in adjacent pdfs/)")
+    ap.add_argument("--rental-snapshot-history", help="observed fleet and on-hire readings from verified earlier MMG shutdowns")
     ap.add_argument("--hire-interval-history", help="validated aggregate periods from historical rental transactions")
     ap.add_argument("--variant-history", help="dated rental fleet and on-hire totals by variant")
     ap.add_argument("--logo", help="client logo PNG with a transparent background")
@@ -1144,7 +1166,7 @@ def main(argv=None):
     kit = _kit()
     approved_names = _read_tool_names(a.tool_names) if a.tool_names else None
     data = build_data(kit, a.kit_folder, a.reference, a.minmax, a.history, a.shuts, a.ops, (a.day_keeper, a.night_keeper), a.pictures, a.people, a.stocktake_opening_baseline, a.qr_report_data, a.qr_report_prior, approved_names, a.consumable_usage_history,
-                      utilisation.load_interval_history(a.hire_interval_history) if a.hire_interval_history else (), a.return_history_dir)
+                      utilisation.load_interval_history(a.hire_interval_history) if a.hire_interval_history else (), a.return_history_dir, a.rental_snapshot_history)
     data["variant_history"] = []
     if a.variant_history:
         with open(a.variant_history, encoding="utf-8") as f:

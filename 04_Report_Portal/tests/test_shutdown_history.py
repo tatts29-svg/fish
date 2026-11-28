@@ -155,6 +155,26 @@ class ShutdownHistory(unittest.TestCase):
             if want==200:
                 self.assertEqual(json.loads(req._send.call_args.args[1])["kind"],"SALES_STOCK")
 
+    def test_past_rental_endpoint_requires_manager_and_writes_only_its_own_archive(self):
+        payload = b"verified historical stock sample"
+        for role, allowed in (("client", False), ("store", False), ("manager", True)):
+            req = Mock()
+            req._role.return_value = role
+            req._body.return_value = payload
+            req.path = "/upload/past-rental-stock"
+            req.headers = {"X-Portal": "1", "Host": "mmg.test", "Origin": "http://mmg.test"}
+            def receive(path, data_dir):
+                self.assertEqual(Path(path).read_bytes(), payload)
+                self.assertEqual(data_dir, str(self.root))
+                return {"kind": "RENTAL_STOCK", "changed": True}
+            with patch.object(server, "DATA_DIR", str(self.root)), \
+                    patch("historical_rental_stock.import_snapshot", side_effect=receive) as snapshot, \
+                    patch.object(history, "import_workbook") as other_history:
+                server.Handler._put_shutdown_history(req, rental_stock=True)
+                self.assertEqual(req._send.call_args.args[0], 200 if allowed else 403)
+                self.assertEqual(snapshot.call_count, int(allowed))
+                other_history.assert_not_called()
+
     def test_private_archive_failure_restores_the_previous_hire_summary(self):
         self.make("TRANSACTION_WITHOUT_CHARGES")
         archive = self.root / history.HIRE_FILE

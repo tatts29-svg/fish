@@ -1290,7 +1290,7 @@ class Handler(BaseHTTPRequestHandler):
             _build_lock.release()
         return reply(200, result)
 
-    def _put_shutdown_history(self):
+    def _put_shutdown_history(self, *, rental_stock=False):
         role = self._role(cookie=True)
         if not role:
             return
@@ -1310,17 +1310,25 @@ class Handler(BaseHTTPRequestHandler):
                 with open(path, "wb") as workbook:
                     workbook.write(body)
                 try:
-                    result = shutdown_history.import_workbook(JOB_DIR, DATA_DIR, path, query)
+                    if rental_stock:
+                        from historical_rental_stock import import_snapshot
+                        if query:
+                            raise ValueError("Historical rental pulls use the scope and time recorded inside the workbook.")
+                        result = import_snapshot(path, DATA_DIR)
+                    else:
+                        result = shutdown_history.import_workbook(JOB_DIR, DATA_DIR, path, query)
                 except ValueError as exc:
                     return reply(400, {"error": str(exc)})
                 except (zipfile.BadZipFile, KeyError, StopIteration, IndexError, TypeError, SyntaxError, OverflowError):
-                    return reply(400, {"error": "Choose a valid dated SiteIQ sales or transaction workbook."})
+                    return reply(400, {"error": "Choose a valid dated SiteIQ workbook of the requested type."})
             return reply(200, result)
         finally:
             _build_lock.release()
 
     def do_PUT(self):
         path = self.path.split("?", 1)[0]
+        if path == "/upload/past-rental-stock" and is_mmg(JOB_DIR):
+            return self._put_shutdown_history(rental_stock=True)
         if path == "/upload/shutdown-history" and is_mmg(JOB_DIR):
             return self._put_shutdown_history()
         if path == "/upload/qr-roster-corrections" and is_mmg(JOB_DIR):

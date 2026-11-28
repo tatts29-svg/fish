@@ -78,3 +78,14 @@ button.oh-product-title:hover .oh-product-name{text-decoration:underline;text-un
  #oh-crew-finish strong{flex-basis:100%}
 }
 @media print{.oh-hire-age{box-shadow:none!important;color:#161616!important;border-color:#aaa!important;background:transparent!important}}
+.oh-holder-identity { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.22rem .43rem; min-width:0; }
+.oh-shift-badge, .oh-holder-identity .oh-shift-unknown { width:fit-content; font:600 .72rem/1.35 Inter,system-ui,sans-serif; }
+.oh-shift-badge { border-radius:.4rem; min-height:24px; border:1px solid currentColor; padding:.12rem .36rem; display:inline-flex; align-items:center; gap:.27rem; cursor:pointer; }
+.oh-shift-badge i { font:700 .85rem/1 system-ui,sans-serif; }
+.oh-shift-badge[data-shift=day] { color:var(--warn); background:var(--warnbg); }
+.oh-shift-badge[data-shift=night] { color:var(--past); background:color-mix(in srgb,var(--past) 9%,var(--panel)); }
+.oh-shift-badge:focus-visible { outline:2px solid var(--ortx); outline-offset:2px; }
+.oh-shift-detail { color:var(--mu); background:var(--panel2); padding:.35rem .72rem .55rem; font-size:.8rem; line-height:1.45; }
+.oh-shift-detail[hidden] { display:none; }
+.oh-holder-identity .oh-shift-unknown { color:var(--mu); }
+#paper .paper-shift { display:block; color:#435264; font:500 .82em/1.3 Inter,Arial,sans-serif; margin-top:.18em; }

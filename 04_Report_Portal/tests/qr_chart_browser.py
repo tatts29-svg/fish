@@ -269,6 +269,28 @@ def check(browser, fixture):
     page.evaluate("document.getElementById('reset').click()")
     expect(balance).to_be_empty()
     expect(page.locator("#report [data-count-to]")).to_have_count(0)
+    page.emulate_media(reduced_motion="reduce")
+    for evidence, label, reason in (
+        ({"source":"pattern", "shift":"night", "day_shifts":1, "night_shifts":4, "sample":5,
+          "issued_at":"2026-11-29T01:10:00"}, "Usually night shift", "4 of 5 recent shifts"),
+        ({"source":"last_issue", "shift":"day", "day_shifts":2, "night_shifts":2, "sample":4,
+          "issued_at":"2026-11-28T05:30:00"}, "Last issue · Day shift", "05:30"),
+        ({"source":"roster", "shift":"night", "shift_date":"2026-11-28"},
+         "Rostered · Night shift", "The site roster records night shift"),
+        ({"source":"unconfirmed", "shift":None}, "Shift unconfirmed", "no confirmed roster entry"),
+    ):
+        report["shift_evidence"] = evidence
+        lookup()
+        shift = page.locator("#person-shift button")
+        expect(shift).to_have_text(label)
+        shift.focus()
+        shift.press("Space")
+        expect(page.locator("#worker-shift-title")).to_have_text(report["name"] + " · " + label)
+        expect(page.locator("#worker-shift-evidence")).to_contain_text(reason)
+        page.locator("#close-worker-shift").click()
+        expect(shift).to_be_focused()
+        page.locator("#reset").click()
+        expect(page.locator("#worker-shift-evidence")).to_be_empty()
     assert not errors, errors
     bp.close()
 

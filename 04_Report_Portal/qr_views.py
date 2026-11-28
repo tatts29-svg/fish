@@ -72,7 +72,7 @@ def page(scope, *, barcode_ready=True, job_dir=None):
 <noscript>Enable JavaScript to open this report.</noscript></section><div id="report-feedback"></div>
 <article id="report" hidden><header class="ch report-head"><div class="hero-copy">
 <p class="eyebrow">{'Your time at MMG Dugald River' if personal else 'Company record · MMG Dugald River'}</p>
-<div class="report-identity-row"><h1 id="report-heading" tabindex="-1"></h1><a id="name-rating" class="name-rating" href="#return-rating"></a></div>
+<div class="report-identity-row"><h1 id="report-heading" tabindex="-1"></h1><a id="name-rating" class="name-rating" href="#return-rating"></a><span id="person-shift"></span></div>
 {balance}<p class="lede" id="report-subtitle"></p></div>
 </header>
 <div class="report-tools direction-tools"><nav class="actions" aria-label="Report actions">
@@ -99,6 +99,9 @@ def page(scope, *, barcode_ready=True, job_dir=None):
 <button id="dialog-save" type="button" disabled>Save PDF</button>
 <a id="email-draft" class="button" hidden>Open email draft</a>
 </div></dialog>
+<dialog id="worker-shift-dialog" class="screen-only" aria-labelledby="worker-shift-title">
+<div class="dialog-head"><h2 id="worker-shift-title">Shift details</h2><button type="button" id="close-worker-shift" autofocus>Close</button></div>
+<div id="worker-shift-evidence"></div></dialog>
 <dialog id="product-photo-dialog" class="screen-only" aria-labelledby="product-photo-title">
 <div class="dialog-head"><h2 id="product-photo-title"></h2><button type="button" id="close-product-photo" autofocus>Close</button></div>
 <div class="product-photo-stage"></div></dialog></body></html>'''

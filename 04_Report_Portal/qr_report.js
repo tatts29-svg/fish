@@ -506,7 +506,7 @@
         Number(!a.holder)-Number(!b.holder) || names.compare(a.holder,b.holder))};
     }
     const groups=r.return_groups.map(g=>({name:g.holder || "Individual holder unconfirmed",unconfirmed:!g.holder,
-      count:g.items.length,items:g.items}));
+      count:g.items.length,items:g.items,shiftEvidence:g.shift_evidence}));
     const list=gearList(panel,{...r,hires:groups});
     list.id="current-holders";
     if (groups.length>1) {
@@ -532,7 +532,9 @@
       d.classList.add("gear-entry");
       if (g.unconfirmed) d.classList.add("holder-unconfirmed");
       d.open=true;
-      d.querySelector("summary").append(el("span","badge",units(g.count,"asset")));
+      const heading=d.querySelector("summary");
+      if(!g.unconfirmed) heading.append(shiftBadge(g.shiftEvidence,g.name));
+      heading.append(el("span","badge",units(g.count,"asset")));
       gearTable(d,g,r,true);list.append(d);
     }
     panel.append(controls);
@@ -947,7 +949,53 @@
       finally{if(mine===transaction)submit.disabled=false;}
     });
   }
+  const shiftDialog=$("worker-shift-dialog");
+  $("close-worker-shift").addEventListener("click",()=>shiftDialog.close());
+  function clearShiftDetail() {
+    $("worker-shift-title").textContent="Shift details";
+    $("worker-shift-evidence").replaceChildren();
+  }
+  shiftDialog.addEventListener("close",clearShiftDetail);
+  function shiftBadge(evidence,name) {
+    const shift=evidence?.shift;
+    const validShift=shift==="day" || shift==="night";
+    const source=validShift ? evidence.source : "unconfirmed";
+    const named=shift==="night" ? "Night shift" : "Day shift";
+    let label="Shift unconfirmed";
+    let explanation="The current shutdown records have no confirmed roster entry or timed equipment issue for this worker.";
+    if(source==="roster" && evidence.shift_date){
+      label="Rostered · "+named;
+      explanation="The site roster records "+named.toLowerCase()+" starting "+when(evidence.shift_date)+".";
+    } else if(source==="pattern" && validCount(evidence.sample) && evidence.sample>=3) {
+      const count=shift==="night" ? evidence.night_shifts : evidence.day_shifts;
+      if(validCount(count) && count<=evidence.sample) {
+        label="Usually "+named.toLowerCase();
+        explanation=fmt(count)+" of "+fmt(evidence.sample)+" recent shifts with a recorded equipment issue were "+shift+" shifts. The latest issue also falls in this pickup window.";
+      }
+    } else if(source==="last_issue" && evidence.issued_at) {
+      label="Last issue · "+named;
+      explanation="The most recent equipment issue was recorded on "+when(evidence.issued_at)+" AEST.";
+    }
+    const button=el("button","worker-shift-badge",label);
+    button.type="button";
+    button.dataset.shift=label==="Shift unconfirmed" ? "unconfirmed" : shift;
+    button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","worker-shift-dialog");
+    button.addEventListener("click",event=>{
+      // A badge in a crew heading opens its evidence without changing the holder list.
+      event.preventDefault();event.stopPropagation();
+      $("worker-shift-title").textContent=name+" · "+label;
+      const body=$("worker-shift-evidence");
+      body.replaceChildren(el("p","",explanation));
+      if(source==="pattern" && evidence.issued_at) body.append(el("p","", "Latest equipment issue · "+when(evidence.issued_at)+" AEST."));
+      if(source==="pattern" || source==="last_issue") body.append(el("p","note","Pickup windows run from 05:30 to 17:30 for day shift and from 17:30 to 05:30 the next morning for night shift, AEST. These labels describe equipment issues. Rostered shifts and return timing use 06:00 and 18:00."));
+      if(!shiftDialog.open) shiftDialog.showModal();
+    });
+    return button;
+  }
   function clearIdentity() {
+    if(shiftDialog.open)shiftDialog.close();
+    clearShiftDetail();
+    $("person-shift").replaceChildren();
     window.QRItemQuery?.reset();
     window.QRHandover?.closePhoto?.();
     $("report-heading").textContent="";
@@ -964,6 +1012,7 @@
     const body=$("story-body");
     const chapter=(r.story||[]).find(c=>c.current);
     $("report-heading").textContent=r.name;
+    if(personal) $("person-shift").append(shiftBadge(r.shift_evidence,r.name));
     const who=personal && r.company ? r.company+" · " : "";
     $("report-subtitle").textContent=who+rentalSnapshot(r);
     const cov=chapter?.coverage || r.coverage || {};

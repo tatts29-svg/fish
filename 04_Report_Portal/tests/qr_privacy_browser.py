@@ -116,13 +116,25 @@ def exercise(browser, scope, fixture):
     def cleansed():
         expect(page.locator("#report")).to_be_hidden()
         expect(field).to_have_value("")
-        for selector in ("#report-heading","#hero-count","#story-body","#report-body","#section-nav","#report-subtitle","#send-status","#name-rating","#direction-instrument","#direction-strap"):
+        for selector in ("#report-heading","#hero-count","#story-body","#report-body","#section-nav","#report-subtitle","#send-status","#name-rating","#direction-instrument","#direction-strap","#person-shift","#worker-shift-evidence"):
             assert not page.locator(selector).inner_html(), selector
         assert not page.locator("dialog[open]").count() and not urlsplit(page.url).fragment
         assert page.evaluate("localStorage.length + sessionStorage.length") == 0
         expect(page.locator("#clear-entry")).to_be_hidden()
         assert not page.locator("#email-draft").get_attribute("href")
     open_report()
+    selector = "#person-shift" if scope == "personal" else "#current-holders > details > summary"
+    shift_badge = page.locator(selector+" .worker-shift-badge").first
+    expect(shift_badge).to_have_text("Last issue · Day shift")
+    shift_badge.focus()
+    shift_badge.press("Enter")
+    expect(page.locator("#worker-shift-dialog")).to_be_visible()
+    expect(page.locator("#worker-shift-evidence")).to_contain_text("05:30 to 17:30")
+    expect(page.locator("#worker-shift-evidence")).to_contain_text("06:00 and 18:00")
+    page.keyboard.press("Escape")
+    expect(page.locator("#worker-shift-dialog")).to_be_hidden()
+    if scope == "company":
+        assert page.locator("#current-holders > details").first.evaluate("e=>e.open")
     expect(page.locator("#story-body")).to_be_hidden()
     first_row=page.locator("#current-gear .holding-assets tbody tr").first
     expect(first_row).to_be_visible()

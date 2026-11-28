@@ -88,6 +88,22 @@ def observed(value, covered):
     return number(value) if value is not None and (covered or value != 0) else "Unavailable"
 
 
+def worker_shift_label(evidence):
+    """Keep pickup-based indications distinct from a verified roster in saved copies."""
+    if not isinstance(evidence, dict):
+        return ""
+    shift = evidence.get("shift")
+    if shift not in ("day", "night"):
+        return "Shift unconfirmed"
+    duty = shift + " shift"
+    if evidence.get("source") == "roster":
+        return "Rostered " + duty
+    if evidence.get("source") == "pattern":
+        supporting = evidence.get(shift + "_shifts", 0)
+        return f"Usually {duty} ({supporting} of {evidence['sample']} recent pickup shifts)"
+    return "Last issue on " + duty if evidence.get("source") == "last_issue" else "Shift unconfirmed"
+
+
 class DailyMovements(Flowable):
     """A compact, vector print chart with legible values independent of colour."""
     def __init__(self, rows, normal, bold, wash):
@@ -260,6 +276,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     identity = [para(name, 23, bold, spaceAfter=3)]
     if not company_report and report.get("company"):
         identity.append(para(report["company"], 10, colour=MUTED))
+    if not company_report and report.get("shift_evidence"):
+        identity.append(para(worker_shift_label(report["shift_evidence"]), 9, colour=MUTED))
     eligible = (rating or {}).get("rating_eligible")
     same_shift = (rating or {}).get("same_shift")
     score = (rating or {}).get("score")
@@ -336,6 +354,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                              asset.get("hire_age_label") or "Age unavailable"))
             flow.append(Spacer(1, 8))
             label = holder + f"  ·  {len(rows)} " + ("asset" if len(rows) == 1 else "assets")
+            if group.get("holder") and group.get("shift_evidence"):
+                label += "  ·  " + worker_shift_label(group["shift_evidence"])
             table(("Equipment", "Asset number", "Issued (AEST)", "Time on hire"),
                   rows, (.36, .23, .25, .16), group_label=label)
 
