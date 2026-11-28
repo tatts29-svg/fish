@@ -62,7 +62,7 @@ def identify(book, path):
     # the workbook itself. No observation exists until such a source arrives.
     if spec is None and site in SITE_NAMES and re.fullmatch(
             r"(?:outm[0-9]+\s*[-–]\s*)?(?:mmg(?: dugald river(?: mine)?)? )?"
-            r"(?:sept?(?:ember)? shutdown 2023|shutdown sept?(?:ember)? 2023|sept?(?:ember)? 2023 shutdown)", key):
+            r"(?:(?:sep|sept|september) shutdown 2023|shutdown (?:sep|sept|september) 2023|(?:sep|sept|september) 2023 shutdown)", key):
         spec = ("Sep 2023", "2023-09", "2023-09")
     if spec is None:
         raise ValueError("This schedule has no verified historical Dugald River stock archive.")
@@ -73,7 +73,7 @@ def identify(book, path):
     if site not in SITE_NAMES and (site or kind != "RENTAL_STOCK" or sha256(Path(path).read_bytes()).hexdigest() not in VERIFIED_RENTAL):
         raise ValueError("This file does not establish a verified MMG Dugald River project.")
     if (kind == "ON_HIRE" or "hirer" in ref) and normal(ref.get("hirer")) != "all":
-        raise ValueError("Choose an On Hire export covering all hirers in the schedule.")
+        raise ValueError("Choose a stock export covering all hirers in the schedule.")
     return kind, label, schedule, stamp.isoformat(timespec="seconds")
 
 

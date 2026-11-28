@@ -68,7 +68,7 @@ window.MMGRentalSnapshotHistory = (() => {
         const active=Number(dot.dataset.observation)===index;
         dot.classList.toggle('selected',active);dot.setAttribute('aria-pressed',String(active));
       }
-      get('.rsh-readout').innerHTML=`<div><small>Selected stock pull · AEST</small><b>${esc(clock.format(o.time))}</b><small>${esc(sourceLabel(o))}</small></div>`+
+      get('.rsh-readout').innerHTML=`<div><small>Selected stock pull · AEST</small><b>${esc(clock.format(o.time))}</b><small>${esc(sourceLabel(o))}${o.agreement==='disagrees'?' · On-hire counts differ':o.empty_rental?' · Rental export has no asset rows':''}</small></div>`+
         ['fleet','on','available'].map(k=>`<div><small>${measures[k]}</small><b>${number(o[k])}</b></div>`).join('');
     }
     function drawPlot(){
@@ -78,6 +78,10 @@ window.MMGRentalSnapshotHistory = (() => {
     }
     function draw(){
       const period=periods[Number(schedule.value)], rows=period.rows,last=rows[rows.length-1];
+      if(!known(rows[selected]?.[measure.value])){
+        const measured=rows.filter(o=>known(o[measure.value]));
+        selected=measured.length?measured[measured.length-1].index:last.index;
+      }
       const peak=period.highest_observed,peakAt=peak&&stamp(peak.as_at);
       get('.rsh-coverage').textContent=(period.schedule||period.label)+' · '+rows.length+' recorded '+(rows.length===1?'pull':'pulls')+' · '+clock.format(rows[0].time)+' to '+clock.format(last.time)+' AEST.'+
         (pending.length?' Awaiting stock snapshots for '+pending.map(m=>monthName.format(stamp(m+'-15T12:00'))).join(', ')+'.':'');
