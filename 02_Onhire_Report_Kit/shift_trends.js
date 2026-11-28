@@ -449,6 +449,16 @@
       }
       const defs=series.map(([, ,tone])=>'<linearGradient class="tone-'+tone+'" id="'+uid+'-'+tone+'-area" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0%" stop-color="currentColor" stop-opacity=".23"/><stop offset="100%" stop-color="currentColor" stop-opacity=".015"/></linearGradient>').join('');
       let shapes='<defs><pattern id="'+uid+'-hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 8L8 0M7 9L9 7" vector-effect="non-scaling-stroke" stroke="currentColor" opacity=".35" stroke-width=".8"/></pattern>'+defs+'</defs>';
+      if (!isCount) {
+        // Light the upper-left glass wall and the opposing lower lip. Subtracting
+        // an offset copy of the stroke keeps the reflection on the inside of
+        // each bend. A fixed filter region also lights horizontal runs.
+        const region=' filterUnits="userSpaceOnUse" x="-35" y="-25" width="1070" height="250"';
+        const edge=(id,dx,dy)=>'<filter id="'+uid+'-'+id+'"'+region+'><feOffset in="SourceAlpha" dx="'+dx+'" dy="'+dy+'" result="inner"/>'+
+          '<feComposite in="SourceGraphic" in2="inner" operator="out"/></filter>';
+        shapes+='<defs>'+edge('tube-upper',0.8,1.3)+edge('tube-lower',-0.6,-0.95)+
+          '<filter id="'+uid+'-tube-shadow"'+region+'><feOffset dx=".7" dy="2.1"/></filter></defs>';
+      }
       const rect=(a,b,style)=> b>a ? '<rect x="'+x(a)+'" y="0" width="'+(x(b)-x(a))+'" height="200" '+style+'/>' : '';
       const hatch='fill="url(#'+uid+'-hatch)"';
       for (const b of bins) {
@@ -482,7 +492,7 @@
       }
       const allGeometry=series.map(([field])=>seriesGeometry(bins,field,x,y));
       const dots=[];
-      const fills=[], halos=[], traces=[];
+      const fills=[], traces=[], tubeShapes=[];
       series.forEach(([field,,tone],s)=>{
         const {points,segments,observedSegments}=allGeometry[s];
         const col='tone-'+tone;
@@ -491,8 +501,17 @@
             const d=isCount ? seg.map((p,i)=>(i?'L':'M')+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ') : movementPath(seg);
             const area=d+' V194 H'+seg[0].x.toFixed(2)+' Z';
             fills.push('<path class="stx-wash '+col+'" fill="url(#'+uid+'-'+tone+'-area)" d="'+area+'"/>');
-            halos.push('<path class="stx-aura '+col+'" d="'+d+'"/>');
-            traces.push('<path class="stx-line '+col+'" d="'+d+'"/>');
+            const core='<path class="stx-line '+col+'" d="'+d+'"/>';
+            if (isCount) {
+              traces.push('<path class="stx-aura '+col+'" d="'+d+'"/>',core);
+            } else {
+              const id=uid+'-tube-'+tubeShapes.length;
+              tubeShapes.push('<path id="'+id+'" d="'+d+'" vector-effect="non-scaling-stroke"/>');
+              const layer=(name,filter='')=>'<use href="#'+id+'" class="'+name+' '+col+'"'+
+                (filter?' filter="url(#'+uid+'-'+filter+')"':'')+'/>';
+              traces.push(layer('stx-aura stx-tube-shadow','tube-shadow'),layer('stx-tube-rim'),
+                layer('stx-tube-body'),core,layer('stx-tube-light','tube-upper'),layer('stx-tube-glint','tube-lower'));
+            }
             if(seg.some(p=>p.value>0)) traces.push('<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>');
           }
         }
@@ -503,7 +522,7 @@
             dots.push('<i class="stx-dot '+col+'" style="left:'+p.x/10+'%;top:'+p.y/2+'%"></i>');
         }
       });
-      shapes+=fills.join('')+halos.join('')+traces.join('');
+      shapes+=(tubeShapes.length?'<defs>'+tubeShapes.join('')+'</defs>':'')+fills.join('')+traces.join('');
       if (!isCount) {
         for (const [,,tone] of series) dots.push('<i class="stx-focus-dot tone-'+tone+'" hidden></i>');
       }
