@@ -12,38 +12,9 @@
   "v:AIRHADMINANITTO": {
     "thumbnail": "minsup-nitto-components-tile.webp",
     "detail": "minsup-nitto-components.webp",
-    "reference": "Adaptor components",
-    "supplier": "Brüder Australia and REMA TIP TOP Australia",
-    "caption": "Two supplier photos show the 400CF Minsup A-type coupling and 40SM Nitto socket separately. The supplier lists this pair as the adaptor assembly.",
-    "source_url": "https://www.machines4u.com.au/view/advert/Minsup-to-Nitto-Adaptor-400CF-40SM/1266200/",
-    "components": [
-      {
-        "file": "400CF.jpg",
-        "part": "400CF",
-        "label": "Minsup A-type coupling · ½″ female thread",
-        "supplier": "Brüder Australia",
-        "product_url": "https://www.bruderaustralia.com.au/products/400cf-a-type-minsup-coupling-with-1-2-female-thread",
-        "photo_url": "https://cdn.shopify.com/s/files/1/0741/2868/7257/files/bruder-400cf-minsup-coupling-half-inch-female_6276da8b-6b44-4f31-af4b-fc8f5424771c.jpg?v=1789450818",
-        "pixels": [
-          1000,
-          1000
-        ],
-        "sha256": "60a611c7f33554bf716daea099a18bd9471dd5c93574fd2748142e92c79ba391"
-      },
-      {
-        "file": "socket-rema.jpg",
-        "part": "40SM",
-        "label": "Nitto socket · ½″ male thread",
-        "supplier": "REMA TIP TOP",
-        "product_url": "https://shop.rema-tiptop.com.au/air-nitto-40sm-1-2-m-coupler",
-        "photo_url": "https://shop.rema-tiptop.com.au/Images/ProductImages/152101.jpg",
-        "pixels": [
-          1000,
-          1000
-        ],
-        "sha256": "ff4e588d4ae6e7a5f9e749ad76f08acce7c2cd172947a38d4dae1bfe952f0d38"
-      }
-    ]
+    "reference": "Assembled adaptor reference",
+    "supplier": "User-supplied product reference",
+    "caption": "This illustration shows the assembled Minsup A to Nitto adaptor, colour-matched to the requested all-silver finish."
   },
   "v:AIRHOSEFITTMINSUPTHOR": {
     "thumbnail": "thor-coupling-end-tile.webp",
