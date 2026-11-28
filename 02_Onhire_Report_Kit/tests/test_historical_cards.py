@@ -2,12 +2,14 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import date, datetime
 from pathlib import Path
 
 import openpyxl
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import build_minmax
 import build_shut_history
 import build_store_ops
 import build_tool_holding
@@ -125,3 +127,32 @@ class HistoricalCards(unittest.TestCase):
         self.assertEqual(sales_days(lambda _: (ref,rows), None), [(date(2026,11,i),5) for i in (26,27,28)])
         del ref['REPORT_PERIOD']
         self.assertEqual(sales_days(lambda _: (ref,rows), None)[0], (date(2026,11,25),5))
+
+    def test_sales_reader_releases_file_on_success_and_missing_sheet(self):
+        load = openpyxl.load_workbook
+        opened = []
+
+        def track(*args, **kwargs):
+            workbook = load(*args, **kwargs)
+            opened.append(workbook)  # Keep a reference so GC cannot hide a leaked handle.
+            return workbook
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(openpyxl, 'load_workbook', side_effect=track):
+            for has_sales in (True, False):
+                with self.subTest(has_sales=has_sales):
+                    path = Path(folder) / 'sales.xlsx'
+                    wb = openpyxl.Workbook()
+                    wb.active.title = 'REFERENCE_INFO'
+                    wb.active.append(['HELPER'])
+                    wb.active.append(['example'])
+                    if has_sales:
+                        wb.create_sheet('SALES_STOCK').append(['SALES_QUANTITY'])
+                    wb.save(path)
+                    wb.close()
+                    if has_sales:
+                        self.assertEqual(build_minmax._rows(path), ({'HELPER':'example'}, []))
+                    else:
+                        with self.assertRaises(KeyError):
+                            build_minmax._rows(path)
+                    self.assertIsNone(opened[-1]._archive.fp)
+                    path.unlink()

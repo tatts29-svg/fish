@@ -14,6 +14,7 @@ every Min and Max as a live formula off the Inputs tab. No prices.
 """
 import argparse
 import collections
+from contextlib import closing
 import datetime as dt
 import re
 import sys
@@ -25,9 +26,9 @@ from openpyxl.utils import get_column_letter as L
 
 
 def _rows(path):
-    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    ref = [r for r in wb["REFERENCE_INFO"].iter_rows(values_only=True)]
-    rows = [r for r in wb["SALES_STOCK"].iter_rows(values_only=True) if any(c not in (None, "") for c in r)]
+    with closing(openpyxl.load_workbook(path, read_only=True, data_only=True)) as wb:
+        ref = list(wb["REFERENCE_INFO"].values)
+        rows = [r for r in wb["SALES_STOCK"].values if any(c not in (None, "") for c in r)]
     head = [str(c or "").strip() for c in rows[0]]
     info = dict(zip([str(c or "").strip().upper() for c in ref[0]], ref[1]))
     return info, [dict(zip(head, r)) for r in rows[1:]]
