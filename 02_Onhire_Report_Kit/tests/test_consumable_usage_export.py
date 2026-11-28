@@ -62,6 +62,8 @@ class ConsumableExportTests(unittest.TestCase):
                     "available_for_mmg": None,
                     "average_issued": None,
                     "average_shuts": 0,
+                    "average_net": None,
+                    "net_shuts": 0,
                 },
             ],
         }
@@ -73,16 +75,16 @@ class ConsumableExportTests(unittest.TestCase):
             self.assertEqual(w.active["A8"].data_type, "s")
             self.assertEqual(
                 list(w.active.values)[7],
-                ("=Example stock", "00123", "Not recorded", 8, 0, 0, None, 0),
+                ("=Example stock", "00123", "Not recorded", 8, 0, 0, None, None, None, 0),
             )
             self.assertEqual(
-                list(w.active.values)[8], ("Item 2", "00124", "boxes", None, 6.125, 4.125, None, 0)
+                list(w.active.values)[8], ("Item 2", "00124", "boxes", None, 6.125, 4.125, None, 0, None, 0)
             )
             self.assertEqual(list(w.active.values)[6][3:], (
-                "Available to hand back to MMG", "Gross issued", "Net used", "Average issued per prior shut",
-                "Qualifying prior shuts",
+                "Available to hand back to MMG", "Quantity issued", "Net usage this shutdown", "Average usage per shutdown",
+                "Prior shuts with net usage", "Average issued per prior shut", "Prior shuts with gross issues",
             ))
-            self.assertEqual(w.active.auto_filter.ref, "A7:H9")
+            self.assertEqual(w.active.auto_filter.ref, "A7:J9")
             self.assertEqual(w.active["G9"].number_format, "#,##0.00;-#,##0.00;0.00")
             self.assertEqual(list(w["Historical issues"].values)[4][5:7], (3, "No"))
             self.assertEqual(list(w["Additional observations"].values)[4][7], 1)
@@ -94,7 +96,7 @@ class ConsumableExportTests(unittest.TestCase):
             self.assertEqual(w["Additional observations"]["H5"].font.color.rgb[-6:], PRINT_INKS["issued"][1:])
             pdf = (root / "consumables-usage.pdf").read_bytes()
             # Match the PDF fill and text within the same emitted paragraph.
-            self.assertIn(b"Net used", pdf)
+            self.assertIn(b"Net usage", pdf)
             self.assertNotIn(b"Credited /", pdf)
             for amount, role in [(b"8", "available"), (b"6.125", "issued"), (b"0", "net"),
                                  (b"4.125", "net"), (rb"\227", None)]:
@@ -111,6 +113,31 @@ class ConsumableExportTests(unittest.TestCase):
                 b"No verified complete",
             ):
                 self.assertIn(phrase, pdf)
+
+    def test_previous_usage_has_its_own_average_denominator_and_known_zero(self):
+        rows = [
+            dict(name="Variant 1", net=12, average_issued=8.75, average_shuts=4,
+                 average_net=3.25, net_shuts=2),
+            dict(name="Variant 2", net=0, average_issued=1, average_shuts=3, average_net=0, net_shuts=1),
+            dict(name="Legacy gross only", average_issued=7.5, average_shuts=2),
+        ]
+        with tempfile.TemporaryDirectory() as directory, patch.object(rl_config, "pageCompression", 0):
+            root = Path(directory)
+            write_exports({"rows": rows}, root)
+            wb = load_workbook(root / "consumables-usage.xlsx")
+            try:
+                exported = list(wb.active.values)[7:]
+                self.assertEqual([row[6:10] for row in exported], [
+                    (3.25, 2, 8.75, 4), (0, 1, 1, 3), (None, None, 7.5, 2),
+                ])
+                self.assertEqual(wb.active["G8"].font.color.rgb[-6:], PRINT_INKS["average"][1:])
+                self.assertEqual(wb.active["G9"].font.color.rgb[-6:], PRINT_INKS["average"][1:])
+                self.assertEqual(wb.active["G10"].font.color.rgb[-6:], INK)
+            finally:
+                wb.close()
+            pdf = (root / "consumables-usage.pdf").read_bytes()
+            self.assertIn(b"(3.25) Tj", pdf)
+            self.assertNotIn(b"(8.75) Tj", pdf)
 
     def test_no_rows_is_explicit_in_both_formats(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(rl_config, "pageCompression", 0):

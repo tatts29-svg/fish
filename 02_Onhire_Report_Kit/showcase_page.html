@@ -1787,6 +1787,19 @@ body .stock-figure-issued{color:var(--stock-issued)}
 body .stock-figure-returned{color:var(--stock-returned)}
 body .stock-figure-net{color:var(--stock-net)}
 body .stock-figure-peak{color:var(--stock-peak)}
+body .stock-figure-average{color:var(--stock-average)}
+@media screen and (max-width:640px){
+ #cu-report #cu-data table{display:block;min-width:0;width:100%}
+ #cu-data thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #cu-data tbody{display:grid;gap:.75rem}
+ #cu-data tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:.65rem;border:1px solid var(--line);border-radius:.65rem}
+ #cu-data tbody td{padding:.3rem;border:0;overflow-wrap:anywhere}
+ #cu-data tbody td:first-child,#cu-data tbody td:nth-child(2){grid-column:1/-1}
+ #cu-data [data-caption]::before{content:attr(data-caption);display:block;color:var(--mu);font-size:.78rem;font-weight:500}
+ #cu-data td:nth-child(2){font-size:.82rem;color:var(--mu)}
+ #cu-data td:nth-child(2)::before{display:inline;content:attr(data-caption) ' · '}
+ #cu-data .cu-links ul{min-width:0}
+}
 /*__SHIFT_TRENDS_CSS__*/
 /*__HISTORICAL_CHARTS_CSS__*/
 /*__TOOLING_INSIGHTS_CSS__*/
@@ -2157,10 +2170,10 @@ __CONTACTS__
 <div style="--swatch:var(--stock-issued)"><dt>Coates orange · Issued or on hire</dt><dd>Gear out with crews and gross consumable issues.</dd></div>
 <div style="--swatch:var(--stock-returned)"><dt>Teal · Gear returned</dt><dd>Hire gear checked back into the store.</dd></div>
 <div style="--swatch:var(--stock-peak)"><dt>Violet · Peak</dt><dd>The highest recorded demand.</dd></div>
-<div style="--swatch:var(--stock-net)"><dt>Rose · Net used</dt><dd>Consumable usage after recorded credits.</dd></div>
+<div style="--swatch:var(--stock-net)"><dt>Rose · Net usage</dt><dd>Consumable units issued less unused stock returned to the store.</dd></div>
 <div style="--swatch:var(--warn)"><dt>Amber · Follow-up</dt><dd>A count, stock level or due item needs checking.</dd></div>
 <div style="--swatch:var(--exception)"><dt>Coral · Exception</dt><dd>A confirmed difference or breach of a recorded limit.</dd></div>
-<div style="--swatch:var(--neutral-series)"><dt>Steel · Reference</dt><dd>An earlier period or a comparison series.</dd></div>
+<div style="--swatch:var(--stock-average)"><dt>Steel · Reference</dt><dd>Average net usage per completed shutdown and other historical comparisons.</dd></div>
 </dl>
 <p>A measured zero shows 0 and an empty gauge. A dash or an unavailable label means there is no usable reading.</p>
 </section>
@@ -3289,10 +3302,10 @@ function initConsumableUsage(report){
   $('#cu-summary').innerHTML=summary+(unknown?' '+plural(unknown,'product')+' without a recorded balance.':'');
   $('#cu-status').textContent=(isFinal?'':'Amounts may change with later exports before close-out. ')+notes;
   const emailBody=[report.project||'MMG Dugald River','Consumables usage and MMG handback',status+' · Stock snapshot '+issuedAt,
-    $('#cu-summary').textContent,notes,'The product report shows stock available to MMG, gross issued and net used. It also shows average issues for comparable prior shutdowns.'].join('\n\n');
+    $('#cu-summary').textContent,notes,'The product report shows stock available to MMG, quantity issued and net usage this shutdown. For each product, average usage per shutdown shows typical net usage across comparable completed prior shutdowns.'].join('\n\n');
   $('#cu-email').href='mailto:?subject='+encodeURIComponent('MMG Dugald River · '+status+' consumables usage and handback')+'&body='+encodeURIComponent(emailBody);
   $('#cu-email').title='Opens an email draft. Download the PDF or Excel file to attach it.';
-  $('#cu-reading').textContent='Net used is gross issued less recorded credits. Changed codes use matching product specifications and units. Earlier stock codes show the evidence for each match. A dash means unavailable.';
+  $('#cu-reading').textContent='Net usage is quantity issued less recorded credits. Average usage per shutdown is the mean net usage for the same product and unit across comparable completed prior shutdowns. Recorded zeros count. Missing usage and this shutdown are excluded. Earlier stock codes show the evidence for each match. A dash means unavailable.';
   const periodLabels=new Map(history.map(h=>[h.id,h.label]));
   const matchLabel={description:'Exact description',equivalent:'Equivalent product specification',barcode:'Verified product barcode'};
   const hasEarlierCode=h=>h.source_sku && Object.hasOwn(matchLabel,h.match_method);
@@ -3305,10 +3318,25 @@ function initConsumableUsage(report){
   }
   const n=v=>Number.isFinite(v)?v.toLocaleString('en-AU',{maximumFractionDigits:8}):'—';
   const quantity=(value,measure)=>stockFigure(value,measure,n(value));
+  function previousUsage(row){
+    const count=row.net_shuts;
+    const coverage=Number.isInteger(count)&&count>=0?plural(count,'comparable shutdown'):'Coverage unavailable';
+    return quantity(count>0?row.average_net:null,'average')+'<small>'+coverage+'</small>';
+  }
+  const measures=[
+    ['Available to hand back to MMG','available_for_mmg','available'],
+    ['Quantity issued','issued','issued'],
+    ['Net usage this shutdown','net','net'],
+  ];
+  const averageHeading='Average usage per shutdown';
+  const headings=['Product / stock code','Source unit',...measures.map(([label])=>label),averageHeading];
   function showRows(){
     const query=$('#cu-q').value.trim().toLowerCase();
     const filtered=rows.filter(r=>[r.name,r.sku,...(r.history||[]).filter(hasEarlierCode).flatMap(h=>[h.source_sku,h.source_name])].join(' ').toLowerCase().includes(query));
-    $('#cu-data').innerHTML=filtered.length?`<table class="t"><thead><tr><th scope="col">Product / stock code</th><th scope="col">Source unit</th><th scope="col">Available to hand back to MMG</th><th scope="col">Gross issued</th><th scope="col">Net used</th></tr></thead><tbody>${filtered.map(r=>`<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.sku||'')}</small>${earlierCodes(r)}</td><td>${esc(r.unit||'Not recorded')}</td><td class="cu-balance">${quantity(r.available_for_mmg,'available')}</td><td>${quantity(r.issued,'issued')}</td><td>${quantity(r.net,'net')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">'+(query?'No matching products.':'No product records available in this snapshot.')+'</p>';
+    $('#cu-data').innerHTML=filtered.length?`<table class="t" role="table"><thead><tr>${headings.map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${filtered.map(r=>
+      `<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.sku||'')}</small>${earlierCodes(r)}</td><td data-caption="Source unit">${esc(r.unit||'Not recorded')}</td>`+
+      measures.map(([label,key,role])=>`<td data-caption="${label}"${role==='available'?' class="cu-balance"':''}>${quantity(r[key],role)}</td>`).join('')+
+      `<td data-caption="${averageHeading}">${previousUsage(r)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">'+(query?'No matching products.':'No product records available in this snapshot.')+'</p>';
   }
   const pastIssues=report.product_sources||[];
   if(pastIssues.length){
@@ -3335,9 +3363,9 @@ function initConsumableUsage(report){
         ' · '+plural(shut.rows.reduce((sum,row)=>sum+row.issue_entries,0),'recorded issue'):'';
       $('#cu-past-summary').textContent=span+counts+' · '+plural(shut.rows.length,'product');
       $('#cu-past-source').textContent='SiteIQ '+labelFor(shut)+' · '+(shut.status==='complete'?'Complete shutdown':'Partial coverage')+'. '+
-        (isSales?'Net used is gross issued less recorded credits.':'Transactions show gross issues by original stock code.')+
+        (isSales?'Net usage is gross issued less recorded credits.':'Transactions show gross issues by original stock code.')+
         (sources.length>1?' The two sources overlap. Select one to view its figures.':'');
-      const headings=['Product','Original stock code','Gross issued',...(isSales?['Net used']:[]),'Source unit','Issue entries'];
+      const headings=['Product','Original stock code','Gross issued',...(isSales?['Net usage']:[]),'Source unit','Issue entries'];
       const tableRows=products.map(row=>'<tr><th scope="row">'+esc(row.name)+'</th><td>'+esc(row.sku)+'</td><td>'+quantity(row.issued,'issued')+'</td>'+
         (isSales?'<td>'+quantity(row.net,'net')+'</td>':'')+
         '<td>'+esc(row.unit||'Not recorded')+'</td><td>'+n(row.issue_entries)+'</td></tr>');

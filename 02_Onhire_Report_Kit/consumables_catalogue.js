@@ -6,7 +6,7 @@ window.MMGConsumablesCatalogue = (() => {
   const amount = v => Number.isFinite(v) ? number.format(v) : 'Unknown';
   const normal = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('en-AU');
   const pageSize = 12;
-  const measures = [['available','Available stock'],['issued','Issued'],['net','Net used']];
+  const measures = [['available','Available stock'],['issued','Quantity issued'],['net','Net usage']];
 
   function hasNetReturns(record) {
     return !['issued','credited','net'].some(key=>record.unknown?.[key]>0) &&
@@ -14,18 +14,26 @@ window.MMGConsumablesCatalogue = (() => {
       Number.isFinite(record.credited) && record.credited>record.issued;
   }
 
-  function stockReadings(record) {
-    const known = measures.map(([key])=>record[key]).filter(Number.isFinite);
+  function stockReadings(record, includeAverage=false) {
+    const readings=measures.map(([key,label])=>[key,includeAverage && key==='net'?'Net usage this shutdown':label,record[key]]);
+    if(includeAverage) {
+      const average=Number.isInteger(record.netShuts) && record.netShuts>0 ? record.averageNet : null;
+      readings.push(['previous-average','Average usage per shutdown',average]);
+    }
+    const known = readings.map(reading=>reading[2]).filter(Number.isFinite);
     const max = Math.max(0,...known.map(Math.abs));
     const scale = max || 1;
     const unit = record.unit || 'units';
     const scaleLabel = max ? 'Shared scale from zero to '+amount(max)+' '+unit :
       known.length ? 'All known quantities are zero' : 'Quantities unavailable';
-    const rows = measures.map(([key,label])=>{
-      const value=record[key], measured=Number.isFinite(value), gaps=record.unknown?.[key] || 0;
+    const rows = readings.map(([key,label,value])=>{
+      const measured=Number.isFinite(value), gaps=record.unknown?.[key] || 0;
+      const historical=key==='previous-average';
+      const description=historical?' role="group" aria-label="'+esc('Average net used per completed previous shutdown, in '+unit)+'"':'';
+      const reading=historical&&!measured?'—':amount(value);
       const coverage=gaps ? '<small class="catalogue-reading-coverage">'+
         (measured?'Confirmed subtotal · ':'')+amount(gaps)+(gaps===1?' product unknown':' products unknown')+'</small>' : '';
-      return `<div class="catalogue-reading" data-measure="${key}"${measured && value<0?' data-negative':''}><span>${label}</span>${markedGauge(measured?Math.abs(value):null,null,scale)}<b>${gaugeDigits(value,amount(value))}</b>${coverage}</div>`;
+      return `<div class="catalogue-reading" data-measure="${key}"${description}${measured && value<0?' data-negative':''}><span>${label}</span>${markedGauge(measured?Math.abs(value):null,null,scale)}<b>${gaugeDigits(value,reading)}</b>${coverage}</div>`;
     }).join('');
     let note='';
     if(known.some(v=>v<0)) {
@@ -202,8 +210,13 @@ window.MMGConsumablesCatalogue = (() => {
       const first = entries[0];
       const imageIds = new Set(entries.map(l=>l.cp).filter(id=>id!=null && data.cpics?.[id]));
       // Thresholds in the source apply to a stock line. Multiple bins may share this SKU.
-      const min = entries.length===1 && Number.isFinite(first.min) && first.min>=0 ? first.min : null;
+      const singleLine = entries.length===1 && p.lines.length===1;
+      const min = singleLine && Number.isFinite(first.min) && first.min>=0 ? first.min : null;
+      const max = singleLine && Number.isFinite(first.max) && first.max>=0 ? first.max : null;
       const low = min!==null && Number.isFinite(p.available) && p.available<min;
+      const validPlan = min!==null && max!==null && max>=min;
+      const orderQuantity = validPlan && Number.isFinite(p.available) && p.available>=0
+        ? (low ? Math.max(0,max-p.available) : 0) : null;
       const sds = documents.filter(s=>s.sku && s.sku===p.sku && entries.some(l=>(l.owner||'')===(s.owner||'') && (!s.code || l.code===s.code)));
       const photo = imageIds.size===1 ? data.cpics[[...imageIds][0]] : sds.length===1 ? sds[0].photo_tile || sds[0].photo : '';
       const codes = [...new Set(entries.map(l=>l.code).filter(Boolean))];
@@ -213,7 +226,7 @@ window.MMGConsumablesCatalogue = (() => {
       const usage=data.consumable_usage?.rows?.[p.usage_index];
       const readings=new Map((usage?.history||[]).filter(r=>r.qualified&&Number.isFinite(r.issued)).map(r=>[r.id,r]));
       const past=periods.filter(period=>readings.has(period.id)).map(period=>({...readings.get(period.id),label:period.label}));
-      return {...p,name,category,lines,photo,codes,term,low,min,past,averageNet:usage?.average_net,netShuts:usage?.net_shuts,sds:sds.length===1?sds[0]:null};
+      return {...p,name,category,lines,photo,codes,term,low,min,max,orderQuantity,past,averageNet:usage?.average_net,netShuts:usage?.net_shuts,sds:sds.length===1?sds[0]:null};
     });
     const families = [...new Set(products.map(p=>p.category))].sort(order.compare);
     const byCategory = new Map((stock.categories || []).map(c=>[c.name,c]));
@@ -234,35 +247,39 @@ window.MMGConsumablesCatalogue = (() => {
     let page=0;
 
     function productHistory(p) {
-      const hasAverage=Number.isFinite(p.averageNet)&&p.netShuts>0;
-      const unit=(p.unit||'').trim()||(p.averageNet===1?'unit':'units');
-      const average=hasAverage?amount(p.averageNet):'—';
-      const label='Average used per shutdown';
-      const benchmark='<span class="catalogue-history-average"><span class="catalogue-history-value">'+average+
-        '</span>'+(hasAverage?' <small>'+esc(unit)+'</small>':'')+'</span>';
-      if(!p.past.length)return '<div class="catalogue-product-history catalogue-history-summary"><span>'+label+'</span>'+benchmark+'</div>';
-      const coverage=hasAverage?p.netShuts+' completed '+(p.netShuts===1?'shutdown':'shutdowns'):'Past shutdowns';
+      if(!p.past.length)return '<p class="catalogue-product-history">No per-shutdown breakdown available.</p>';
+      const count=Number.isInteger(p.netShuts) ? p.netShuts : 0;
+      const completed=p.past.length+' completed '+(p.past.length===1?'shutdown':'shutdowns');
+      const coverage=count<p.past.length ? count+' of '+completed+' with net usage' : completed;
       const rows=p.past.map(r=>'<tr data-period="'+esc(r.id)+'"><th scope="row">'+esc(r.label)+'</th>'+
         '<td data-metric="issued">'+amount(r.issued)+'</td><td data-metric="net">'+
         (Number.isFinite(r.net)?amount(r.net):'—')+(hasNetReturns(r)?' <small>net returns</small>':'')+'</td></tr>').join('');
-      const accessible=label+' for '+p.name+(hasAverage?', '+average+' '+unit+' across '+coverage:'');
-      return '<details class="catalogue-product-history"><summary class="catalogue-history-summary" aria-label="'+esc(accessible)+'"><span class="catalogue-history-caption">'+label+
-        '<small>'+coverage+'</small></span>'+benchmark+'<i aria-hidden="true"></i></summary><table data-product-history aria-label="Past shutdown usage for '+
-        esc(p.name)+'"><thead><tr><th scope="col">Shutdown</th><th scope="col">Issued</th><th scope="col">Net used</th></tr></thead><tbody>'+
+      const accessible='Usage by shutdown for '+p.name+', '+coverage;
+      return '<details class="catalogue-product-history"><summary class="catalogue-history-summary" aria-label="'+esc(accessible)+'"><span class="catalogue-history-caption">Usage by shutdown'+
+        '<small>'+coverage+'</small></span><i aria-hidden="true"></i></summary><table data-product-history aria-label="Past shutdown usage for '+
+        esc(p.name)+'"><thead><tr><th scope="col">Shutdown</th><th scope="col">Quantity issued</th><th scope="col">Net usage</th></tr></thead><tbody>'+
         rows+'</tbody></table></details>';
     }
 
     function card(p) {
       const title = p.lines.length===1 ? `<button class="catalogue-product-title" type="button" data-open="stockline:${p.lines[0]}">${esc(p.name)}</button>` : esc(p.name);
       const identifiers = [p.sku && 'SKU '+p.sku,p.codes.length && 'MMG '+p.codes.join(', '),p.unit].filter(Boolean).join(' · ');
-      const stockStatus = p.low ? `<span class="pill w catalogue-stock-flag">Top up ${amount(p.min-p.available)} · minimum ${amount(p.min)}</span>` : '';
+      let basis;
+      if(p.lines.length>1) basis='Several stock lines use this product. Check their individual stocking levels.';
+      else if(p.max!==null && p.min!==null && p.max<p.min) basis='The recorded target is below the minimum. Check the stocking levels.';
+      else if(p.max===null) basis=(p.low?'Below the minimum of '+amount(p.min)+'. ':'')+'A target is needed to calculate an order.';
+      else if(p.min===null) basis='A reorder minimum is needed to calculate an order.';
+      else if(p.orderQuantity===null) basis='Confirm available stock to calculate an order.';
+      else basis='Reorder when available stock falls below '+amount(p.min)+'. Excludes stock on order.';
+      const target=p.max===null?(p.lines.length>1?'Per stock line':'Not set'):amount(p.max);
+      const stockPlan=`<div class="catalogue-planning"${p.orderQuantity>0?' data-reorder':''}><dl aria-label="Stock planning"><div data-planning="target"><dt>Target stock level</dt><dd>${target}</dd></div><div data-planning="order"><dt>Suggested order quantity</dt><dd>${p.orderQuantity===null?'<span aria-label="Order quantity unavailable">—</span>':amount(p.orderQuantity)}</dd></div></dl><small>${basis}</small></div>`;
       const bins = p.lines.length>1 ? `<details class="catalogue-product-lines"><summary>View ${p.lines.length} stock lines</summary>${p.lines.map(i=>{
         const l=data.clines[i];
         const available=Number.isFinite(l.have)?amount(l.have)+' available':'Available stock unknown';
         return `<button class="btn ghost" type="button" data-open="stockline:${i}">${esc(l.bin || l.storage_location || l.name || 'Stock line')} · ${available}</button>`;
       }).join('')}</details>` : '';
       const sds = p.sds ? `<a class="catalogue-sds" href="${esc(p.sds.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open safety data sheet for ${esc(p.name)}">Safety data sheet ↗</a>` : '';
-      return `<article class="catalogue-product" data-sku="${esc(p.sku || '')}">${p.photo ? `<div class="catalogue-product-photo"><img src="${esc(p.photo)}" alt="" loading="lazy" decoding="async" width="72" height="72"></div>` : ''}<div class="catalogue-product-copy"><strong>${title}</strong>${identifiers?`<small>${esc(identifiers)}</small>`:''}${stockStatus}${bins}${sds}</div>${stockReadings(p)}${productHistory(p)}</article>`;
+      return `<article class="catalogue-product" data-sku="${esc(p.sku || '')}">${p.photo ? `<div class="catalogue-product-photo"><img src="${esc(p.photo)}" alt="" loading="lazy" decoding="async" width="72" height="72"></div>` : ''}<div class="catalogue-product-copy"><strong>${title}</strong>${identifiers?`<small>${esc(identifiers)}</small>`:''}${bins}${sds}</div>${stockReadings(p,true)}${stockPlan}${productHistory(p)}</article>`;
     }
     function group(name, rows) {
       const family=byCategory.get(name);

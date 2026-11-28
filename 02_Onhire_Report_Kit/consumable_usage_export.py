@@ -22,24 +22,26 @@ from stock_palette import PRINT_INKS
 
 TITLE = "Consumables usage and MMG handback"
 BALANCE = "Available to hand back to MMG"
+AVERAGE_NET = "Average usage per shutdown"
 QUANTITY_ROLES = {
     BALANCE: "available",
+    AVERAGE_NET: "average",
     "Gross issued": "issued",
     "Gross issued observed": "issued",
     "Average issued per prior shut": "issued",
-    "Avg issued / prior shut": "issued",
     "Credited / issued back": "returned",
-    "Net used": "net",
+    "Net usage this shutdown": "net",
+    "Quantity issued": "issued",
     "Net issued": "net",
 }
 CURRENT_NOTE = (
     "All available consumable stock belongs to MMG. The handback column shows stock available "
     "at the SiteIQ sales stock snapshot. Physical delivery to MMG requires separate confirmation."
 )
-MOVEMENTS_NOTE = "Net used is gross issued less recorded credits."
+MOVEMENTS_NOTE = "Net usage is quantity issued less recorded credits."
 HISTORY_NOTE = (
-    "Average issued is the mean gross quantity per comparable, complete prior shutdown for that "
-    "product and recorded unit. The number of qualifying shutdowns is shown beside each average."
+    "Average usage per shutdown is the mean net usage for the same product and unit across completed "
+    "prior shutdowns. Recorded zeros count. Missing net usage and the current shutdown are excluded."
 )
 MATCH_NOTE = (
     "A changed stock code can match through a unique exact product description or a verified barcode "
@@ -75,9 +77,13 @@ def recorded_unit(row):
 
 
 def history_basis(rows):
-    if any(r.get("average_shuts") for r in rows):
+    if any(prior_net(r) is not None for r in rows):
         return HISTORY_NOTE + " " + MATCH_NOTE
-    return "No verified complete prior shutdown qualifies for a product average in this snapshot. " + MATCH_NOTE
+    return "No verified complete prior shutdown provides a comparable net usage average for these products. " + MATCH_NOTE
+
+
+def prior_net(row):
+    return row.get("average_net") if (row.get("net_shuts") or 0) > 0 else None
 
 
 def match_details(current, record):
@@ -175,7 +181,7 @@ def write_excel(path, data):
         sheet.print_area = f"A1:{get_column_letter(len(headings))}{last}"
 
     label = f"{data.get('project') or 'MMG Dugald River'} · {issue_status(data)} · {data.get('source') or 'SiteIQ SALES_STOCK'} · {snapshot(data.get('as_at'))}"
-    banner(ws, 8, TITLE, label)
+    banner(ws, 10, TITLE, label)
     for at, note in enumerate(
         [
             CURRENT_NOTE,
@@ -185,7 +191,7 @@ def write_excel(path, data):
         ],
         3,
     ):
-        line(ws, at, note, 8)
+        line(ws, at, note, 10)
     grid(
         ws,
         7,
@@ -194,12 +200,14 @@ def write_excel(path, data):
             "Stock code / SKU",
             "Source unit",
             BALANCE,
-            "Gross issued",
-            "Net used",
+            "Quantity issued",
+            "Net usage this shutdown",
+            AVERAGE_NET,
+            "Prior shuts with net usage",
             "Average issued per prior shut",
-            "Qualifying prior shuts",
+            "Prior shuts with gross issues",
         ],
-        [45, 22, 17, 23, 16, 16, 23, 17],
+        [40, 21, 13, 19, 13, 13, 18, 15, 18, 15],
         (
             (
                 r["name"],
@@ -208,21 +216,23 @@ def write_excel(path, data):
                 r.get("available_for_mmg"),
                 r.get("issued"),
                 r.get("net"),
+                prior_net(r),
+                r.get("net_shuts"),
                 r.get("average_issued"),
                 r.get("average_shuts"),
             )
             for r in rows
         ),
-        (7,),
+        (7, 9),
     )
     ws.freeze_panes = "D8"
     if not rows:
-        line(ws, 8, "No product records available in this snapshot.", 8)
-        ws.print_area = "A1:H8"
+        line(ws, 8, "No product records available in this snapshot.", 10)
+        ws.print_area = "A1:J8"
 
     hist = wb.create_sheet("Historical issues")
     banner(hist, 10, "Historical issues by product", label)
-    line(hist, 3, history_basis(rows) + " Partial periods are excluded from the average.", 10)
+    line(hist, 3, "Gross issues are compared by matched product and unit. Only complete prior shutdowns with a recorded issue quantity enter the gross average. " + MATCH_NOTE, 10)
     listings = (
         (
             r["name"],
@@ -491,23 +501,24 @@ def write_pdf(path, data, logo=None):
     if rows:
         columns = [
             ("available_for_mmg", BALANCE),
-            ("issued", "Gross issued"),
-            ("net", "Net used"),
-            ("average_issued", "Avg issued / prior shut"),
-            ("average_shuts", "Qualifying shuts"),
+            ("issued", "Quantity issued"),
+            ("net", "Net usage this shutdown"),
+            ("average_net", AVERAGE_NET),
+            ("net_shuts", "Prior shuts with net usage"),
         ]
         records = []
         for r in rows:
             label = escape(str(r["name"]))
             if r.get("sku"):
                 label += '<br/><font size="7.9" color="#425563">' + escape(str(r["sku"])) + "</font>"
+            amounts = [prior_net(r) if k == "average_net" else r.get(k) for k, _ in columns]
             records.append(
                 [
                     Paragraph(label, cell),
                     *([p(recorded_unit(r), cell)] if has_units else []),
                     *[
-                        p(numeric(r.get(k)), quantity_styles.get(title, value) if r.get(k) is not None else value)
-                        for k, title in columns
+                        p(numeric(amount), quantity_styles.get(title, value) if amount is not None else value)
+                        for amount, (_, title) in zip(amounts, columns)
                     ],
                 ]
             )

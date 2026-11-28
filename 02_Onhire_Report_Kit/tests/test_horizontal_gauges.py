@@ -49,7 +49,7 @@ function checkRows(html, expected) {
 """
 
     def run_js(self, body):
-        result = subprocess.run([shutil.which("node")], text=True, input=self.env+self.builders+body,
+        result = subprocess.run([shutil.which("node")], encoding="utf-8", input=self.env+self.builders+body,
                                 capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -186,34 +186,66 @@ function metricSection() {
   const html=field('#cn-catalogue-list').innerHTML;
   assert.match(html,/data-open="stockline:0"/);
   assert.doesNotMatch(html,/data-(?:measure|metric)="credited"|>Credited(?: back)?</i);
-  assert.match(html,/<th scope="col">Shutdown<\/th><th scope="col">Issued<\/th><th scope="col">Net used<\/th>/);
+  assert.match(html,/<th scope="col">Shutdown<\/th><th scope="col">Quantity issued<\/th><th scope="col">Net usage<\/th>/);
   const historyRows=new Map([...html.matchAll(/<tr data-period="([^"]+)">(.*?)<\/tr>/g)]
     .map(([,id,cells])=>[id,cells]));
   assert.match(historyRows.get('previous'),/data-metric="issued">5<\/td><td data-metric="net">-3 <small>net returns<\/small><\/td>/);
   assert.match(historyRows.get('missing-net'),/data-metric="issued">6<\/td><td data-metric="net">—<\/td>/);
   assert.ok(!historyRows.has('unfinished'));
-  return html.slice(html.indexOf('<article'),html.indexOf('catalogue-product-history'));
+  const product=html.slice(html.indexOf('<article'));
+  return product.slice(product.indexOf('class="catalogue-readings'),
+    product.indexOf('class="catalogue-planning"'));
 }
 let html=metricSection();
-checkRows(html,[['Available stock','Unknown'],['Issued',5],['Net used',-3]]);
-assert.deepEqual(fills(html),[['fl',100],['fl',60]]);
+const initial=field('#cn-catalogue-list').innerHTML;
+assert.match(initial,/Usage by shutdown<small>1 of 2 completed shutdowns with net usage/);
+assert.doesNotMatch(initial,/catalogue-history-value/);
+checkRows(html,[['Available stock','Unknown'],['Quantity issued',5],['Net usage this shutdown',-3],['Average usage per shutdown',-3]]);
+assert.deepEqual(fills(html),[['fl',100],['fl',60],['fl',60]]);
+assert.match(html,/data-measure="previous-average"[^>]*data-negative/);
 assert.match(html,/data-measure="net"[^>]*data-negative|data-negative[^>]*data-measure="net"/);
 assert.ok(html.includes('no-reading'));
 assert.ok(html.includes('Net returns for this period'));
 Object.assign(item,{available:.125,issued:2,credited:2,net:0});
+const usage=data.consumable_usage.rows[0];
+usage.average_net=5;
 stock.categories=[{name:item.category,mixed_units:true,by_unit:[
   {unit:'units',available:2,issued:1,credited:0,net:1,unknown:{available:1}},
   {unit:'litres',available:null,issued:0,credited:0,net:0,unknown:{available:2}}
 ]}];
 assert.ok(window.MMGConsumablesCatalogue.mount(host,stock,data,[]));
 html=metricSection();
-checkRows(html,[['Available stock','0.125'],['Issued',2],['Net used',0]]);
-assert.deepEqual(fills(html),[['fl',6.25],['fl',100],['fl',0]]);
+checkRows(html,[['Available stock','0.125'],['Quantity issued',2],['Net usage this shutdown',0],['Average usage per shutdown',5]]);
+assert.deepEqual(fills(html),[['fl',2.5],['fl',40],['fl',0],['fl',100]]);
 assert.ok(!html.includes('data-negative') && !html.includes('no-reading'));
 const family=field('#cn-catalogue-list').innerHTML.split('<article')[0];
 assert.ok(family.includes('units') && family.includes('litres'));
 assert.deepEqual(fills(family),[['fl',100],['fl',50],['fl',50],['fl',0],['fl',0]]);
 assert.ok(family.includes('1 product unknown') && family.includes('2 products unknown'));
+assert.ok(!family.includes('previous-average') && !family.includes('Net usage this shutdown'));
+assert.ok(family.includes('>Quantity issued<') && family.includes('>Net usage<'));
+for (const [average, count, expected, widths] of [
+  [0,1,0,[6.25,100,0,0]],
+  [6,0,'—',[6.25,100,0]],
+  [null,1,'—',[6.25,100,0]]
+]) {
+  usage.average_net=average;
+  usage.net_shuts=count;
+  assert.ok(window.MMGConsumablesCatalogue.mount(host,stock,data,[]));
+  const section=metricSection();
+  checkRows(section,[['Available stock','0.125'],['Quantity issued',2],['Net usage this shutdown',0],['Average usage per shutdown',expected]]);
+  assert.deepEqual(fills(section).map(([,value])=>value),widths);
+  assert.equal(section.includes('no-reading'),expected==='—');
+}
+Object.assign(data.clines[0],{min:6,max:7});
+for (const [available, order] of [[2,5],[6,0],[8,0]]) {
+  item.available=available;
+  assert.ok(window.MMGConsumablesCatalogue.mount(host,stock,data,[]));
+  const product=field('#cn-catalogue-list').innerHTML;
+  assert.match(product,/data-planning="target"><dt>[^<]+<\/dt><dd>7<\/dd>/);
+  const suggestion=product.match(/data-planning="order"><dt>[^<]+<\/dt><dd>(\d+)<\/dd>/);
+  assert.equal(Number(suggestion[1]),order);
+}
 """)
 
     def test_stock_palette_keeps_each_measure_distinct_in_both_themes(self):
