@@ -53,6 +53,18 @@ class ScopedReports(unittest.TestCase):
             self.assertNotIn(secret,serialized)
         self.assertIsNone(qr.company(self.dir,'A Ltd'))
 
+    def test_staff_schedule_evidence_is_excluded_from_both_public_reports(self):
+        self.facts["schedule_register"] = [{"billing":{"reference":"STAFF-PROFORMA"},
+                                            "stock_observation":{"source":"STAFF-STOCK-SOURCE"}}]
+        self.save()
+        companies = qr.companies(self.dir)
+        outputs = [companies, qr.company(self.dir, companies["companies"][0]["id"]), qr.personal(self.dir, self.person["barcode"])]
+        for report in outputs:
+            self.assertTrue(report)
+            packed = json.dumps(report)
+            for key in ("schedule_register", "STAFF-PROFORMA", "STAFF-STOCK-SOURCE"):
+                self.assertNotIn(key, packed)
+
     def test_per_asset_age_uses_full_recorded_clock_and_local_pull_in_both_scopes(self):
         d = self.facts
         d['asat']='2026-11-28T05:30'

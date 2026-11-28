@@ -6,6 +6,7 @@ window.MMGToolingAnnual = (() => {
   const labelKey=s=>labels[norm(s)]||norm(s);
   const valid=n=>Number.isFinite(n)&&n>=0;
   const dated=s=>/^\d{4}-\d{2}-\d{2}/.test(s||'');
+  const stamp=s=>s.slice(0,16).replace('T',' ');
   const collator=new Intl.Collator('en-AU',{sensitivity:'base',numeric:true});
 
   const periodKey=s=>labelKey(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -103,7 +104,28 @@ window.MMGToolingAnnual = (() => {
     return !stats&&p.zero_supported?.[type]===true?{average:0,peak:0}:null;
   }
 
+  function sourceDetail(register,measurement,wholeFleet){
+    if(!register)return measurement;
+    const lines=[['SiteIQ '+register.id,register.schedule,measurement].filter(Boolean).join(' · ')];
+    const billing=register.billing,stock=register.stock_observation;
+    if(billing?.reference&&dated(billing.start)&&dated(billing.end)){
+      let note='Billing reference '+billing.reference+' · Charge period '+stamp(billing.start)+' to '+stamp(billing.end)+' AEST.';
+      if(wholeFleet&&Number.isInteger(billing.item_codes)&&Number.isInteger(billing.variants)){
+        note+=' '+billing.item_codes+' distinct SKU '+(billing.item_codes===1?'code':'codes')+' and '+
+          billing.variants+' '+(billing.variants===1?'variant':'variants')+' on fixed-charge lines.';
+      }
+      lines.push(note);
+    }
+    if(stock?.source&&Number.isInteger(stock.on)){
+      let note=stock.source+' · '+(dated(stock.as_at)?'Captured '+stamp(stock.as_at)+' AEST.':'Capture time unrecorded.');
+      if(wholeFleet)note+=' '+stock.on+' distinct '+(stock.on===1?'asset listed':'assets listed')+' on hire.';
+      lines.push(note);
+    }
+    return lines.join('\n');
+  }
+
   function years(slots,owner='',variant='',unsupported=false){
+    const wholeFleet=!owner&&!variant&&!unsupported;
     const grouped=new Map();
     for(const slot of slots){
       if(!grouped.has(slot.year))grouped.set(slot.year,[]);
@@ -115,10 +137,9 @@ window.MMGToolingAnnual = (() => {
       const scheduled=grouped.get(year)||[],shuts=[];
       let count=0,total=0;
       for(const slot of scheduled){
-        const registered=slot.register;
-        const siteiq=registered?['SiteIQ '+registered.id,registered.schedule].filter(Boolean).join(' · ')+' · ':'';
+        const evidence=text=>sourceDetail(slot.register,text,wholeFleet);
         if(slot.live){
-          shuts.push({label:slot.label,date:slot.date,value:null,status:'In progress',detail:siteiq+'In progress. The finished shutdown average is pending.'});
+          shuts.push({label:slot.label,date:slot.date,value:null,status:'In progress',detail:evidence('In progress. The finished shutdown average is pending.')});
           continue;
         }
         const found=slot.records.map(p=>({p,m:valueFor(p,owner,variant)})).filter(r=>r.m);
@@ -127,18 +148,19 @@ window.MMGToolingAnnual = (() => {
         const agrees=reference&&found.every(({p,m})=>p.start===reference.p.start&&p.end===reference.p.end&&
           m.average===reference.m.average&&m.peak===reference.m.peak);
         if(!unsupported && agrees){
-          const {p,m}=reference,stamp=s=>s.slice(0,16).replace('T',' ');
-          shuts.push({label:slot.label,value:m.average,date:p.start,detail:siteiq+stamp(p.start)+' to '+stamp(p.end)+' AEST'+(valid(m.peak)?' · Peak '+m.peak+' on hire':'')});
+          const {p,m}=reference;
+          const detail='Rental interval '+stamp(p.start)+' to '+stamp(p.end)+' AEST'+(valid(m.peak)?' · Peak '+m.peak+' on hire':'');
+          shuts.push({label:slot.label,value:m.average,date:p.start,detail:evidence(detail)});
           total+=m.average;count++;continue;
         }
-        let detail='No complete timed rental ledger.';
+        let detail='Timed rental issues and returns are unavailable for the full shutdown.';
         if(unsupported&&slot.records.length)detail='Exact variant selection required.';
         else if(reference)detail='Recorded comparison windows or readings conflict.';
         else if(slot.records.some(p=>p.quality==='recorded')){
           const missing=slot.records.some(p=>owner&&p.unassigned_owner>0||variant&&p.unassigned_variant>0);
           detail=missing?'Some timed hires lack an attributable owner or variant.':'No verified measurement for this selection.';
-        }else if(slot.snapshot)detail='Stock snapshots only. Hire durations are unavailable.';
-        shuts.push({label:slot.label,date:slot.date,value:null,detail:siteiq+detail});
+        }else if(slot.snapshot)detail='Stock snapshots are on file. '+detail;
+        shuts.push({label:slot.label,date:slot.date,value:null,detail:evidence(detail)});
       }
       shuts.sort((a,b)=>a.date.localeCompare(b.date)||collator.compare(a.label,b.label));
       const expected=scheduled.length;

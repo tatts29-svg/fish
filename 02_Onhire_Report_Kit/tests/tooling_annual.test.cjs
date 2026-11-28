@@ -71,7 +71,7 @@ test('register, sales, snapshots and timed rental aliases identify one shutdown,
   assert.equal(slots.length,5);
   assert.deepEqual(rows.filter(r=>r.expected).map(r=>[r.year,r.expected,r.count,r.value]),
     [[2021,1,0,null],[2025,1,1,7],[2026,3,2,6]]);
-  assert.match(rows[0].shutdowns[0].detail,/SiteIQ 35.*No complete timed rental ledger/);
+  assert.match(rows[0].shutdowns[0].detail,/SiteIQ 35.*Timed rental issues and returns are unavailable/);
   const live=rows.at(-1).shutdowns.find(r=>r.status==='In progress');
   assert.match(live.detail,/SiteIQ 287/);assert.equal(live.value,null);
   assert.deepEqual(years(slots,'MMG').map(r=>r.expected),rows.map(r=>r.expected));
@@ -80,4 +80,35 @@ test('register, sales, snapshots and timed rental aliases identify one shutdown,
   assert.equal(activeYear({...data,utilisation:{}}),2026);
   data.schedule_register.at(-1).status='Ended';assert.equal(activeYear(data),null);
   assert.ok(years(finished(data)).at(-1).shutdowns.every(r=>r.status!=='In progress'));
+});
+test('billing references and an undated stock list supplement the source table without changing any usage',()=>{
+  const p=period('Apr 2024','A','2024-04-01',4);
+  p.owners={mmg:{average:2,peak:3}};
+  p.variants={'v:drill':{average:1,peak:2}};
+  const data=report([p]);
+  data.schedule_register=[
+    {id:39,year:2022,label:'Oct 2022',period_id:'oct-2022',schedule:'B',status:'Completed'},
+    {id:146,year:2024,label:'Apr 2024',period_id:'apr-2024',schedule:'A',status:'Ended'}
+  ];
+  const before=finished(data);
+  const billing={reference:'EXAMPLE/3',start:'2024-04-01T05:00',end:'2024-04-10T04:59',item_codes:432,variants:87};
+  data.schedule_register=data.schedule_register.map(r=>({...r,billing}));
+  data.schedule_register[0].stock_observation={source:'October workbook, On-Hire Data',on:68,variants:48,as_at:null};
+  const after=finished(data);
+  function readings(rows){return rows.map(r=>[r.year,r.expected,r.count,r.value,r.shutdowns.map(s=>s.value)]);}
+  for(const scope of [[],['MMG'],['','v:drill'],['','',true]]){
+    const rows=years(after,...scope);
+    assert.deepEqual(readings(rows),readings(years(before,...scope)));
+    const prior=rows[0].shutdowns[0],measured=rows.find(r=>r.year===2024).shutdowns[0];
+    assert.match(measured.detail,/Billing reference EXAMPLE\/3 · Charge period 2024-04-01 05:00 to 2024-04-10 04:59 AEST/);
+    assert.equal(prior.value,null);assert.match(prior.detail,/Timed rental issues and returns are unavailable/);
+    assert.match(prior.detail,/October workbook, On-Hire Data · Capture time unrecorded/);
+    if(!scope.length){
+      assert.match(measured.detail,/Peak 4 on hire/);assert.match(measured.detail,/432 distinct SKU codes and 87 variants on fixed-charge lines/);
+      assert.match(prior.detail,/68 distinct assets listed on hire/);
+    }else{
+      assert.doesNotMatch(measured.detail,/432|87 variants/);
+      assert.doesNotMatch(prior.detail,/68 distinct assets/);
+    }
+  }
 });

@@ -112,6 +112,7 @@
 
 #tool-yearly-usage{min-width:0;max-width:100%;margin:.5rem 0 1rem}
 #tool-yearly-usage[hidden]{display:none}
+#tool-yearly-chart .annual-sources td small{white-space:pre-line;overflow-wrap:anywhere}
 #tool-yearly-usage .tool-yearly-controls{display:grid;grid-template-columns:minmax(8rem,.7fr) minmax(0,2fr) auto;align-items:end;gap:.55rem .75rem;margin:0 0 .6rem}
 #tool-yearly-usage .tool-yearly-controls label{display:grid;min-width:0;gap:.18rem;color:var(--mu);font-size:.78rem;font-weight:650}
 #tool-yearly-usage select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:2.5rem;background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:.5rem;padding:0 .5rem;font:inherit}
