@@ -19,12 +19,9 @@
   "v:AIRHOSEFITTMINSUPTHOR": {
     "thumbnail": "thor-coupling-end-tile.webp",
     "detail": "thor-coupling-end.webp",
-    "reference": "Thor coupling end reference",
-    "supplier": "Dixon Australia",
-    "caption": "Dixon Thor-interchange coupling end. Confirm the part number and thread against the store fitting.",
-    "source_url": "https://australia.dixonvalve.com/en/products/dual-lock-p-series-thor-interchange-male-thread-coupler/4pm3",
-    "image_url": "https://australia.dixonvalve.com/sites/default/files/images/dual-lock-p-series-thor-interchange-male-thread-coupler-w-knurled-flanged-sleeve_4pm6_color_lg_watermarked.jpg",
-    "source_sha256": "c4ef765f6ced18a2aef704a6531a7ede5b5c8a2f7dca4a6c063d03f16f169fee"
+    "reference": "Assembled adaptor reference",
+    "supplier": "User-supplied product reference",
+    "caption": "This illustration shows the assembled Minsup to Thor adaptor, colour-matched to the requested all-silver finish."
   },
   "v:GRINDERPENCIL": {
     "thumbnail": "pencil-grinder-6mm-240v-tile.webp",
