@@ -37,6 +37,10 @@ VERIFIED_FILES = {
     # The later SiteIQ pull matches 304 transaction/asset pairs and all 282
     # consumable transaction IDs from the original Dugald River extract.
     "2bb7abc144468a7d222d4ffa83d7c4666ff5e2f610ac6f026f57abececd642c1": "september shutdown 2025",
+    # These two full Sales Stock files identify the MMG Tool Store and match
+    # the SiteIQ register for schedule IDs 35 and 146, respectively.
+    "c5c0f997f5aa9a8ec6f32f39227033c63cb552e625f97259e00f4d6572d58231": "outm2103 november 2021 shutdown",
+    "8b42e44d193c217119d25bfcb57b2dc6aa582ea09a0578771fc0e2730bc09e2e": "april - shutdown 2024",
     "e7e965a5b8432a27b3e13c207c77b8de9014dfe4281201cb5a2e8ea762d4b420": "outm2103 april 2022 shutdown",
     "424da9540ee62eb14ddd296a15589d1aed9b3593baf23e29ca81644e88ba53ef": "outm2103 - october 2022 shutdown",
     "419edd314565e9a7400e166f3254336e90b2b2283d22dfe5abe2f75642af8aea": "outm2303 - june shutdown 2023",
