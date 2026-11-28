@@ -41,6 +41,11 @@ VERIFIED_FILES = {
     # the SiteIQ register for schedule IDs 35 and 146, respectively.
     "c5c0f997f5aa9a8ec6f32f39227033c63cb552e625f97259e00f4d6572d58231": "outm2103 november 2021 shutdown",
     "8b42e44d193c217119d25bfcb57b2dc6aa582ea09a0578771fc0e2730bc09e2e": "april - shutdown 2024",
+    # Schedule 101 also appears on the November 2023 Dugald River on-hire export.
+    "caf6892d48ab5f0bc0f1d81329d4aa0b19b39e764ed582af245e59ad0587339a": "outm2303 - november shutdown 2023",
+    # Schedule 254 matches the historical transaction quantities and issue
+    # counts for every issued SKU in the corresponding MMG ledger.
+    "6a8be6f3379a43960125b2dcc45db5eb095b520b4c2bb63eb2ff1dd90770cb0d": "mmg shutdown 2026 february-march",
     "e7e965a5b8432a27b3e13c207c77b8de9014dfe4281201cb5a2e8ea762d4b420": "outm2103 april 2022 shutdown",
     "424da9540ee62eb14ddd296a15589d1aed9b3593baf23e29ca81644e88ba53ef": "outm2103 - october 2022 shutdown",
     "419edd314565e9a7400e166f3254336e90b2b2283d22dfe5abe2f75642af8aea": "outm2303 - june shutdown 2023",
