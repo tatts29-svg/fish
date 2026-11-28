@@ -171,6 +171,7 @@ def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_
                for rows in (facts['hires'], facts['movements'], facts['draws']) for r in rows if r['hirer']}
     facts['workers'] = [dict(hirer=n, employer=c, hirer_id=i) for n, c, i in sorted(workers)]
     Path(path).write_text(json.dumps(facts, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    return facts
 
 
 def apply_asset_labels(facts, asset_owners, transaction_owners, approved_name):

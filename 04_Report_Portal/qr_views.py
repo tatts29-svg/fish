@@ -22,7 +22,7 @@ def page(scope, *, barcode_ready=True, job_dir=None):
     fields = ('''<label for="identity">Scan or enter your assigned barcode number</label>
         <input id="identity" type="text" required maxlength="256" autocomplete="off"
                aria-describedby="message" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter your barcode number">
-        <div class="form-actions"><button class="primary" type="submit">View my report</button>
+        <div class="form-actions"><button class="primary" type="submit" disabled>View my report</button>
         <button id="camera" type="button" aria-controls="scan-box" aria-expanded="false" hidden>Scan barcode</button></div>
         <div id="scan-box" hidden><div class="scan-feed"><video id="preview" aria-label="Barcode camera preview" playsinline muted></video><span class="scan-frame" aria-hidden="true"></span></div>
         <p>Hold your barcode inside the frame.</p>

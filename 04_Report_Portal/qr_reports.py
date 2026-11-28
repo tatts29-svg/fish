@@ -3,9 +3,15 @@ import datetime as dt
 import hashlib
 import json
 import math
+import os
+import sys
 from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
+
+# The standalone report builder and the portal use the same shift and coverage rules.
+sys.path.append(os.environ.get('KIT_CODE') or str(Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit'))
+from rental_return_patterns import summarise as return_patterns
 
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
 from qr_identity import matched_pairs
@@ -46,8 +52,11 @@ def _archives(data_dir, current):
         if not isinstance(data, dict) or any(not isinstance(data.get(k), list) for k in SOURCES):
             continue
         schedule = data.get('schedule')
+        # A freshly exported historic transactions workbook has no rental-stock pull.
+        # Its covered window must end before the current shutdown evidence.
+        cutoff = data.get('period_end') if data.get('transaction_only') else data.get('asat')
         if (data.get('project') != MMG_PROJECT or data.get('schema') != 1 or not isinstance(schedule, str)
-                or not schedule or schedule == current['schedule'] or not data.get('asat') or data['asat'] > current['asat']
+                or not schedule or schedule == current['schedule'] or not cutoff or cutoff > current['asat']
                 or hashlib.sha256(schedule.encode()).hexdigest() != path.stem):
             continue
         archives.append(data)
@@ -71,6 +80,8 @@ def _directory(data, archives):
     employers = _company_employers(data)
     known = set().union(*employers.values())
     for archive in archives:
+        if archive.get('transaction_only'):
+            continue
         for name, raw in _company_employers(archive).items():
             unknown = raw - known
             if unknown and name not in employers:
@@ -162,7 +173,7 @@ def company(data_dir, company_id):
             'hire_count': sum(g['count'] for g in hires), 'coverage': story[0]['coverage'], 'story': story,
             'return_groups': return_groups, 'return_list_revision': revision, 'return_instruction': instruction,
             'return_rating': {k: metrics['returns'][k] for k in ('score', 'eligible', 'same_day')},
-            'store_activity': _store_activity(data, records, profiles),
+            'store_activity': _store_activity(data, records, profiles), 'return_patterns': metrics['return_patterns'],
             'handover': _company_handover(data, records, metrics, assigned)}
 
 
@@ -341,11 +352,17 @@ def _metrics(data, records):
     if eligible >= 5:
         # Integer half-up rounding of 1 + 4 × same-day share to the nearest half point.
         score = 1 + ((16 * same + eligible) // (2 * eligible)) / 2
-    lines, usage = _usage(records['draws'], data.get('sales_asat', ''), activity)
+    lines, usage = _usage(records['draws'], data.get('sales_asat') or data.get('consumable_issues_asat', ''), activity)
+    if data.get('transaction_only') and not data.get('sales_asat'):
+        usage['returned_units'] = None
+        for line in lines:
+            line['returned'] = None
+        for day in activity.values():
+            day['consumable_returns'] = None
     return {'activity': [dict(date=d, **activity[d]) for d in sorted(activity, reverse=True)],
             'equipment': [dict(name=n, **totals) for n, totals in sorted(equipment.items(), key=lambda row: row[0].casefold())],
             'rental_history': sorted(rentals, key=lambda r: r['issued_at'], reverse=True),
-            'consumables': lines, 'consumable_summary': usage,
+            'consumables': lines, 'consumable_summary': usage, 'return_patterns': return_patterns(data, records['movements']),
             'returns': dict(issues=issues, returned=returned, eligible=eligible, same_day=same, score=score,
                             method='1 + 4 × same-day share, rounded to the nearest half point. At least five completed hire records with both dates in the transaction period are needed.',
                             due_dates_available=bool(due_recorded), due_recorded=due_recorded,
@@ -353,7 +370,7 @@ def _metrics(data, records):
 
 
 def _coverage(data):
-    result = {k: data.get(k, '') for k in ('sales_asat', 'transactions_asat', 'period_start', 'period_end')}
+    result = {k: data.get(k, '') for k in ('sales_asat', 'consumable_issues_asat', 'transactions_asat', 'period_start', 'period_end')}
     return dict(result, rental_asat=data['asat'], transaction_periods=_periods(data))
 
 
@@ -608,10 +625,11 @@ def _company_handover(data, records, metrics, assigned):
 def _story(data, records, stats, current):
     dates = [entry['date'] for entry in stats['activity']]
     return dict(schedule=data['schedule'], current=current, first_date=min(dates, default=''),
-                last_date=max(dates, default=''), activity_days=len(dates), hire_count=len(records['hires']),
+                last_date=max(dates, default=''), activity_days=len(dates), hire_count=len(records['hires']) if data.get('asat') else None,
                 coverage=_coverage(data), activity=stats['activity'], equipment=stats['equipment'],
+                return_patterns=stats['return_patterns'],
                 consumables=stats['consumables'], consumable_units=stats['consumable_summary']['units'],
-                consumable_returns=stats['consumable_summary']['returned_units'],
+                consumable_returns=stats['consumable_summary']['returned_units'] if data.get('sales_asat') else None,
                 **{field: stats['returns'][field] for field in ('issues', 'returned', 'same_day', 'eligible')})
 
 

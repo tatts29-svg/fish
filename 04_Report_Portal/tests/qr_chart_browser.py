@@ -40,6 +40,19 @@ def check(browser, fixture):
         page.locator("#lookup-form button[type=submit]").click()
         expect(page.locator("#report-heading")).to_have_text(report["name"])
     lookup()
+    timing = page.locator("#shutdown-story .return-timing")
+    expect(timing.locator("h3")).to_have_text("When you returned gear")
+    expect(timing.locator("button").first).to_have_attribute("aria-pressed", "true")
+    for i, key in enumerate(("shift", "calendar_day")):
+        button = timing.locator("button").nth(i)
+        button.focus()
+        button.press("Enter")
+        pair = report["return_patterns"][key]
+        expect(button.locator("strong")).to_have_text(f"{pair['same']} of {pair['eligible']}")
+        expect(timing.locator(".timing-readout")).to_contain_text(f"{pair['same']} of {pair['eligible']}")
+    timing.locator("summary").click()
+    expect(timing.locator("tbody th")).to_have_text("25 Nov 2026")
+    timing.locator("summary").click()
     preview = page.locator("#return-preview")
     item = report["hires"][0]["items"][0]
     expect(preview).to_contain_text(item["item"])

@@ -147,6 +147,156 @@
     }
   });
 
+  const timingMeasures = [
+    ["shift", "Same shift", "before the next shift began"],
+    ["calendar_day", "Same calendar day", "on the date of issue"]
+  ];
+  const usablePair = pair => pair && measured(pair.same) && measured(pair.eligible) && pair.same <= pair.eligible && pair.eligible > 0;
+  const ratio = pair => reading(pair.same) + " of " + reading(pair.eligible);
+  const percent = value => new Intl.NumberFormat("en-AU", {maximumFractionDigits:1, style:"percent"}).format(value);
+
+  function timelinePlot(entries, mode, onSelect) {
+    const chart = element("div","timing-visual");
+    const axis = element("div","timing-axis");
+    for (const tick of ["100%", "50%", "0%"]) axis.append(element("span","",tick));
+    const grid = element("div","timing-grid");
+    const plot = element("div","timing-plot");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 100 100");
+    svg.setAttribute("preserveAspectRatio","none");
+    const line = document.createElementNS(svg.namespaceURI,"path");
+    line.setAttribute("vector-effect","non-scaling-stroke");
+    const start=entries[0].day, end=entries.at(-1).day;
+    const xOf = day => start === end ? 50 : (day-start)/(end-start)*100;
+    const points = [];
+    let last = null, path = "";
+    entries.forEach(({day,row}, index)=>{
+      const pair = row[mode];
+      if (!usablePair(pair)) { last=null; return; }
+      const x=xOf(day), y=100-100*pair.same/pair.eligible;
+      // A gap in observations has no evidence of the intervening return rate.
+      path += (last!==null && day-last===1 ? "L" : "M") + x + " " + y + " ";
+      last=day;
+      const point=element("i","timing-point");
+      point.style.left=x+"%"; point.style.top=y+"%";
+      points[index]=point;
+      plot.append(point);
+    });
+    line.setAttribute("d",path);
+    svg.append(line); plot.prepend(svg); grid.append(plot);
+    const scale=element("div","timing-dates");
+    for (const label of start===end ? [entries[0]] : [entries[0], entries.at(-1)]) {
+      scale.append(element("span","",stamp(label.row.date).day));
+    }
+    if (start===end) scale.classList.add("single");
+    chart.append(axis,grid,scale);
+    chart.setAttribute("aria-hidden","true");
+    grid.addEventListener("click",event=>{
+      const box=plot.getBoundingClientRect();
+      const near=start+(event.clientX-box.left)/box.width*(end-start);
+      const nearest=entries.reduce((best,entry,i)=>Math.abs(entry.day-near)<Math.abs(entries[best].day-near)?i:best,0);
+      onSelect(nearest);
+    });
+    const select = index => {
+      for (const point of points) point?.classList.remove("is-selected");
+      points[index]?.classList.add("is-selected");
+    };
+    return {chart, select};
+  }
+
+  function returnTiming(parent, patterns, personal, compact=false) {
+    if (!patterns) return;
+    const wrap=element("section","return-timing");
+    const title=personal ? "When you returned gear" : "When the crew returned gear";
+    wrap.setAttribute("aria-label",title);
+    wrap.append(element("h3","",title));
+    parent.append(wrap);
+    if (!timingMeasures.some(([key])=>usablePair(patterns[key]))) {
+      wrap.append(element("p","timing-caption",patterns.as_at ?
+        "Return timing will appear when the records include a completed hire with both its issue and return dates." :
+        "Dated issue and return records are unavailable for this shutdown."));
+      return;
+    }
+    const controls=element("div","timing-measures");
+    const buttons=new Map();
+    const intro=personal ? "Completed hires on your card" : "Completed hires for this crew";
+    const date=stamp(patterns.as_at);
+    const asAt=date ? " · Transaction export "+date.day+(date.clock ? ", "+date.clock+" AEST" : "") : "";
+    const scope=element("p","timing-caption",intro+asAt+".");
+    wrap.append(scope,controls);
+    let mode=usablePair(patterns.shift) ? "shift" : "calendar_day";
+    for (const [key,label,qualifier] of timingMeasures) {
+      const pair=patterns[key];
+      const control=element(compact ? "div" : "button","timing-measure");
+      if (!compact) {
+        control.type="button";
+        control.setAttribute("aria-pressed",String(key===mode));
+        control.addEventListener("click",()=>{ if (mode!==key) { mode=key; draw(); } });
+      }
+      control.append(element("span","timing-label",label),
+        element("strong","",usablePair(pair) ? ratio(pair) : "Awaiting records"),
+        element("span","timing-description",usablePair(pair) ? "returned "+qualifier : key==="shift" ? "Issue and return times needed" : "Issue and return dates needed"));
+      buttons.set(key,control);
+      controls.append(control);
+    }
+    if (compact) return;
+    controls.setAttribute("role","group");
+    controls.setAttribute("aria-label","Choose a return timing measure");
+    const data=(Array.isArray(patterns.by_issue_date) ? patterns.by_issue_date : [])
+      .filter(row=>/^\d{4}-\d{2}-\d{2}$/.test(row?.date))
+      .map(row=>({row,day:Date.parse(row.date+"T00:00:00Z")/86400000}))
+      .filter(entry=>Number.isInteger(entry.day)).sort((a,b)=>a.day-b.day);
+    const figure=element("figure","timing-trend");
+    const definitions=element("p","timing-caption",
+      "Shift changes are at 06:00 and 18:00 AEST. A return after midnight can still be in the same night shift. The shift figure uses hires with both times recorded.");
+    wrap.append(figure,definitions);
+    if (data.length) {
+      const detail=element("details","timing-table store-breakdown");
+      detail.append(element("summary","","See all issue dates"));
+      readings(detail,"Paired returns by issue date",["Issue date","Same shift","Same calendar day"],
+        data.map(({row})=>[stamp(row.date).day, ...timingMeasures.map(([key])=>usablePair(row[key]) ? ratio(row[key]) : "Unavailable")]));
+      wrap.append(detail);
+    }
+    let activeDate=null;
+    function draw() {
+      for (const [key,button] of buttons) button.setAttribute("aria-pressed",String(key===mode));
+      const caption=element("figcaption","","Returns by issue date");
+      figure.replaceChildren(caption);
+      const entries=data.filter(entry=>usablePair(entry.row[mode]));
+      if (!entries.length) {
+        figure.append(element("p","timing-empty","No issue dates with paired "+(mode==="shift"?"issue and return times":"issue and return dates")+" are available for this view."));
+        return;
+      }
+      const field=element("label","timing-inspect","Issue date");
+      const picker=element("select","timing-picker");
+      entries.forEach(({row},i)=>{
+        const option=element("option","",stamp(row.date).day);
+        option.value=String(i);
+        picker.append(option);
+      });
+      const index=entries.findIndex(entry=>entry.row.date===activeDate);
+      const readout=element("p","timing-readout");
+      readout.setAttribute("aria-live","polite");
+      readout.setAttribute("aria-atomic","true");
+      const chart=timelinePlot(entries,mode,show);
+      function show(i) {
+        const row=entries[i].row, pair=row[mode];
+        activeDate=row.date;
+        picker.value=String(i);
+        chart.select(i);
+        readout.replaceChildren(element("strong","",percent(pair.same/pair.eligible)),
+          document.createTextNode(" · "+ratio(pair)+" returned "+timingMeasures.find(([key])=>key===mode)[2]+"."));
+      }
+      picker.addEventListener("change",()=>show(Number(picker.value)));
+      field.append(picker);
+      const foot=element("div","timing-footer");
+      foot.append(field,readout);
+      figure.append(chart.chart,foot);
+      show(index<0 ? entries.length-1 : index);
+    }
+    draw();
+  }
+
   function append(panel, report) {
     const personal = report.kind === "person";
     const s = report.store_activity;
@@ -198,5 +348,5 @@
       detail.append(definition);area.append(detail);
     } else area.append(definition);
   }
-  window.MMGStoreStory=Object.freeze({append});
+  window.MMGStoreStory=Object.freeze({append, returnTiming});
 })();

@@ -372,6 +372,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                 flow.append(para(label + "  ·  " + when(coverage[key]), 8.8, colour=MUTED))
         if not coverage.get("sales_asat"):
             flow.append(para("Sales stock snapshot date unavailable.", 8.8, colour=MUTED))
+            if coverage.get("consumable_issues_asat"):
+                flow.append(para("Gross consumable issues from Transactions · " + when(coverage["consumable_issues_asat"]), 8.8, colour=MUTED))
 
     def daily_table(activity, source):
         periods = transaction_periods(source)
@@ -379,8 +381,9 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             day = a["date"]
             tools = any(p["start"][:10] <= day <= p["end"][:10] for p in periods)
             sales = bool(source.get("sales_asat") and day <= source["sales_asat"][:10])
+            gross = sales or bool(tools and source.get("consumable_issues_asat") and day <= source["consumable_issues_asat"][:10])
             return (when(day), observed(a.get("issued"), tools), observed(a.get("returned"), tools),
-                    observed(a.get("consumable_units"), sales), observed(a.get("consumable_returns"), sales))
+                    observed(a.get("consumable_units"), gross), number(a.get("consumable_returns")) if sales else "Unavailable")
         table(("Date", "Tools issued", "Tools returned", "Units drawn", "Units returned"),
               [values(a) for a in activity], (.24, .19, .19, .19, .19))
 
@@ -443,6 +446,31 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             flow.append(para(f"Timed entries without a verified hirer · {number(unattributed)}. "
                              "The interaction totals include only identified hirers.", 8.7, colour=MUTED))
 
+    def return_timing(patterns, include_daily=False):
+        if not patterns:
+            return
+        def paired(row, key):
+            pair = row.get(key) or {}
+            same, eligible = pair.get("same"), pair.get("eligible")
+            if type(same) is int and type(eligible) is int and 0 <= same <= eligible and eligible > 0:
+                return f"{number(same)} of {number(eligible)}"
+            return "Unavailable"
+
+        rows = [(label, paired(patterns, key)) for key, label in (("shift", "Same shift"), ("calendar_day", "Same calendar day"))]
+        heading("When the crew returned gear" if company_report else "When you returned gear")
+        if all(value == "Unavailable" for _, value in rows):
+            flow.append(para("Return timing needs a completed hire with both its issue and return dates.", colour=MUTED))
+            return
+        table(("Returned within", "Completed hires"), rows, (.45, .55))
+        flow.append(para("Site shifts change at 06:00 and 18:00 AEST. A return after midnight can belong to the "
+                         "same night shift. The shift figure uses hires with both times recorded.", 8.7, colour=MUTED))
+        if patterns.get("as_at"):
+            flow.append(para("Transaction export · " + when(patterns["as_at"]), 8.7, colour=MUTED))
+        if include_daily and patterns.get("by_issue_date"):
+            table(("Issue date", "Same shift", "Same calendar day"),
+                  [(when(row["date"]), paired(row, "shift"), paired(row, "calendar_day")) for row in patterns["by_issue_date"]],
+                  (.34, .33, .33))
+
     def chapter(period):
         # SiteIQ retains this misspelling as its immutable import key.
         schedule = ("MMG Dugald River · November–December 2026"
@@ -450,6 +478,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         heading("This shutdown" if period["current"] else schedule)
         if period["current"]:
             flow.append(para(schedule, 9.4, bold, ORANGE_INK, spaceAfter=3))
+        if not period["current"]:
+            return_timing(period.get("return_patterns"))
         source = period["coverage"]
         tools = bool(transaction_periods(source))
         sales = bool(source.get("sales_asat"))
@@ -468,7 +498,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                          8.8, colour=MUTED, spaceAfter=5))
         table(("Tool issues", "Tool returns", "Consumable units drawn", "Consumable units returned"),
               [(observed(period.get("issues"), tools), observed(period.get("returned"), tools),
-                observed(period.get("consumable_units"), sales), observed(period.get("consumable_returns"), sales))],
+                observed(period.get("consumable_units"), sales or source.get("consumable_issues_asat")),
+                number(period.get("consumable_returns")) if sales else "Unavailable")],
               (.21, .21, .29, .29))
         if not period["current"] and period.get("hire_count") is not None and (source.get("rental_asat") or period["hire_count"]):
             asat = source.get("rental_asat")
@@ -493,7 +524,9 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         if include_daily and period["consumables"]:
             heading("Consumables drawn")
             table(("Consumable", "Units drawn", "Units returned"),
-                  [(entry["name"], number(entry["quantity"]), number(entry["returned"])) for entry in period["consumables"]],
+                  [(entry["name"], number(entry["quantity"]),
+                    number(entry["returned"]) if period["coverage"].get("sales_asat") else "Unavailable")
+                   for entry in period["consumables"]],
                   (.64, .18, .18))
 
     groups = report["hires"]
@@ -619,6 +652,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     flow.append(para(guidance, 9.0, spaceBefore=8, spaceAfter=3))
     flow.append(para("For a correction or a fresh copy, give the tool store controller the asset ID and the snapshot time above. "
                      "The tool store updates reports throughout the day and night.", 8.8, colour=MUTED))
+    return_timing(report.get("return_patterns") or (now or {}).get("return_patterns"), include_daily=True)
     if report.get("store_activity") is not None:
         store_activity(report["store_activity"])
     if now:
@@ -720,7 +754,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                 sales = bool(source.get("sales_asat"))
                 rows.append((earlier["schedule"], observed(earlier.get("issues"), tools),
                              observed(earlier.get("returned"), tools), observed(earlier.get("same_day"), tools),
-                             observed(earlier.get("consumable_units"), sales),
+                             observed(earlier.get("consumable_units"), sales or source.get("consumable_issues_asat")),
                              observed(earlier.get("activity_days"), tools or sales)))
             table(("Shutdown", "Issued", "Returned", "Same day", "Drawn units", "Active days"),
                   rows, (.35, .12, .14, .12, .14, .13))

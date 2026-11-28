@@ -7,6 +7,7 @@ from openpyxl import load_workbook
 
 from variant_history import requested_time, snapshot_key, unique_assets
 from qr_facts import rental_transactions
+import tooling_activity
 
 
 def clean(value):
@@ -81,7 +82,7 @@ def unavailable_average(label, reason):
             "owners": {}, "variants": {}, "variant_owners": {}}
 
 
-def interval_measure(by_asset, duration):
+def interval_measure(by_asset, duration, *, detailed=False):
     """Combine overlaps for each physical asset, then count simultaneous assets."""
     changes = Counter()
     elapsed = 0.0
@@ -100,10 +101,14 @@ def interval_measure(by_asset, duration):
     for at in sorted(changes):
         current += changes[at]
         peak = max(peak, current)
-    return {"average": round(elapsed / duration, 4), "peak": peak}
+    result = {"average": round(elapsed / duration, 4), "peak": peak}
+    if detailed:
+        result.update(asset_hours=round(elapsed / 3600, 4), used=len(by_asset))
+    return result
 
 
-def concurrent_hires(path, label, start, end, fleet=None, owner_label=clean, *, coverage_note=""):
+def concurrent_hires(path, label, start, end, fleet=None, owner_label=clean, *, coverage_note="", daily=False,
+                     coverage_from_open=True):
     """Measure unique identified rental assets concurrently out, over [start, end).
 
     The caller supplies the local covered period from this specific export. A
@@ -117,7 +122,10 @@ def concurrent_hires(path, label, start, end, fleet=None, owner_label=clean, *, 
     events = {}
     contested = set()
     missing = 0
-    for row in rental_transactions(path):
+    source_tabs = set()
+    required = {"PRODUCT_CATEGORY", "QUANTITY", "TRANSACTION_ID", "SKU/ITEM_NUMBER",
+                "TRAN_START_DATE", "TRAN_START_TIME", "TRAN_END_DATE", "TRAN_END_TIME"} if daily else ()
+    for row in rental_transactions(path, required=required, source_tabs=source_tabs):
         if clean(row.get("PRODUCT_CATEGORY")).casefold() != "rental":
             continue
         item = clean(row.get("SKU/ITEM_NUMBER"))
@@ -126,7 +134,7 @@ def concurrent_hires(path, label, start, end, fleet=None, owner_label=clean, *, 
         if issued and issued >= end:
             continue
         returned = stamp(row.get("TRAN_END_DATE"), row.get("TRAN_END_TIME"))
-        if returned and returned <= start and issued and issued <= returned:
+        if returned and returned <= start and issued and issued <= returned and not (daily and issued == start):
             continue
         date_present = bool(clean(row.get("TRAN_END_DATE")) or clean(row.get("TRAN_END_TIME")))
         try:
@@ -152,44 +160,69 @@ def concurrent_hires(path, label, start, end, fleet=None, owner_label=clean, *, 
         if key not in contested:
             by_item[key[1]].append((timing[0], timing[1], owners, variants, descriptions))
     durations = defaultdict(lambda: defaultdict(list))
+    issue_starts = defaultdict(Counter)
     missing_owner = missing_variant = 0
     for item, rows in by_item.items():
         rows.sort(key=lambda entry: entry[0])
         stock = (fleet or {}).get(item, {})
         for index, (issued, returned, owners, variants, descriptions) in enumerate(rows):
-            if returned is None and index+1 < len(rows) and rows[index+1][0] > issued:
-                # The item was reissued. It cannot safely be assumed out continuously.
+            ambiguous_open = returned is None and index+1 < len(rows) and rows[index+1][0] > issued
+            if ambiguous_open:
+                # Preserve a confirmed issue start, but its occupancy before a
+                # subsequent reissue has no measurable end.
                 missing += 1
-                continue
-            interval = (max(start, issued), min(end, returned or end))
-            if interval[0] >= interval[1]:
+                if not daily:
+                    continue
+            interval = (max(start, issued), min(end, issued if ambiguous_open else (returned or end)))
+            starts_in_period = start <= issued < end
+            if interval[0] >= interval[1] and not (daily and starts_in_period):
                 continue
             # The rental snapshot uses PRODUCT_VARIANT (the code). In
             # TRANSACTIONS, PRODUCT_VARIANT_ID is that code and PRODUCT_VARIANT is a name.
-            raw_owner = next(iter(owners)) if len(owners)==1 else (clean(stock.get("OWNER")) if not owners else "")
+            raw_owner = next(iter(owners)) if len(owners)==1 else (clean(stock.get("OWNER")) if not owners and not daily else "")
             owner = clean(owner_label(raw_owner)).casefold() if raw_owner else ""
             variant = next(iter(variants)) if len(variants)==1 else (clean(stock.get("PRODUCT_VARIANT")) if not variants else "")
             description = clean(stock.get("ITEM_DESCRIPTION")) or (next(iter(descriptions)) if len(descriptions)==1 else "")
             variant_key = ""
             if len(variants)<=1 and (variant or raw_owner and description):
                 variant_key = snapshot_key(dict(PRODUCT_VARIANT=variant, OWNER=raw_owner, ITEM_DESCRIPTION=description))
-            durations[("", "")][item].append(interval)
+            scopes = [("", "")]
             if owner:
-                durations[("", owner)][item].append(interval)
+                scopes.append(("", owner))
             else:
                 missing_owner += 1
             if variant_key:
-                durations[(variant_key, "")][item].append(interval)
+                scopes.append((variant_key, ""))
                 if owner:
-                    durations[(variant_key, owner)][item].append(interval)
+                    scopes.append((variant_key, owner))
             else:
                 missing_variant += 1
+            for scope in scopes:
+                if interval[0] < interval[1]:
+                    durations[scope][item].append(interval)
+                if daily and starts_in_period:
+                    issue_starts[scope][issued] += 1
     excluded = missing + len(contested)
     period["excluded_rows"] = excluded
     notes = [coverage_note] if coverage_note else []
     if excluded:
         notes.append(f"{excluded} rental record(s) with incomplete or conflicting evidence excluded.")
-    if not durations:
+    full_source = {"TRANSACTION_CHARGES", "TRANSACTION_WITHOUT_CHARGES"} <= source_tabs
+    zero_allowed = full_source and coverage_from_open and not excluded
+    zero_supported = {'total': zero_allowed, 'owners': zero_allowed and not missing_owner,
+                      'variants': zero_allowed and not missing_variant,
+                      'variant_owners': zero_allowed and not (missing_owner or missing_variant)}
+    if daily:
+        if not full_source:
+            notes.append("The export omits part of the charged and no-charge rental ledger.")
+        if missing_owner:
+            notes.append(f"{missing_owner} intervals have no confirmed historical owner.")
+        if missing_variant:
+            notes.append(f"{missing_variant} intervals have no confirmed variant.")
+        period["activity"] = {'zero_supported': zero_supported,
+                              'days': tooling_activity.daily_observations(start, end, durations, issue_starts,
+                                                                         interval_measure, zero_supported)}
+    if not durations and not (daily and (zero_allowed or issue_starts)):
         period["reason"] = " ".join(notes + ["No timed rental intervals could be measured."])
         return period
     period["quality"] = "partial" if notes else "recorded"
@@ -197,16 +230,10 @@ def concurrent_hires(path, label, start, end, fleet=None, owner_label=clean, *, 
     period["unassigned_owner"] = missing_owner
     period["unassigned_variant"] = missing_variant
     seconds = (end-start).total_seconds()
-    for (variant, owner), assets in durations.items():
-        measure = interval_measure(assets, seconds)
-        if variant and owner:
-            period["variant_owners"].setdefault(variant, {})[owner] = measure
-        elif variant:
-            period["variants"][variant] = measure
-        elif owner:
-            period["owners"][owner] = measure
-        else:
-            period["total"] = measure
+    if not durations and zero_allowed:
+        period["total"] = {"average": 0, "peak": 0}
+    for scope, assets in durations.items():
+        tooling_activity.assign(period, scope, interval_measure(assets, seconds))
     return period
 
 
@@ -266,10 +293,14 @@ def past_concurrency(history, archived=()):
             for label in labels]
 
 
-def build(rental, asat, transactions, txref, schedule, prior_peaks=None, owner_label=clean, *, history=None, interval_history=(), shutdown_start=None):
+def build(rental, asat, transactions, txref, schedule, prior_peaks=None, owner_label=clean, *, history=None, interval_history=(), shutdown_start=None, include_insights=False):
     period = txref.get("period") if transactions and schedule and txref.get("schedule") == schedule else None
+    if include_insights and (txref.get("scoped") or not txref.get("requested")):
+        period = None
     if period:
         start, end = period
+        if include_insights and shutdown_start:
+            start = max(start, shutdown_start)
         end = min(end, asat, txref.get("requested") or asat)
         period = (start, end) if start <= end else None
     supported, excluded, conflicts = unique_assets(rental)
@@ -325,10 +356,21 @@ def build(rental, asat, transactions, txref, schedule, prior_peaks=None, owner_l
         current_start = max(current_start, shutdown_start)
     if current_end and current_end < asat:
         coverage.append("The rental stock pull is later than the transaction window.")
-    current = concurrent_hires(transactions, "Current shutdown", current_start, current_end, fleet, owner_label,
-                               coverage_note=" ".join(coverage))
-    return {"average_on_hire": {"current": current, "previous": past_concurrency(history, interval_history)},
+    try:
+        current = concurrent_hires(transactions, "Current shutdown", current_start, current_end, fleet, owner_label,
+                                   coverage_note=" ".join(coverage), daily=include_insights,
+                                   coverage_from_open=not shutdown_start or bool(current_start and current_start <= shutdown_start))
+    except ValueError as exc:
+        if not include_insights:
+            raise
+        current = unavailable_average("Current shutdown", str(exc))
+    if include_insights and txref.get("scoped"):
+        current["reason"] = "The latest Transactions export is filtered. Store-wide trends require an unfiltered export."
+    result = {"average_on_hire": {"current": current, "previous": past_concurrency(history, interval_history)},
             "asat": asat.isoformat(), "period": {"start": period[0].isoformat(), "end": period[1].isoformat()} if period else None,
             "variants": variants, "excluded_missing_id": excluded, "excluded_conflicting_id": conflicts,
             "totals": {"fleet": len(fleet), "on": sum(g["on"] for g in variants),
                        "used": len(evidence) if period else None}}
+    if include_insights:
+        result["insights"] = tooling_activity.build(variants, asat, bool(period) and current["quality"] != "unavailable", current)
+    return result

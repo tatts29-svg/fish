@@ -3,7 +3,7 @@
   "use strict";
   const reportBody = document.getElementById("report-body");
   if (!reportBody) return;
-  const targets = ".movement-figure,.direction-dials,.direction-pill,.store-pattern";
+  const targets = ".movement-figure,.direction-dials,.direction-pill,.store-pattern,.return-timing";
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let observer;
   function watch(node) {

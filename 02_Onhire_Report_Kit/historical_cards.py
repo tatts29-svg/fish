@@ -201,3 +201,74 @@ def build(ops, history, movements, *, opening=None, sales_as_at=None):
     data['current_comparison'] = {kind: current_rate(movements, kind, minimum, opening) for kind in ('tools', 'cons')}
     data['current_comparison'].update(through_transactions=movements.get('as_at'), through_sales=sales_as_at)
     return data
+
+
+# Verified 05:00 operating-day counts from the February and July SiteIQ
+# transaction ledgers. Together with the original three October days they
+# reproduce all 72 published hourly values and every daily and shift average.
+# Keeping integer numerators lets an archive replace October without trying
+# to subtract from rounded published rates.
+_RETAINED_HOURS = {
+    'issue': (68,44,40,45,14,47,335,157,160,96,94,59,77,51,52,66,33,90,284,179,131,68,96,111),
+    'return': (93,92,32,90,429,247,19,37,40,57,37,38,58,78,43,53,289,336,93,43,52,24,22,41),
+    'sale': (31,21,44,36,21,34,277,115,93,59,41,74,62,48,37,47,23,105,245,100,63,26,46,53),
+}
+_RETAINED_TALLIES = {'people': 1107, 'companies': 210, 'day_people': 736, 'night_people': 595,
+                     'day_units': 1697, 'night_units': 1092}
+
+
+def _updated_clock(ops, october, periods):
+    hours = {key: [a + b for a, b in zip(values, october['hours'][key])]
+             for key, values in _RETAINED_HOURS.items()}
+    tallies = {key: value + october['tallies'][key] for key, value in _RETAINED_TALLIES.items()}
+    scope = clock_manifest(periods, {key: sum(values) for key, values in hours.items()})
+    days = scope['clock_denominator_days']
+    rates = lambda totals: {k: round(n / days, 1) for k, n in totals.items()}
+    shifts = {}
+    for shift, indices in (('day', range(6, 18)), ('night', (*range(6), *range(18, 24)))):
+        counts = {kind: sum(hours[source][h] for h in indices)
+                  for kind, source in (('issues', 'issue'), ('returns', 'return'), ('sales', 'sale'))}
+        counts.update(tx=sum(counts.values()), units=tallies[shift + '_units'], people=tallies[shift + '_people'])
+        shifts[shift] = counts
+    totals = {key: shifts['day'][key] + shifts['night'][key] for key in shifts['day']}
+    totals.update(people=tallies['people'], companies=tallies['companies'])
+    by_hour = [sum(series[h] for series in hours.values()) for h in range(24)]
+    return {**ops, 'clock_scope': scope,
+            'hours': {k: [round(n / days, 2) for n in values] for k, values in hours.items()},
+            'busiest': by_hour.index(max(by_hour)), 'quietest': by_hour.index(min(by_hour)),
+            'busiest_n': round(max(by_hour) / days, 1), 'quietest_n': round(min(by_hour) / days, 1),
+            'per_day': rates(totals), 'shift': {key: rates(values) for key, values in shifts.items()}}
+
+
+def reconciled_inputs(ops, history, archive):
+    """Replace only the identified short October reference with its measured archive."""
+    october = next((entry.get('counter_period') for entry in archive or ()
+                    if entry.get('label') == 'Oct 2025' and
+                    str(entry.get('schedule', '')).strip().casefold() == 'september shutdown 2025' and
+                    entry.get('start') == '2025-10-15T05:00:00' and
+                    entry.get('end') == '2025-10-22T04:59:59'), None)
+    if not october or (october['first'], october['last']) != ('2025-10-15', '2025-10-21'):
+        return ops, history
+    if ops:
+        legacy_scope = clock_scope({'hours': ops.get('hours')})
+        if legacy_scope['clock_shuts'] == 3 and ops.get('clock_scope', legacy_scope) == legacy_scope:
+            periods = [period('Oct 2025', date.fromisoformat(october['first']), date.fromisoformat(october['last'])),
+                       *legacy_scope['clock_periods'][1:]]
+            ops = _updated_clock(ops, october, periods)
+    if history:
+        history = dict(history)
+        for kind in ('tools', 'cons'):
+            rows = []
+            for row in history.get(kind, []):
+                old = VERIFIED_DAILY[kind]['Oct 2025'][1]
+                if (row.get('label') == 'Oct 2025' and row.get('days') == len(old) and row.get('daily') == old and
+                        row.get('per_day') == round(sum(old) / len(old), 1) and
+                        row.get('first_operating_day', '2025-10-15') == '2025-10-15' and
+                        row.get('last_operating_day', '2025-10-17') == '2025-10-17'):
+                    daily = october[kind]
+                    row = {**row, 'days': len(daily), 'daily': daily, 'per_day': round(sum(daily) / len(daily), 1),
+                           'first_operating_day': october['first'], 'last_operating_day': october['last']}
+                rows.append(row)
+            if kind in history:
+                history[kind] = rows
+    return ops, history

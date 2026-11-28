@@ -543,3 +543,75 @@
   .measured-count-running > .measured-count-drawing {display:block;position:absolute;inset:0;pointer-events:none}
   .measured-count-drawing::before {content:attr(data-reading)}
 }
+
+/* Timing uses completed hires in this report. The two measures have separate denominators. */
+.return-timing {min-width:0;margin-block:1rem;padding:clamp(.85rem,2vw,1.6rem);border:1px solid var(--edge);border-radius:.9rem;background:linear-gradient(125deg,#202c30,var(--panel) 64%);}
+.return-timing h3 {margin:0;color:var(--on);font-size:clamp(1.12rem,1.8vw,1.65rem);line-height:1.2;letter-spacing:-.025em}
+.timing-caption,.timing-empty {margin:.45rem 0 0;color:var(--on-3);font-size:.82rem;line-height:1.5}
+.timing-measures {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin-block:.9rem}
+.timing-measure {display:grid;align-content:start;align-items:start;justify-content:stretch;gap:.18rem;min-width:0;min-height:5.3rem;padding:.65rem .85rem;text-align:left;line-height:1.25;color:var(--on-2);background:var(--well);border:1px solid var(--edge);border-radius:.55rem;box-shadow:none}
+button.timing-measure {cursor:pointer}
+.timing-measure[aria-pressed="true"] {border-color:var(--returned-mid);background:linear-gradient(125deg,#24392d,var(--well));box-shadow:inset 3px 0 var(--returned)}
+button.timing-measure:hover {border-color:var(--returned-mid);transform:none}
+.timing-label {font-size:.81rem;font-weight:650}
+.timing-measure strong {color:var(--on);font-size:clamp(1.2rem,2vw,2rem);line-height:1.2;font-weight:680;font-variant-numeric:tabular-nums;letter-spacing:-.035em;overflow-wrap:anywhere}
+.timing-measure[aria-pressed="true"] strong {color:var(--returned-rim)}
+.timing-description {color:var(--on-3);font-size:.76rem;font-weight:480}
+.timing-trend {min-width:0;margin:.5rem 0;padding:.8rem .95rem;background:var(--well);border:1px solid var(--edge);border-radius:.55rem}
+.timing-trend figcaption {font-weight:650;color:var(--on);font-size:.9rem}
+.timing-visual {display:grid;grid-template-columns:2.65rem minmax(0,1fr);column-gap:.25rem;margin:1rem 0 .5rem;align-items:stretch;line-height:1;user-select:none}
+.timing-axis {display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;color:var(--on-3);font:.69rem/1 var(--mono);padding-block:.15rem}
+.timing-grid {position:relative;height:clamp(5rem,6vw,7.25rem);cursor:crosshair;padding:.5rem .45rem}
+.timing-plot {position:relative;height:100%;border-block:1px solid var(--edge);background:linear-gradient(transparent calc(50% - .5px),var(--edge) calc(50% - .5px),var(--edge) calc(50% + .5px),transparent calc(50% + .5px))}
+.timing-plot svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.timing-plot path {fill:none;stroke:var(--returned);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.timing-point {position:absolute;width:7px;height:7px;transform:translate(-50%,-50%);border-radius:50%;background:var(--well);border:1.75px solid var(--returned)}
+.timing-point.is-selected {width:10px;height:10px;background:var(--returned);border-color:var(--returned-rim);box-shadow:0 0 0 3px #8bd8a728}
+.timing-dates {grid-column:2;display:flex;justify-content:space-between;padding:0 .05rem;color:var(--on-3);font-size:.72rem;font-weight:550}
+.timing-dates.single {justify-content:center}
+.timing-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.45rem 1rem;padding-top:.62rem;margin-top:.72rem;border-top:1px solid var(--edge)}
+.timing-inspect {display:inline-flex;align-items:center;gap:.5rem;font-size:.77rem;font-weight:600;color:var(--on-2)}
+.timing-picker {display:block;width:auto;max-width:100%;min-height:44px;margin:0;padding:.4rem .55rem;font:inherit;color:var(--on);background:var(--panel);border:1px solid var(--edge);border-radius:.4rem}
+.timing-readout {margin:0;color:var(--on-2);font-size:.86rem}
+.timing-readout strong {color:var(--returned);font-weight:730}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .return-timing.glass-seen:not(.glass-final) .timing-plot svg {animation:timing-trace .7s cubic-bezier(.22,.7,.25,1) both}
+  @keyframes timing-trace {from {clip-path:inset(-8px 100% -8px -8px)} to {clip-path:inset(-8px -8px -8px -8px)}}
+}
+@media (max-width:480px) {
+  .timing-measure {padding:.6rem}
+  .timing-trend {padding:.7rem .55rem}
+  .timing-visual {grid-template-columns:2.35rem minmax(0,1fr)}
+}
+@media (forced-colors:active) {
+  .timing-measure[aria-pressed="true"] {border:2px solid Highlight}
+  .timing-plot path {stroke:CanvasText}
+  .timing-point {border-color:CanvasText}
+  .timing-point.is-selected {background:Highlight}
+}
+@media print {
+  .return-timing {background:white;color:#161b21;border:1px solid #b4bdc5;margin:.5em 0;padding:.7em;break-inside:avoid}
+  .return-timing h3,.return-timing .timing-caption,.return-timing .timing-label,.return-timing .timing-description,.return-timing .timing-measure strong {color:#232b35}
+  .return-timing .timing-measure {display:block;min-height:0;background:white;border:1px solid #c5cdd1;box-shadow:none}
+  .return-timing .timing-measure span,.return-timing .timing-measure strong {display:block}
+  .timing-trend {display:none}
+}
+@supports (grid-template-rows:subgrid) {
+  .timing-measure {grid-template-rows:subgrid;grid-row:span 3}
+}
+@media screen and (min-width:960px) {
+  .return-timing:has(.timing-trend) {display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:clamp(1rem,2.5vw,3rem);align-content:start}
+  .return-timing:has(.timing-trend) > :where(h3,p,.timing-measures) {grid-column:1}
+  .return-timing:has(.timing-trend) .timing-trend {grid-column:2;grid-row:1 / span 4;align-self:stretch;margin:0;display:flex;flex-direction:column;justify-content:center}
+  .return-timing:has(.timing-trend) .timing-caption:last-child {margin-top:0}
+  .timing-grid {height:clamp(5rem,7vw,9rem)}
+}
+.timing-table {margin-top:.45rem}
+@media screen and (min-width:960px) {
+  .return-timing:has(.timing-trend) .timing-table {grid-column:1 / -1;border-top:1px solid var(--edge)}
+  .return-timing:has(.timing-trend) .timing-table > summary {min-height:44px}
+}
+@media print {
+  .return-timing:has(.timing-table) {break-inside:auto}
+  .timing-table::details-content {content-visibility:visible}
+}

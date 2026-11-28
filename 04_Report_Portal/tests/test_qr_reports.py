@@ -50,6 +50,21 @@ class ScopedReports(unittest.TestCase):
             self.assertNotIn(secret,serialized)
         self.assertIsNone(qr.company(self.dir,'A Ltd'))
 
+    def test_shift_patterns_are_scoped_by_badge_and_company_before_aggregation(self):
+        extra = dict(self.other, item='A-extra', name='Tool', start='2026-11-25', start_time='21:00',
+                     end='2026-11-26', end_time='04:15')
+        self.facts['movements'].append(extra)
+        self.save()
+        worker = qr.personal(self.dir, '00-aA')
+        company_key = next(c['id'] for c in qr.companies(self.dir)['companies'] if c['name']=='A Ltd')
+        company = qr.company(self.dir, company_key)
+        self.assertEqual(worker['return_patterns']['shift'], {'same': 4, 'eligible': 5})
+        self.assertEqual(company['return_patterns']['shift'], {'same': 5, 'eligible': 6})
+        self.assertEqual(company['return_patterns']['calendar_day'], {'same': 4, 'eligible': 6})
+        for report in (worker, company):
+            self.assertEqual(report['return_patterns'], report['story'][0]['return_patterns'])
+            self.assertNotIn('A-extra', json.dumps(report['return_patterns']))
+
     def test_crew_return_list_revision_tracks_published_shift_instructions(self):
         company_id = qr.companies(self.dir)['companies'][0]['id']
         before = qr.company(self.dir, company_id)

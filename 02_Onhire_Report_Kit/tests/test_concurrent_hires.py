@@ -9,6 +9,7 @@ from openpyxl import Workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import utilisation
+import tooling_activity
 
 
 class ConcurrentHires(unittest.TestCase):
@@ -105,6 +106,51 @@ class ConcurrentHires(unittest.TestCase):
         fixture.write_text(json.dumps({"schema": 1, "periods": [row, row]}))
         with self.assertRaisesRegex(ValueError, "duplicate"):
             utilisation.load_interval_history(fixture)
+
+    def test_tooling_daily_intervals_owners_and_clipped_shift_day(self):
+        a = self.loan("a1","A","05:30","07:00")
+        self.sheet("TRANSACTION_CHARGES", [])
+        self.sheet("TRANSACTION_WITHOUT_CHARGES", [
+            a, self.loan("a2","A","06:45","07:30"),
+            self.loan("b1","B","06:00","08:00","MMG"),
+            self.loan("b2","B","08:00","08:00","MMG")])
+        self.sheet("CUSTOMER_CONTRACTOR_EQUIP",[a])
+        row = utilisation.concurrent_hires(self.save(),"test",self.start,self.end,daily=True)
+        before, after = row['activity']['days']
+        self.assertEqual((before['day'],before['hours']),('2026-07-08',1))
+        self.assertEqual((before['total']['asset_hours'],before['total']['issues']),(.5,1))
+        self.assertEqual((after['day'],after['hours']),('2026-07-09',3))
+        self.assertEqual(after['total'],{'average':1.1667,'peak':2,'asset_hours':3.5,'used':2,'issues':3})
+        self.assertEqual(after['owners']['coates']['asset_hours'],1.5)
+        self.assertEqual(after['variant_owners']['v:V4']['mmg']['issues'],2)
+        self.assertTrue(all(row['activity']['zero_supported'].values()))
+        self.assertNotIn('"A"',json.dumps(row['activity']))
+
+    def test_tooling_incomplete_source_and_unknown_archive_ownership(self):
+        self.sheet("TRANSACTION_WITHOUT_CHARGES", [
+            self.loan("1","A","05:30",None,owner=""), self.loan("2","A","06:30","07:30",owner="")])
+        # A current asset's owner is no proof of the owner of an earlier hire.
+        stock = {'A': {'OWNER':'MMG','PRODUCT_VARIANT':'V4'}}
+        row = utilisation.concurrent_hires(self.save(),'test',self.start,self.end,stock,daily=True)
+        self.assertEqual(row['quality'],'partial')
+        self.assertFalse(any(row['activity']['zero_supported'].values()))
+        self.assertEqual(row['owners'],{})
+        before, after = row['activity']['days']
+        self.assertEqual(before['total']['issues'],1)
+        self.assertIsNone(before['total']['asset_hours'])
+        self.assertEqual(after['total']['asset_hours'],1)
+        self.assertIn('no confirmed historical owner',row['reason'])
+
+    def test_tooling_fleet_separates_available_other_and_unknown_usage(self):
+        def asset(owner,status,used):
+            return {'owner':owner,'status':status,'on':status=='On Hire','used':used}
+        g=[{'history_key':'v:x','assets':[asset('Coates','On Hire',True),asset('MMG','Available for Hire',False),
+                                         asset('MMG','Awaiting Arrival',False),asset('','Quarantined',False)]}]
+        row=tooling_activity.build(g,self.end,False,utilisation.unavailable_average('test','No coverage'))
+        self.assertEqual(row['total'],dict(fleet=4,on=1,available=1,other=2,used=None))
+        self.assertEqual(row['owners']['MMG'],dict(fleet=2,on=0,available=1,other=1,used=None))
+        self.assertEqual(row['variants']['v:x']['owners']['Owner unrecorded']['fleet'],1)
+        self.assertEqual(row['interval']['days'],[])
 
 
 if __name__ == "__main__":

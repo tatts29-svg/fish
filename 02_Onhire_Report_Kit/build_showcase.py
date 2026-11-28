@@ -30,6 +30,7 @@ import consumable_usage  # noqa: E402
 import historical_cards
 import shut_costs  # noqa: E402
 import qr_facts
+import rental_return_patterns
 import shift_movements
 import stocktake  # noqa: E402
 import sds_register  # noqa: E402
@@ -625,6 +626,11 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
 
     top_kinds = [k for k, _ in kinds_on.most_common(6)]
     sh = json.load(open(shuts)) if shuts and os.path.isfile(shuts) else None
+    operations = _ops(kit, ops)
+    mmg_staff = (ref.get("schedule") == shut_costs.MMG_SCHEDULE and s.customer.strip().casefold() == "mmg"
+                 and "dugald river" in s.location.casefold())
+    if mmg_staff and interval_history:
+        operations, sh = historical_cards.reconciled_inputs(operations, sh, interval_history)
     best = {}
     if sh:
         for t in sh["tools"]:
@@ -678,12 +684,12 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                   for k in kinds_fleet},
         "clines": clines,
         "utilisation": utilisation.build(raw_rental, asat, p_trans, tref, ref.get("schedule"), best, kit.co_name,
-                                         history=sh, interval_history=interval_history,
+                                         history=sh, interval_history=interval_history, include_insights=mmg_staff,
                                          shutdown_start=dt.datetime.combine(counter_start, dt.time(5))
                                          if ref.get("schedule") == shut_costs.MMG_SCHEDULE else None),
         "stocktake": stocktake.build(folder, find("STOCKTAKE"), ref.get("schedule", ""), rental, stock, opening_baseline),
         "people": people_rows, "ptyp": ptyp,
-        "ops": _ops(kit, ops),
+        "ops": operations,
         "pics": None,   # filled last, once every picture in use is known
         "_pix": pix,
         "shifts": {"day": {"name": "Day shift", "hours": "06:00 to 18:00", "who": keepers[0]},
@@ -700,7 +706,7 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                 if reference and os.path.isfile(reference) else None),
     }
     movement_archive = None
-    if ref.get("schedule") == shut_costs.MMG_SCHEDULE and s.customer.strip().casefold() == "mmg" and "dugald river" in s.location.casefold():
+    if mmg_staff:
         prior_movements = {}
         if qr_report_prior:
             with open(qr_report_prior, encoding="utf-8") as archive:
@@ -721,11 +727,12 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
     if qr_report_data:
         if s.customer.strip().casefold() != "mmg" or "dugald river" not in s.location.casefold():
             raise ValueError("QR reports require the MMG Dugald River job configuration.")
-        qr_facts.write(qr_report_data, kit, raw_rental, sales, p_trans, ref, sales_ref, tref, _date, _time,
+        private_facts = qr_facts.write(qr_report_data, kit, raw_rental, sales, p_trans, ref, sales_ref, tref, _date, _time,
                        dname, lambda name: _cons_name(kit, name), qr_report_prior,
                        lambda name, owner: _approved_asset_name(name, owner, approved_names),
                        lambda owner: _asset_owner(kit, owner),
                        return_instruction=data["return_instruction"], movement_archive=movement_archive)
+        data["holder_return_patterns"] = rental_return_patterns.holder_summaries(private_facts, kit.person_name)
     return data
 
 
@@ -856,6 +863,7 @@ def render(data, fonts, logo=None, client="MMG"):
     feature_assets = {
         "shift_trends": data.get("shift_movements") or (data.get("stocktake") or {}).get("schedule") == shut_costs.MMG_SCHEDULE,
         "historical_charts": data.get("historical_cards"),
+        "tooling_insights": (data.get("utilisation") or {}).get("insights"),
     }
     for feature, enabled in feature_assets.items():
         if enabled:

@@ -1,4 +1,4 @@
-"""Import past MMG Dugald River SiteIQ exports as anonymous shutdown aggregates."""
+"""Import historical MMG totals and keep scoped report evidence in its private archive."""
 from collections import Counter
 from datetime import date, datetime, time, timedelta
 import hashlib
@@ -10,6 +10,8 @@ import tempfile
 
 from openpyxl import load_workbook
 
+import qr_archive_history
+import historical_sources
 from build_onhire_workbook import read_aliases
 from consumable_usage import JOB, quantity, shut_key, summarise_rows, transaction_observations
 from stocktake_store import QUEENSLAND, published_report
@@ -32,6 +34,9 @@ VERIFIED_FILES = {
     "f807d602958fa2b0250c7e3226dd300e129fb91905e4e5bf6e8fab8c742dc26a": "may shutdown 2025",
     "ff9ad11d3616bcbdc27b07fcbd9784a53527e6d3c2967a0b757c87f74a88dd32": "mmg shutdown 2026 february-march",
     **dict.fromkeys(OCTOBER_2025_EARLY_PULLS, "september shutdown 2025"),
+    # The later SiteIQ pull matches 304 transaction/asset pairs and all 282
+    # consumable transaction IDs from the original Dugald River extract.
+    "2bb7abc144468a7d222d4ffa83d7c4666ff5e2f610ac6f026f57abececd642c1": "september shutdown 2025",
     "e7e965a5b8432a27b3e13c207c77b8de9014dfe4281201cb5a2e8ea762d4b420": "outm2103 april 2022 shutdown",
     "424da9540ee62eb14ddd296a15589d1aed9b3593baf23e29ca81644e88ba53ef": "outm2103 - october 2022 shutdown",
     "419edd314565e9a7400e166f3254336e90b2b2283d22dfe5abe2f75642af8aea": "outm2303 - june shutdown 2023",
@@ -48,7 +53,7 @@ OPERATING_WINDOWS = {
     "april - shutdown 2024": ("Apr 2024", date(2024, 4, 8), date(2024, 4, 14)),
     "outm2402 december shutdown 2024": ("Dec 2024", date(2024, 12, 11), date(2024, 12, 15)),
     "may shutdown 2025": ("May 2025", date(2025, 4, 27), date(2025, 5, 7)),
-    "september shutdown 2025": ("Oct 2025", date(2025, 10, 15), date(2025, 10, 17)),
+    "september shutdown 2025": ("Oct 2025", date(2025, 10, 15), date(2025, 10, 21)),
     "mmg shutdown 2026 february-march": ("Feb 2026", date(2026, 2, 25), date(2026, 3, 3)),
     "mmg shutdown july 2026": ("Jul 2026", date(2026, 7, 9), date(2026, 7, 20)),
 }
@@ -201,10 +206,12 @@ def store(path, kind, entry):
             if old["rows"] == legacy_rows and {**old, "rows": entry["rows"], "status": entry["status"]} == entry:
                 archive[key][i] = entry
                 break
-        previous_facts = {k: v for k, v in entry.items() if k != "consumable_observations"}
-        adds_issues = kind == "TRANSACTIONS" and "consumable_observations" in entry and previous_facts == old
+        added = entry.keys() - old.keys()
+        adds_evidence = (kind == "TRANSACTIONS" and bool(added)
+                         and added <= {"consumable_observations", "counter_period"}
+                         and all(k in entry and entry[k] == v for k, v in old.items()))
         if (entry["as_at"] == old["as_at"] and entry["start"] == old["start"] and entry["end"] == old["end"]
-                and not adds_issues and not (entry.get("status") == "complete" and old.get("status") == "partial"
+                and not adds_evidence and not (entry.get("status") == "complete" and old.get("status") == "partial"
                          and entry.get("rows") == old.get("rows"))):
             raise ValueError("This export disagrees with the saved figures for the same pull.")
         archive[key][i] = entry
@@ -239,6 +246,8 @@ def import_workbook(job_dir, data_dir, path, query):
     start = datetime.combine(first, time(5))
     end = datetime.combine(last + timedelta(days=1), time(5)) - timedelta(seconds=1)
     digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    story = None
+    clock_period = None
     book = load_workbook(path, read_only=True, data_only=True, keep_links=False)
     try:
         schedule, kind = identify(book, digest, first, last)
@@ -260,11 +269,14 @@ def import_workbook(job_dir, data_dir, path, query):
             if complete:
                 raise ValueError("Completion confirmation applies to SALES_STOCK exports only.")
             observations = transaction_observations(book, label, schedule, start, end, pulled)
+            if label == "Oct 2025" and window and (first, last) == window[1:]:
+                clock_period = historical_sources.counter_period(book, start, end)
+            kit = str(Path(job_dir) / "kit")
+            aliases = {"MMG AUSTRALIA LIMITED": "MMG", **read_aliases(kit, "COMPANY_ALIASES.txt")}
+            story = qr_archive_history.project_transactions(book, schedule, pulled, lambda name: aliases.get(name.upper(), name))
     finally:
         book.close()
     if kind == "TRANSACTIONS":
-        kit = str(Path(job_dir) / "kit")
-        aliases = {"MMG AUSTRALIA LIMITED": "MMG", **read_aliases(kit, "COMPANY_ALIASES.txt")}
         owners = read_aliases(kit, "OWNER_ALIASES.txt")
         def display_owner(raw):
             corrected = owners.get(raw.upper(), raw)
@@ -278,6 +290,28 @@ def import_workbook(job_dir, data_dir, path, query):
         entry.update(schedule=schedule, source="SiteIQ TRANSACTIONS", as_at=pulled.isoformat())
         if observations:
             entry["consumable_observations"] = observations
-    changed = store(Path(data_dir) / (SALES_FILE if kind == "SALES_STOCK" else HIRE_FILE), kind, entry)
+        if clock_period:
+            entry["counter_period"] = clock_period
+    archive = Path(data_dir) / (SALES_FILE if kind == "SALES_STOCK" else HIRE_FILE)
+    if story is None:
+        changed = store(archive, kind, entry)
+    else:
+        # The manager import holds the build lock. Keep the previous aggregate
+        # until the scoped history writer has accepted the same source.
+        with tempfile.TemporaryDirectory(dir=data_dir) as backup:
+            previous = Path(backup) / archive.name
+            if archive.exists():
+                os.link(archive, previous)
+            changed = store(archive, kind, entry)
+            try:
+                story_changed = qr_archive_history.save(data_dir, story)
+            except BaseException:
+                if changed:
+                    if previous.exists():
+                        os.replace(previous, archive)
+                    else:
+                        archive.unlink()
+                raise
+            changed = changed or story_changed
     return {"kind": kind, "label": label, "start": entry["start"], "end": entry["end"], "changed": changed,
             "status": entry.get("status") or entry["quality"], "as_at": entry["as_at"]}

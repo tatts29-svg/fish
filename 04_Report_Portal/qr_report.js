@@ -608,7 +608,8 @@
     const tools=coveredTransactions(cov), sales=Boolean(cov?.sales_asat);
     if (tools && sales) return days;
     return days.map(d=>({...d,issued:tools ? d.issued : null,returned:tools ? d.returned : null,
-      consumable_units:sales ? d.consumable_units : null,consumable_returns:sales ? d.consumable_returns : null}))
+      consumable_units:sales || (tools && cov.consumable_issues_asat && d.date<=cov.consumable_issues_asat.slice(0,10)) ? d.consumable_units : null,
+      consumable_returns:sales ? d.consumable_returns : null}))
       .filter(d=>dailyWords(d));
   }
   function returnsPanel(parent,r) {
@@ -782,6 +783,7 @@
     for(const [key,label] of [["rental_asat","Rental stock pull"],["transactions_asat","Tool transaction pull"],["sales_asat","Sales pull"]]) {
       if(cov[key]) facts.push([label,when(cov[key])]);
     }
+    if (cov.consumable_issues_asat && !cov.sales_asat) facts.push(["Consumable issues from Transactions",when(cov.consumable_issues_asat)]);
     if (!facts.length) return;
     const details=group("Source dates and export times (AEST)",null);details.append(factList(facts));parent.append(details);
   }
@@ -794,6 +796,7 @@
     const dates=days.map(day=>day.date).sort();
     const span=spanOf(r.store_activity?.first_at?.slice(0,10) || dates[0],r.store_activity?.last_at?.slice(0,10) || dates.at(-1));
     if (span) head.before(el("p","section-date",span));
+    window.MMGStoreStory.returnTiming(panel, r.return_patterns || chapter?.return_patterns, personal);
     window.MMGStoreStory.append(panel,r);
     if ((!coveredTransactions(coverage) && !coverage.sales_asat) || (!chapter && !days.length)) {
       if (!r.store_activity?.has_coverage) panel.append(el("p","empty","Dated activity for this shutdown is unavailable in these exports."));
@@ -849,24 +852,28 @@
       const cov=ch.coverage || {};
       const metric=(value,stamp)=>stamp && finite(value) ? fmt(value) : "Unavailable";
       const tools=coveredTransactions(cov);
+      const gross=cov.sales_asat || cov.consumable_issues_asat;
       const days=coveredActivity(ch.activity || [],cov);
       const dates=days.map(day=>day.date).sort();
-      const span=spanOf(r.store_activity?.first_at?.slice(0,10) || dates[0],r.store_activity?.last_at?.slice(0,10) || dates.at(-1));
+      const span=spanOf(ch.first_date || dates[0],ch.last_date || dates.at(-1));
       if(span)chapter.append(el("p","section-date",span));
       const sameDay=tools && finite(ch.same_day) && finite(ch.eligible)
         ? fmt(ch.same_day)+" of "+fmt(ch.eligible)+" eligible completed hires" : "Unavailable";
       const pairs=[
-        ["Recorded activity dates",metric(ch.activity ? days.length : ch.activity_days,tools || cov.sales_asat)],
+        ["Recorded activity dates",metric(ch.activity ? days.length : ch.activity_days,tools || gross)],
         ["Tool issues",metric(ch.issues,tools)],
         ["Tool returns",metric(ch.returned,tools)],
-        ["Same-day returns",sameDay],
-        ["Consumable units issued",metric(ch.consumable_units,cov.sales_asat)],
+        ...(!ch.return_patterns ? [["Same-day returns",sameDay]] : []),
+        ["Consumable units issued",metric(ch.consumable_units,gross)],
         ["Consumable units returned",metric(ch.consumable_returns,cov.sales_asat)]
       ];
       if(cov.rental_asat) pairs.push(["Assets on hire at "+when(cov.rental_asat)+" AEST",metric(ch.hire_count,cov.rental_asat)]);
       chapter.append(factList(pairs));
+      window.MMGStoreStory.returnTiming(chapter, ch.return_patterns, personal, true);
+      if (gross && !cov.sales_asat) chapter.append(el("p","note","Transactions supply gross consumable issues. A dated Sales Stock export is needed to show consumable returns."));
       activityTable(chapter,days);
-      itemMix(chapter,{equipment:tools ? ch.equipment : [],consumables:cov.sales_asat ? ch.consumables : []});
+      const consumables = (gross ? ch.consumables || [] : []).map(line=>({...line,returned:cov.sales_asat ? line.returned : null}));
+      itemMix(chapter,{equipment:tools ? ch.equipment : [],consumables});
       recordedPeriod(chapter,cov);
     }
   }
@@ -1347,6 +1354,7 @@
     }
   }
   if (personal) {
+    form.querySelector("[type=submit]").disabled = false;
     $("camera").hidden=!(window.isSecureContext && navigator.mediaDevices?.getUserMedia);
     $("camera").addEventListener("click",startCamera);
     function closeScanner() {

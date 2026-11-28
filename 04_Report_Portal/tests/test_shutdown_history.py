@@ -155,6 +155,17 @@ class ShutdownHistory(unittest.TestCase):
             if want==200:
                 self.assertEqual(json.loads(req._send.call_args.args[1])["kind"],"SALES_STOCK")
 
+    def test_private_archive_failure_restores_the_previous_hire_summary(self):
+        self.make("TRANSACTION_WITHOUT_CHARGES")
+        archive = self.root / history.HIRE_FILE
+        archive.write_text(json.dumps({"job": history.JOB, "schema": 1, "periods": []}))
+        before = archive.read_bytes()
+        with patch.object(history.qr_archive_history, "project_transactions", return_value={"test": True}), \
+                patch.object(history.qr_archive_history, "save", side_effect=OSError("volume full")):
+            with self.assertRaises(OSError):
+                self.run_import()
+        self.assertEqual(archive.read_bytes(), before)
+
 
 if __name__=="__main__":
     unittest.main()

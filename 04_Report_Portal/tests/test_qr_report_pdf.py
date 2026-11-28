@@ -59,6 +59,21 @@ class ScopedPdfTests(unittest.TestCase):
         self.assertIn(b"ask your crew to return unneeded gear", pdf)
         self.assertIn(b"a correction or a fresh copy", pdf)
 
+    def test_completed_return_timing_and_issue_dates_appear_in_shared_report(self):
+        report = projection(1)
+        report["return_patterns"] = {
+            "as_at": "2026-11-28T05:39",
+            "shift": {"same": 2, "eligible": 3}, "calendar_day": {"same": 3, "eligible": 4},
+            "by_issue_date": [
+                {"date": "2026-11-24", "shift": {"same": 0, "eligible": 0}, "calendar_day": {"same": 1, "eligible": 1}},
+                {"date": "2026-11-25", "shift": {"same": 2, "eligible": 3}, "calendar_day": {"same": 2, "eligible": 3}},
+            ],
+        }
+        pdf = self.output(report)
+        for value in (b"When the crew returned gear", b"2 of 3", b"3 of 4", b"1 of 1", b"24 Nov 2026", b"Unavailable"):
+            self.assertIn(value, pdf)
+        self.assertNotIn(b"0 of 0", pdf)
+
     def test_partial_issue_details_and_latest_rental_snapshot(self):
         r = projection(2)
         r["coverage"] = {"rental_asat": "2026-11-28T07:51"}

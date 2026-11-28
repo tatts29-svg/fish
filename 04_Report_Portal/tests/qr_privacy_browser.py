@@ -86,8 +86,24 @@ def exercise(browser, scope, fixture):
     assert entry.evaluate("localStorage.length + sessionStorage.length") == 0
     entry.close()
     page.goto("https://example.test/before")
-    page.goto(base)
     field = page.locator("#identity")
+    if scope == "personal":
+        # A badge reader may send Enter as soon as the form is painted.
+        # Hold the lookup script to reproduce a slow connection.
+        pending = []
+        page.route("**/qr_report.js", lambda request: pending.append(request))
+        page.goto(base, wait_until="commit")
+        submit = page.locator("#lookup-form [type=submit]")
+        expect(submit).to_be_disabled()
+        field.fill(badge)
+        field.press("Enter")
+        expect(field).to_have_value(badge)
+        assert page.url == base and not supplied
+        pending.pop().fulfill(path=APP/"qr_report.js", content_type="text/javascript")
+        page.unroute("**/qr_report.js")
+        expect(submit).to_be_enabled()
+    else:
+        page.goto(base)
     def choose():
         if scope == "personal":
             field.fill(" " + badge + " ")
