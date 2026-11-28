@@ -92,6 +92,65 @@ assert.ok(!target.innerHTML.includes('--w:')&&target.innerHTML.includes('all sto
 assert.equal(catalogueQuantity({n:0,unknown:1},'units'),'Quantity unknown · 1 line pending');
 """)
 
+    def test_tooling_stock_uses_one_shared_gauge_and_external_reading_per_measure(self):
+        catalogue = Path(__file__).resolve().parents[1] / "tooling_catalogue.js"
+        self.run_js("const window={matchMedia:()=>({matches:false,addEventListener(){}})};" +
+                    catalogue.read_text(encoding="utf-8") + r"""
+const fields = new Map();
+function field(name) {
+  if (!fields.has(name)) fields.set(name, {
+    value:'', innerHTML:'', querySelector:field, addEventListener(){}, setAttribute(){}
+  });
+  return fields.get(name);
+}
+const stock = {fleet:14, available:14, on:0};
+const owners = {Coates:stock};
+function card(peak) {
+  const variant = {name:'Harness', variant:'HARN', history_key:'h', assets:[],
+    demand_peak:{all:peak, owners:{}}};
+  const data = {utilisation:{variants:[variant], insights:{owners, variants:{h:{total:stock, owners}}}},
+    stock_categories:{tooling:{categories:[]}}};
+  assert.ok(window.MMGToolingCatalogue.mount(field('root'), data));
+  return field('#tool-stock-results').innerHTML;
+}
+function measures(html) {
+  return [...html.matchAll(/data-measure="([^"]+)"/g)].map(match=>match[1]);
+}
+// Mark only the output returned by the report's real glass renderer. This lets
+// us verify each row's visible caption independently from its instrument.
+const originalGauge = markedGauge;
+markedGauge = (...args) => '<!--glass-->'+originalGauge(...args)+'<!--/glass-->';
+function checkRows(html, expected) {
+  const rows = html.split(/(?=data-measure=")/).slice(1);
+  assert.equal(rows.length, expected.length);
+  rows.forEach((row, index) => {
+    const [label, reading] = expected[index];
+    const glasses = [...row.matchAll(/<!--glass-->([\s\S]*?)<!--\/glass-->/g)];
+    assert.equal(glasses.length, 1, label+' must use one shared glass gauge');
+    assert.equal(glasses[0][1].replace(/<[^>]+>/g,'').trim(), '', label+' inside the glass');
+    const caption = row.replace(glasses[0][0], '');
+    assert.equal(caption.split('>'+label+'<').length - 1, 1, label+' must appear once outside the glass');
+    assert.equal(caption.split('>'+reading+'<').length - 1, 1, label+' needs one external reading');
+  });
+}
+const html = card({count:8});
+assert.deepEqual(measures(html), ['fleet','available','on','peak']);
+const current = [['Fleet',14],['Available',14],['On hire',0]];
+checkRows(html, [...current, ['Recorded peak',8]]);
+assert.equal((html.match(/>On hire(?: now)?</gi) || []).length, 1);
+assert.deepEqual(fills(html), [['fl',100],['fl',100],['fl',0],['fl',100*(8/14)]]);
+const owner = field('.catalogue-owners').innerHTML;
+assert.deepEqual(measures(owner), ['fleet','available','on']);
+checkRows(owner, current);
+assert.deepEqual(fills(owner), [['fl',100],['fl',100],['fl',0]]);
+const zero = card({count:0}), missing = card(null);
+checkRows(zero, [...current, ['Recorded peak',0]]);
+checkRows(missing, [...current, ['Recorded peak','—']]);
+assert.deepEqual(fills(zero).map(([, value])=>value),[100,100,0,0]);
+assert.deepEqual(fills(missing).map(([, value])=>value),[100,100,0]);
+assert.ok(!zero.includes('no-reading') && missing.includes('no-reading'));
+""")
+
     def test_main_report_routes_use_the_measured_series(self):
         for entry in [
             "companyBars($('#cos'),C,K.on)",
