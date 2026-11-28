@@ -257,30 +257,23 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     tools_covered = bool(transaction_periods(coverage))
     ret = report.get("returns") or {}
     rating = report.get("return_rating") if company_report else ret
-    if rating is None or returns_only:
-        flow.append(para(name, 23, bold, spaceAfter=3))
-    else:
-        eligible, same_shift = rating.get("rating_eligible"), rating.get("same_shift")
-        paired = type(eligible) is int and type(same_shift) is int and 0 <= same_shift <= eligible
-        score = rating.get("score")
-        qualified_score = score if tools_covered and paired and eligible >= 5 and score is not None and 1 <= score <= 5 else None
-        if qualified_score is not None:
-            caption = f"{number(score)} / 5 · {number(same_shift)} of {number(eligible)} same shift"
-        elif tools_covered and paired and eligible < 5:
-            caption = f"Pending · {number(eligible)} of 5 timed hires"
-        else:
-            caption = "Rating unavailable" if tools_covered else "Awaiting dated records"
-        label = "CREW SAME-SHIFT RETURNS" if company_report else (
-            "SAME-SHIFT RETURN SCORE" if qualified_score is not None else "SAME-SHIFT RETURNS")
-        identity = [para(name, 23, bold)]
-        if not company_report and report.get("company"):
-            identity.append(para(report["company"], 10, colour=MUTED))
-        banner = Table([[identity, ReturnStars(qualified_score, label, caption, bold)]],
-                       colWidths=[CONTENT - 155, 155], splitInRow=1, hAlign="LEFT")
+    identity = [para(name, 23, bold, spaceAfter=3)]
+    if not company_report and report.get("company"):
+        identity.append(para(report["company"], 10, colour=MUTED))
+    eligible = (rating or {}).get("rating_eligible")
+    same_shift = (rating or {}).get("same_shift")
+    score = (rating or {}).get("score")
+    paired = type(eligible) is int and type(same_shift) is int and 0 <= same_shift <= eligible
+    if not returns_only and tools_covered and paired and eligible >= 5 and score is not None and 1 <= score <= 5:
+        label = "CREW SAME-SHIFT RETURN RATING" if company_report else "SAME-SHIFT RETURN RATING"
+        badge = ReturnStars(score, label, f"{number(score)} / 5", bold)
+        banner = Table([[identity, badge]], colWidths=[CONTENT - 155, 155], splitInRow=1, hAlign="LEFT")
         banner.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                                     ("LEFTPADDING", (0, 0), (0, 0), 0),
                                     ("LINEBEFORE", (1, 0), (1, 0), .6, RULE)]))
         flow.extend([banner, Spacer(1, 3)])
+    else:
+        flow.extend(identity)
     flow.extend([para("Latest SiteIQ rental stock snapshot  ·  " + issue_time, 9, colour=MUTED), Spacer(1, 10)])
 
     policy = report.get("return_instruction") or {}
@@ -293,19 +286,20 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
 
     day, night, finish = (shift_label(key) for key in ("day_shift_date", "night_shift_date", "night_finish_date"))
     final_shifts = bool(day and night and finish)
+    final_notes = []
     if final_shifts:
         rule = ("Each worker must return all hire gear before their own final shift ends." if company_report
                 else "Return all hire gear before your own final shift ends.")
         dates = (f"Final day and night shifts start {day}." if day == night
                  else f"The final day shift starts {day}. The final night shift starts {night}.")
-        flow.extend([para("Final shift returns", 10, bold, ORANGE_INK), para(rule, 10, bold),
+        final_notes.extend([para("Final shift returns", 10, bold, ORANGE_INK), para(rule, 10, bold),
                      para(f"{dates} The night shift finishes {finish}.", 9)])
         if all(policy.get(k) for k in ("day_store_finish", "night_store_finish", "timezone")):
-            flow.append(para(f"Store handovers ({policy['timezone']}): day {policy['day_store_finish']} · "
+            final_notes.append(para(f"Store handovers ({policy['timezone']}): day {policy['day_store_finish']} · "
                              f"night {policy['night_store_finish']}.", 9, colour=MUTED))
         if rental_asat and report.get("hire_count") == 0:
-            flow.append(para("The rental snapshot shows no outstanding gear. Check any gear issued since that snapshot.", 9))
-        flow.append(Spacer(1, 4))
+            final_notes.append(para("The rental snapshot shows no outstanding gear. Check any gear issued since that snapshot.", 9))
+        final_notes.append(Spacer(1, 4))
 
     def heading(label):
         flow.extend([CondPageBreak(82), para(label, 13, bold, spaceBefore=14, spaceAfter=5)])
@@ -331,6 +325,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         flow.append(grid)
 
     if returns_only:
+        flow.extend(final_notes)
         groups = report["return_groups"]
         total = sum(len(group["items"]) for group in groups)
         if total:
@@ -460,7 +455,17 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         if all(value == "Unavailable" for _, value in rows):
             flow.append(para("Return timing needs a completed hire with both its issue and return dates.", colour=MUTED))
             return
-        table(("Returned within", "Completed hires"), rows, (.45, .55))
+        shift = patterns.get("shift") or {}
+        same, count = shift.get("same"), shift.get("eligible")
+        if count and paired(patterns, "shift") != "Unavailable":
+            if count == 1:
+                sentence = "The completed hire came back " + ("during the shift it was issued." if same else "in a later shift.")
+            elif count == same == 2:
+                sentence = "Both completed hires came back during the shift they were issued."
+            else:
+                sentence = f"{number(same)} of {number(count)} completed hires came back during the shift they were issued."
+            flow.append(para(sentence, 10, bold, spaceAfter=4))
+        table(("Return timing", "Completed hires"), rows, (.45, .55))
         flow.append(para("Site shifts change at 06:00 and 18:00 AEST. A return after midnight can belong to the "
                          "same night shift. The shift figure uses hires with both times recorded.", 8.7, colour=MUTED))
         if patterns.get("as_at"):
@@ -544,26 +549,57 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             if show_holders:
                 row.append(text(item.get("holder")) or "Unconfirmed")
             assets.append([*row, issued])
-    handover = report.get("handover") or {}
-    stats = [(observed(report["hire_count"], rental_asat), "Assets on hire")]
+    if assets and rental_asat:
+        heading(f"{number(len(assets))} " + ("asset" if len(assets) == 1 else "assets") + " still out")
+    else:
+        heading("Equipment currently on hire" if company_report else "Still to return")
     if company_report:
-        stats.append((observed(len(groups), rental_asat), "Equipment types"))
+        types = len(groups)
+        label = f"{number(types)} equipment " + ("type" if types == 1 else "types")
+        flow.append(para("Company holding these assets: " + name + ("  ·  " + label if rental_asat else ""), 9.4, bold, spaceAfter=5))
+    if assets:
+        if show_holders:
+            table(("Equipment", "Qty", "Asset ID", "Current holder", "Date hired (AEST)"),
+                  assets, (.285, .08, .205, .215, .215))
+        else:
+            table(("Equipment", "Type qty", "Asset ID", "Date hired (AEST)"), assets, (.37, .095, .27, .265))
+    elif rental_asat:
+        message = ("No equipment is currently on hire in this rental stock pull." if company_report else
+                   "You have no equipment currently on hire in this rental stock pull.")
+        flow.append(para(message))
+    else:
+        flow.append(para("Current holdings are unavailable because the rental stock snapshot is undated."))
+    flow.extend(final_notes)
+    if final_shifts:
+        guidance = ("During earlier shifts, return gear that is no longer needed. " + rule)
+    else:
+        guidance = ("At shift end, ask your crew to return unneeded gear to the tool store. Before anyone leaves site, "
+                    "check that all gear on their card has been returned." if company_report else
+                    "At shift end, return gear you no longer need to the tool store. Before you leave site, return all gear on your card.")
+    flow.append(para(guidance, 9.0, spaceBefore=8, spaceAfter=3))
+    flow.append(para("For a correction or a fresh copy, give the tool store controller the asset ID and the snapshot time above. "
+                     "The tool store updates reports throughout the day and night.", 8.8, colour=MUTED))
+    handover = report.get("handover") or {}
+    if company_report:
+        stats = [(observed(len(groups), rental_asat), "Equipment types")]
         if "current_holders" in handover:
             stats.append((observed(handover["current_holders"], rental_asat), "Current holders"))
     else:
-        stats.extend([(observed(ret.get("issues"), tools_covered), "Tools issued"),
-                      (observed(ret.get("returned"), tools_covered), "Tools returned"),
-                      (observed(report["consumable_summary"].get("units"), coverage.get("sales_asat")),
-                       "Consumable units issued")])
-    strip = Table([[[para(value, 14 if value == "Unavailable" else 21, bold), para(label, 8, normal, MUTED)] for value, label in stats]],
-                  colWidths=[CONTENT / len(stats)] * len(stats), hAlign="LEFT")
-    strip.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), wash),
-                               ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                               ("LINEBEFORE", (0, 0), (0, 0), 3, ORANGE),
-                               ("LEFTPADDING", (0, 0), (-1, -1), 10),
-                               ("TOPPADDING", (0, 0), (-1, -1), 8),
-                               ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
-    flow.append(strip)
+        stats = [(observed(ret.get("issues"), tools_covered), "Tools issued"),
+                 (observed(ret.get("returned"), tools_covered), "Tools returned"),
+                 (observed(report["consumable_summary"].get("units"), coverage.get("sales_asat")), "Consumable units issued")]
+    # A basic company export already contains its whole inventory above.
+    if len(stats) > 1:
+        heading("Crew activity" if company_report else "Your store activity")
+        strip = Table([[[para(value, 14 if value == "Unavailable" else 21, bold), para(label, 8, normal, MUTED)]
+                        for value, label in stats]], colWidths=[CONTENT / len(stats)] * len(stats), hAlign="LEFT")
+        strip.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), wash),
+                                   ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                   ("LINEBEFORE", (0, 0), (0, 0), 3, ORANGE),
+                                   ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                                   ("TOPPADDING", (0, 0), (-1, -1), 8),
+                                   ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
+        flow.append(strip)
     if not company_report and tools_covered and coverage.get("transactions_asat"):
         last_period = max(period["end"] for period in transaction_periods(coverage))
         cutoff = min(last_period, coverage["transactions_asat"])
@@ -627,39 +663,34 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                                      8.8, colour=MUTED))
                 if count > 3:
                     flow.append(para(f"{number(count - 3)} more in Rental transactions.", 8.6, colour=MUTED))
-    heading("Equipment currently on hire" if company_report else "Still to return")
-    if company_report:
-        flow.append(para("Company holding these assets: " + name, 9.4, bold, spaceAfter=5))
-    if assets:
-        if show_holders:
-            table(("Equipment", "Qty", "Asset ID", "Current holder", "Date hired (AEST)"),
-                  assets, (.285, .08, .205, .215, .215))
+    current_timing = report.get("return_patterns") or (now or {}).get("return_patterns")
+    if not current_timing and tools_covered and paired:
+        current_timing = {"shift": {"same": same_shift, "eligible": eligible},
+                          "calendar_day": {"same": rating.get("same_day"), "eligible": rating.get("eligible")}}
+    return_timing(current_timing, include_daily=True)
+    if rating and tools_covered:
+        assessed = rating.get("due_assessed")
+        if assessed:
+            flow.append(para(f"On-time returns: {number(rating['returned_by_due'])} of {number(assessed)} completed hires "
+                             "came back by their agreed due date.", 8.8, colour=MUTED))
+        elif rating.get("due_dates_available"):
+            flow.append(para("On-time returns: awaiting a completed hire with an agreed due date.", 8.8, colour=MUTED))
         else:
-            table(("Equipment", "Type qty", "Asset ID", "Date hired (AEST)"), assets, (.37, .095, .27, .265))
-    elif rental_asat:
-        message = ("No equipment is currently on hire in this rental stock pull." if company_report else
-                   "You have no equipment currently on hire in this rental stock pull.")
-        flow.append(para(message))
-    else:
-        flow.append(para("Current holdings are unavailable because the rental stock snapshot is undated."))
-    if final_shifts:
-        guidance = ("During earlier shifts, return gear that is no longer needed. " + rule)
-    else:
-        guidance = ("At shift end, ask your crew to return unneeded gear to the tool store. Before anyone leaves site, "
-                    "check that all gear on their card has been returned." if company_report else
-                    "At shift end, return gear you no longer need to the tool store. Before you leave site, return all gear on your card.")
-    flow.append(para(guidance, 9.0, spaceBefore=8, spaceAfter=3))
-    flow.append(para("For a correction or a fresh copy, give the tool store controller the asset ID and the snapshot time above. "
-                     "The tool store updates reports throughout the day and night.", 8.8, colour=MUTED))
-    return_timing(report.get("return_patterns") or (now or {}).get("return_patterns"), include_daily=True)
+            flow.append(para("On-time returns require an agreed due date. SiteIQ recorded no due dates for these hires.", 8.8, colour=MUTED))
     comparison = report.get("shift_comparison")
     if comparison and comparison["earlier"]["eligible"]:
         heading("Crew same-shift returns across shutdowns" if company_report else "Your same-shift returns across shutdowns")
         periods = comparison["shutdowns"]
         labels = [("This shutdown", comparison["current"]),
                   (f"{periods} earlier " + ("shutdown" if periods == 1 else "shutdowns"), comparison["earlier"])]
-        rows = [(label, f"{number(pair['same'])} of {number(pair['eligible'])} ({number(round(100 * pair['same'] / pair['eligible'], 1))}%)"
-                 if pair['eligible'] else "Awaiting timed returns") for label, pair in labels]
+        rows = []
+        for label, pair in labels:
+            count = "Awaiting timed returns"
+            if pair["eligible"]:
+                count = f"{number(pair['same'])} of {number(pair['eligible'])}"
+                if pair["eligible"] >= 5:
+                    count += f" ({number(round(100 * pair['same'] / pair['eligible'], 1))}%)"
+            rows.append((label, count))
         table(("Shutdown", "Returned in the issue shift"), rows, (.45, .55))
 
     if report.get("store_activity") is not None:
@@ -740,13 +771,6 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                          "morning. A return at either handover belongs to the new shift.", 8.8, colour=MUTED))
         if eligible is not None and ret.get("method"):
             flow.append(para(ret["method"], 8.8, colour=MUTED))
-        if not ret.get("due_dates_available"):
-            flow.append(para("Due dates were unavailable in the source records.", 8.8, colour=MUTED))
-        elif ret.get("due_assessed"):
-            flow.append(para(f"{number(ret.get('returned_by_due'))} of {number(ret['due_assessed'])} assessed returns "
-                             "were made by the recorded due date."))
-        else:
-            flow.append(para("No completed returns had a recorded due date available for assessment.", 8.8, colour=MUTED))
         if report.get("rental_history"):
             heading("Rental transactions")
             table(("Equipment", "Asset ID", "Issued (AEST)", "Returned (AEST)"),

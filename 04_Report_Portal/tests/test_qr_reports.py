@@ -131,7 +131,16 @@ class ScopedReports(unittest.TestCase):
         records=self.facts['movements']; records[0]['end']='';records[1]['end']='2026-11-20';records[2]['start']='2026-11-20'
         records[3]['due']='2026-11-24'; self.save(); stats=qr.personal(self.dir,'00-aA')['returns']
         self.assertEqual((stats['eligible'],stats['same_day'],stats['score']),(2,1,None))
-        self.assertEqual((stats['due_assessed'],stats['returned_by_due']),(1,0))
+        self.assertEqual((stats['due_assessed'],stats['returned_by_due']),(0,0))  # due predates issue
+        records[0]['due'] = '2026-11-25'  # still open
+        records[2]['due'] = '2026-11-24'  # issued outside coverage
+        records[3]['due'] = records[4]['due'] = '2026-11-25'
+        self.save()
+        stats = qr.personal(self.dir,'00-aA')['returns']
+        self.assertEqual((stats['due_recorded'],stats['due_assessed'],stats['returned_by_due']),(3,2,1))
+        company_id = next(row['id'] for row in qr.companies(self.dir)['companies'] if row['name']=='A Ltd')
+        crew = qr.company(self.dir,company_id)['return_rating']
+        self.assertEqual((crew['due_dates_available'],crew['due_assessed'],crew['returned_by_due']),(True,2,1))
 
     def test_duplicate_badges_or_same_employer_names_or_wrong_schedule_are_denied(self):
         for peer in [dict(self.person,barcode='different'),dict(self.person,company='B LTD')]:

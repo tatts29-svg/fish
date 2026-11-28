@@ -49,7 +49,7 @@
 #report .holder-item-photo img { width: 100%; height: auto; }
 
 @media screen and (min-width: 960px) {
-  #report-body > :is(#return-rating,#handover,#personal-history,#work-milestones),
+  #story-body > :is(#return-rating,#handover,#personal-history,#work-milestones),
   #personal-consumables + #past-chapters, #work-milestones + #past-chapters,
   #current-gear.personal-hires:has(>.no-holdings):has(+ #return-receipt>.empty),
   #current-gear.personal-hires:has(>.no-holdings) + #return-receipt:has(>.empty) { grid-column: auto; }
@@ -64,8 +64,8 @@
   #shutdown-story > .store-pattern + .story-spread { grid-column: 2; grid-template-columns: 1fr; gap: .5rem; }
 }
 @media screen and (max-width: 630px) {
-  #report-body > section:has(>h2 + .empty:last-child) { padding-block: .9rem; }
-  #report-body > section > h2 + .empty:last-child { margin-block: .4rem 0; }
+  #story-body > section:has(>h2 + .empty:last-child) { padding-block: .9rem; }
+  #story-body > section > h2 + .empty:last-child { margin-block: .4rem 0; }
 }
 @media print {
   .photo-expand { display: none; }
@@ -75,4 +75,33 @@
   .handover-asset { break-inside: avoid; }
   .handover-details .table-wrap { overflow: visible; }
   .handover-reference figcaption,.handover-asset-copy span,.handover-asset-copy .handover-asset-id,.handover-report .handover-headline { color: #202820; }
+}
+
+@media screen {
+  #report .report-head { display:block; padding:clamp(.65rem,1.4vw,1.65rem); }
+  #report .report-identity-row h1 { margin-block:.1rem; }
+  #report .hero-copy>.direction-primary { margin:.15rem 0; padding:0; min-height:0; }
+  #report .hero-copy>.direction-primary #hero-count { font-size:clamp(1.55rem,2.2vw,2.8rem); }
+  #report .hero-copy #report-subtitle { margin:.15rem 0 0; }
+  #report .gear-list .holding-heading-with-photo { display:flex; align-items:center; gap:.5rem; background:var(--record-raised); padding:.38rem .6rem; }
+  #report .holding-heading-with-photo .handover-reference { width:clamp(3rem,5vw,5rem); }
+  #report .holding-heading-with-photo figcaption { display:none; }
+  #report .gear-list .holding-heading-with-photo h3 { flex:1; padding:.1rem .2rem; min-width:0; }
+  #story-drawer { margin-block:.85rem; min-width:0; }
+  #story-drawer > summary { cursor:pointer; min-height:44px; align-content:center; color:var(--coates-hi); font-weight:650; }
+  #story-drawer>.direction-summary { margin:0 0 .75rem; max-width:40rem; }
+  #report .holder-toggle { margin-top:.4rem; }
+}
+@media screen and (max-width:640px) {
+  .hq-main:has(>#report:not([hidden]))>.crumbs,
+  #report .hero-copy>.eyebrow { display:none; }
+}
+@media screen and (min-width:1000px) {
+  #report #current-holders { grid-template-columns:repeat(auto-fit,minmax(min(100%,34rem),1fr)); }
+  #report #current-holders>.gear-entry { grid-column:auto; }
+}
+@media print {
+  #story-drawer > summary { display:none; }
+  .holding-heading-with-photo { display:flex; align-items:center; gap:3mm; break-after:avoid; }
+  .holding-heading-with-photo .handover-reference { width:12mm; }
 }

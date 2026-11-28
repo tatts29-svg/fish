@@ -46,6 +46,13 @@ def _shift(moment):
     return site.date(), site.hour // 12
 
 
+def valid_due_date(value, issue_day):
+    if not isinstance(value, str) or len(value) != 10:
+        return False
+    bounds = _bounds(value)
+    return bool(bounds and value == bounds[0].date().isoformat() and value >= issue_day)
+
+
 def _counts():
     return {"calendar_day": {"same": 0, "eligible": 0}, "shift": {"same": 0, "eligible": 0}}
 
@@ -67,11 +74,9 @@ def summarise(facts, movements, *, with_due=False):
         outcomes = {"calendar_day": day == returned[0].date()}
         if row.get("start_time") and row.get("end_time"):
             outcomes["shift"] = _shift(issued[0]) == _shift(returned[0])
-        if with_due:
-            due = _bounds(row.get("due"))
-            if due and len(row["due"]) == 10 and due[0].date() >= day:
-                result["by_due"]["eligible"] += 1
-                result["by_due"]["same"] += int(returned[0].date() <= due[0].date())
+        if with_due and valid_due_date(row.get("due"), day.isoformat()):
+            result["by_due"]["eligible"] += 1
+            result["by_due"]["same"] += int(returned[0].date().isoformat() <= row["due"])
         for key, same in outcomes.items():
             for group in (result[key], daily[day][key]):
                 group["same"] += int(same)

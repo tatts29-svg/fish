@@ -44,6 +44,17 @@ class ScopedPdfTests(unittest.TestCase):
         self.assertRegex(pdf, rb"/MediaBox\s*\[\s*0\s+0\s+595\.27\d*\s+841\.88\d*\s*\]")
         return pdf
 
+    def test_small_return_sample_is_explained_after_the_current_assets(self):
+        report = projection(2)
+        report.update(coverage={"period_start": "2026-11-24", "period_end": "2026-11-28"},
+                      return_rating={"rating_eligible": 2, "same_shift": 2, "eligible": 2, "same_day": 1,
+                                     "due_dates_available": False, "due_assessed": 0, "returned_by_due": 0})
+        pdf = self.output(report)
+        self.assertIn(b"2 assets still out", pdf)
+        self.assertLess(pdf.index(b"ITEM-0001"), pdf.index(b"Both completed hires came back"))
+        self.assertIn(b"SiteIQ recorded no due dates", pdf)
+        self.assertNotIn(b"100%", pdf)
+
     def test_company_only_allowlisted_fields_are_exported(self):
         r = projection(2)
         r["another_company"] = "PRIVATE OTHER COMPANY"
@@ -153,11 +164,11 @@ class ScopedPdfTests(unittest.TestCase):
         r["hires"][0]["items"][0]["holder"] = "DO NOT EXPORT"
         pdf = self.output(r)
         for part in [b"Pat Example", b"Creek & Valley", b"Disposable gloves", b"3 units per draw day",
-                     b"Same-shift rating pending", b"Due dates were unavailable", b"Daily activity"]:
+                     b"Same-shift rating pending", b"SiteIQ recorded no due dates", b"Daily activity"]:
             self.assertIn(part, pdf)
         self.assertNotIn(b"DO NOT EXPORT", pdf)
         self.assertNotIn(b"PRIVATE COMPANY NOTE", pdf)
-        self.assertIn(b"Still to return", pdf)
+        self.assertIn(b"1 asset still out", pdf)
         for section in (b"Record coverage", b"Daily activity", b"Return activity", b"Consumables drawn"):
             self.assertLess(pdf.index(b"ITEM-0000"), pdf.index(section))
         period = dict(current=True, schedule="Current verified shutdown", first_date="2026-11-26",
@@ -173,13 +184,13 @@ class ScopedPdfTests(unittest.TestCase):
         self.assertIn(b"Night shift", pdf)
         self.assertIn(b"Before you leave site", pdf)
         self.assertIn(b"1 of 5 eligible completed", pdf)
-        self.assertNotIn(b"SAME-SHIFT RETURN SCORE", pdf)
+        self.assertNotIn(b"SAME-SHIFT RETURN RATING", pdf)
         qualifying = dict(r, returns={**r["returns"], "score": 3.5, "rating_eligible": 8, "same_shift": 5, "eligible": 10, "same_day": 1})
         rated = self.output(qualifying)
-        self.assertIn(b"SAME-SHIFT RETURN SCORE", rated)
+        self.assertIn(b"SAME-SHIFT RETURN RATING", rated)
         self.assertIn(b"3.5 / 5", rated)
         self.assertRegex(rated, rb"re W\*? n")  # clip a genuine half-filled vector star
-        self.assertLess(rated.index(b"SAME-SHIFT RETURN SCORE"), rated.index(b"ITEM-0000"))
+        self.assertLess(rated.index(b"SAME-SHIFT RETURN RATING"), rated.index(b"ITEM-0000"))
         self.assertIn(b"20 Nov 2026 to 22 Nov 2026", pdf)
         self.assertIn(b"26 Nov 2026 to 28 Nov 2026", pdf)
         self.assertNotIn(b"20 Nov 2026 to 28 Nov 2026", pdf)
@@ -250,7 +261,7 @@ class ScopedPdfTests(unittest.TestCase):
                       "same_day": 2, "issues": 2, "returned": 2}, activity=[], consumables=[],
                       consumable_summary={"units": 3}, history=[])
         pdf = self.output(worker)
-        for fragment in (b"Pending", b"Latest recorded return", b"2 hire records closed at",
+        for fragment in (b"Same-shift rating pending", b"Both completed hires came back", b"Latest recorded return", b"2 hire records closed at",
                          b"3 Oct 2026 17:10:07 AEST", b"RET-A", b"Consumable units issued"):
             self.assertIn(fragment, pdf)
         self.assertNotIn(b"PRIVATE", pdf)
@@ -268,16 +279,16 @@ class ScopedPdfTests(unittest.TestCase):
                                                {"start": start, "issued": 3, "returned": 2}],
                                            "peak_issue_hours": [start], "peak_return_hours": [start]}})
         crew = self.output(company)
-        for fragment in (b"CREW SAME-SHIFT RETURNS", b"4 / 5", b"6 of 8 same shift", b"Current holders",
+        for fragment in (b"CREW SAME-SHIFT RETURN RATING", b"4 / 5", b"6 of 8 completed hires came back", b"Current holders",
                          b"Last fully covered shift", b"Tools issued: 3", b"Tools returned: 2",
                          b"Peak issue hour", b"Peak return hour", b"Longest-held equipment",
                          b"12h 48m held", b"Latest crew return", b"Example Crew Holder"):
             self.assertIn(fragment, crew)
         self.assertNotIn(b"PRIVATE", crew)
         self.assertNotIn(b"RET-A", crew)
-        self.assertLess(crew.index(b"Last fully covered shift"), crew.index(b"Date hired".upper()))
+        self.assertLess(crew.index(b"Date hired".upper()), crew.index(b"Last fully covered shift"))
         no_period = self.output(dict(company, coverage={}, handover={"shift": None}))
-        self.assertIn(b"Awaiting dated records", no_period)
+        self.assertNotIn(b"CREW SAME-SHIFT RETURN RATING", no_period)
         self.assertNotIn(b"4 / 5", no_period)
         self.assertIn(b"Complete shift totals are unavailable", no_period)
 

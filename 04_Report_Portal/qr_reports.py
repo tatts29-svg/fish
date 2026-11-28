@@ -11,7 +11,7 @@ from pathlib import Path
 
 # The standalone report builder and the portal use the same shift and coverage rules.
 sys.path.append(os.environ.get('KIT_CODE') or str(Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit'))
-from rental_return_patterns import summarise as return_patterns
+from rental_return_patterns import summarise as return_patterns, valid_due_date
 
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
 from qr_identity import matched_pairs
@@ -184,7 +184,8 @@ def company(data_dir, company_id):
             'hire_count': sum(g['count'] for g in hires), 'coverage': story[0]['coverage'], 'story': story,
             'return_groups': return_groups, 'return_list_revision': revision, 'return_instruction': instruction,
             'shift_comparison': _shift_comparison(story[0], story[1:]),
-            'return_rating': {k: metrics['returns'][k] for k in ('score', 'rating_eligible', 'same_shift', 'eligible', 'same_day')},
+            'return_rating': {k: metrics['returns'][k] for k in ('score', 'rating_eligible', 'same_shift', 'eligible', 'same_day',
+                                                                  'due_dates_available', 'due_assessed', 'returned_by_due')},
             'store_activity': _store_activity(data, records, profiles), 'return_patterns': metrics['return_patterns'],
             'handover': _company_handover(data, records, metrics, assigned)}
 
@@ -331,14 +332,14 @@ def _movement_times(row):
 def _metrics(data, records):
     activity = defaultdict(lambda: dict(issued=0, returned=0, consumable_units=0, consumable_returns=0))
     issues = returned = eligible = same = 0
-    due_recorded = due_assessed = returned_by_due = 0
+    due_recorded = 0
+    intervals = _periods(data)
     rentals = []
     equipment = defaultdict(lambda: dict(issued=0, returned=0))
     for r in records['movements']:
         start, end = _movement_times(r)
         if not start:
             continue
-        intervals = _periods(data)
         start_window = next((i for i, p in enumerate(intervals) if _in_window(start, p['start'], p['end'])), None)
         end_window = next((i for i, p in enumerate(intervals) if _in_window(end, p['start'], p['end'])), None)
         inside_start, inside_end = start_window is not None, end_window is not None
@@ -354,13 +355,11 @@ def _metrics(data, records):
             eligible += 1
             same += int(r['start'] == r['end'])
         if inside_start or inside_end:
-            if r.get('due'):
+            if inside_start and valid_due_date(r.get('due'), r['start']):
                 due_recorded += 1
-                if inside_end:
-                    due_assessed += 1
-                    returned_by_due += int(r['end'] <= r['due'])
             rentals.append(dict(name=r['name'], item=r['item'], issued_at=start, returned_at=end))
-    patterns = return_patterns(data, records['movements'])
+    patterns = return_patterns(data, records['movements'], with_due=True)
+    due = patterns.pop('by_due')
     rating_eligible = patterns['shift']['eligible']
     same_shift = patterns['shift']['same']
     score = None
@@ -382,7 +381,7 @@ def _metrics(data, records):
                             rating_eligible=rating_eligible, same_shift=same_shift, score=score,
                             method='The score is one plus four times the share returned in the issue shift, rounded to the nearest half star. Five completed hires with recorded issue and return times are needed.',
                             due_dates_available=bool(due_recorded), due_recorded=due_recorded,
-                            due_assessed=due_assessed, returned_by_due=returned_by_due)}
+                            due_assessed=due['eligible'], returned_by_due=due['same'])}
 
 
 def _coverage(data):

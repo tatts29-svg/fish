@@ -183,6 +183,7 @@
     if (target) {
       event.preventDefault();
       history.replaceState(null, "", link.hash);
+      if (target.closest("#story-drawer")) $("story-drawer").open=true;
       target.focus({preventScroll:true});
       target.scrollIntoView({block:"start",behavior:"instant"});
       const selected=sectionLinks.find(entry=>entry.section===target);
@@ -334,10 +335,15 @@
     // A description may span several variants. A single group reference is safe only
     // when every asset in the group maps to the very same published image.
     const media=tool.items.map(asset=>r.product_art?.[asset.item]);
-    const sharedPhoto=media[0] && media.every(url=>url===media[0]);
+    const sharedPhoto=!byHolder && media[0] && media.every(url=>url===media[0]);
     if (sharedPhoto) {
       const ref=window.QRHandover.artwork(r,{item:tool.items[0].item,name:tool.items[0].name || tool.name});
-      if (ref) parent.append(ref);
+      if (ref) {
+        const head = el("div","holding-heading-with-photo");
+        const heading = parent.querySelector("h3");
+        heading.replaceWith(head);
+        head.append(ref,heading);
+      }
     }
     const headings=["Asset number","Issued (AEST)"];
     if (byHolder) headings.unshift("Equipment");
@@ -355,8 +361,8 @@
     for (const [index,asset] of tool.items.entries()) {
       const row=tbl.tBodies[0].rows[index];
       if (!asset.date) row.cells[byHolder ? 2 : 1].classList.add("issue-undated");
-      if (byHolder && !sharedPhoto && media[index]) {
-        const ref=window.QRHandover.artwork(r,asset);
+      if (!sharedPhoto && media[index]) {
+        const ref=window.QRHandover.artwork(r,{item:asset.item,name:asset.name || tool.name});
         if (ref) {
           ref.classList.add("holder-item-photo");
           const equipment=el("div","equipment-with-photo");
@@ -438,30 +444,10 @@
     panel.append(list);
     return list;
   }
-  function showFirstHolding(item,description,holder) {
-    const preview=$("return-preview");
-    if (item) {
-      preview.append(el("span","preview-label","First item on the return list"),el("strong","preview-name",description || "Equipment description unavailable"));
-      const facts=el("dl","preview-facts");
-      for (const [label,value] of [["Asset number",item.item || "Number unavailable"],["Issued (AEST)",issueStamp(item)]]) {
-        const field=el("div");field.append(el("dt","",label),el("dd","",value));facts.append(field);
-      }
-      if (holder) {
-        const field=el("div");field.append(el("dt","","Holder"),el("dd","",holder));facts.append(field);
-      }
-      preview.append(facts);
-    }
-    const link=el("a","preview-list-link",item ? "View full return list" : "View return balance");
-    link.href="#current-gear";link.append(el("span","preview-arrow","→"));
-    link.lastElementChild.setAttribute("aria-hidden","true");
-    preview.append(link);
-  }
   function personalHires(parent,r) {
-    const panel=section(parent,"Still to return",rentalSnapshot(r),true);
+    const panel=section(parent,"On hire to you",null,true);
     panel.id="current-gear";panel.tabIndex=-1;panel.classList.add("personal-hires");
-    finalReturnNotice(panel,r);
     if (!r.hires.length) {
-      showFirstHolding();
       const stamp = r.asat || r.coverage?.rental_asat;
       panel.append(el("p","no-holdings",stamp && r.hire_count === 0 ?
         "Nothing still to return as of " + when(stamp) + " AEST. Your card has no outstanding equipment in this snapshot." :
@@ -469,8 +455,6 @@
       return;
     }
     const list=gearList(panel,r);
-    const first=r.hires[0];
-    showFirstHolding(first.items[0],first.name);
     for (const tool of r.hires) {
       const group=el("section","holding-group readout gear-entry");
       const title=el("h3","",tool.name);
@@ -481,9 +465,8 @@
     }
   }
   function hires(parent,r) {
-    const panel=section(parent,"End-of-shift return list",rentalSnapshot(r),true);
+    const panel=section(parent,"On hire to your crew",null,true);
     panel.id="current-gear";panel.tabIndex=-1;
-    finalReturnNotice(panel,r);
     const controls=el("div","return-list-actions screen-only");
     for (const [id,title,action] of [
       ["print-returns","Print list",()=>{document.body.classList.add("print-returns");window.print();}],
@@ -493,9 +476,8 @@
       const b=el("button","",title);b.type="button";b.id=id;
       b.addEventListener("click",action);controls.append(b);
     }
-    panel.append(controls);
     if (!r.hires.length) {
-      showFirstHolding();
+      panel.append(controls);
       panel.append(el("p","empty",(r.asat || r.coverage?.rental_asat) && r.hire_count===0 ?
         "No equipment is listed against this company at the dated stock snapshot." :
         "The current balance needs a dated rental stock export."));
@@ -513,20 +495,19 @@
     }
     const groups=r.return_groups.map(g=>({name:g.holder || "Individual holder unconfirmed",unconfirmed:!g.holder,
       count:g.items.length,items:g.items}));
-    const first=groups.find(g=>g.count);
-    showFirstHolding(first?.items[0],first?.items[0]?.name,first?.name);
     const list=gearList(panel,{...r,hires:groups});
     list.id="current-holders";
     if (groups.length>1) {
       const toggle=el("button","holder-toggle screen-only","Expand all holders");
       toggle.type="button";toggle.setAttribute("aria-controls",list.id);
-      list.before(toggle);
+      list.after(toggle);
       const sync=()=>{
         const allOpen=Array.from(list.children).every(d=>d.open);
         toggle.textContent=allOpen ? "Collapse all holders" : "Expand all holders";
         toggle.setAttribute("aria-expanded",String(allOpen));
       };
-      toggle.setAttribute("aria-expanded","false");
+      toggle.textContent="Collapse all holders";
+      toggle.setAttribute("aria-expanded","true");
       toggle.addEventListener("click",()=>{
         const open=Array.from(list.children).some(d=>!d.open);
         for(const d of list.children)d.open=open;
@@ -538,10 +519,11 @@
       const d=group(g.name,null);
       d.classList.add("gear-entry");
       if (g.unconfirmed) d.classList.add("holder-unconfirmed");
-      d.open=groups.length===1;
+      d.open=true;
       d.querySelector("summary").append(el("span","badge",units(g.count,"asset")));
       gearTable(d,g,r,true);list.append(d);
     }
+    panel.append(controls);
   }
   function handoverPanel(parent,r) {
     const label=personal ? "Before you leave" : "Before your crew leaves";
@@ -641,16 +623,28 @@
     if(earned){
       evidence.append(el("strong","",fmt(ret.same_shift)+" of "+fmt(ret.rating_eligible)+" timed hires"),el("p","","returned in the shift they were issued."));
     } else if(qualifying) {
-      evidence.append(el("strong","",fmt(ret.rating_eligible)+" of 5 eligible completed hires"),el("p","","A score appears after five completed hires with recorded issue and return times."));
+      const n=ret.rating_eligible, count=ret.same_shift;
+      const subject=personal ? "your" : "the crew’s";
+      let message="Awaiting a completed hire with both times recorded.";
+      if (n===2 && count===2) message="Both of "+subject+" completed hires came back during the shift they were issued.";
+      else if (n>0) message=fmt(count)+" of "+subject+" "+units(n,"completed hire")+" came back during the issuing shift.";
+      evidence.append(el("strong","",message),el("p","","Stars appear after five completed hires with issue and return times."));
+
     }
     stage.append(evidence);panel.append(stage);
     panel.append(el("p","note","Day shift runs from 06:00 to 18:00 AEST. Night shift runs from 18:00 to 06:00 the following morning. A return at either handover belongs to the new shift. Due dates are assessed separately when recorded."));
+    const calendar=ret.eligible>0 && validCount(ret.same_day) ? fmt(ret.same_day)+" of "+units(ret.eligible,"completed hire") : "Awaiting dated returns";
+    let onTime="SiteIQ recorded no agreed due dates for these hires.";
+    if (ret.due_assessed>0) onTime=fmt(ret.returned_by_due)+" of "+units(ret.due_assessed,"completed hire")+" with agreed due dates";
+    else if (ret.due_dates_available) onTime="Awaiting a completed return with an agreed due date.";
+    panel.append(factList([["Returned on the same calendar day",calendar],["On-time returns · by the agreed due date",onTime]]));
     const comparison=r.shift_comparison;
     if (comparison?.earlier?.eligible) {
       const percent=new Intl.NumberFormat("en-AU",{style:"percent",maximumFractionDigits:1});
       function format(pair) {
         if (!pair.eligible) return "Awaiting timed returns";
-        return fmt(pair.same)+" of "+fmt(pair.eligible)+" ("+percent.format(pair.same/pair.eligible)+")";
+        const count=fmt(pair.same)+" of "+fmt(pair.eligible);
+        return pair.eligible<5 ? count : count+" ("+percent.format(pair.same/pair.eligible)+")";
       }
       panel.append(el("h3","",personal ? "Your same-shift returns across shutdowns" : "Crew same-shift returns across shutdowns"));
       table(panel,["Shutdown","Returned in the issue shift"],[
@@ -666,9 +660,6 @@
     const details=group("How your return record is calculated",null);
     details.append(factList([["Tool issues in the records",fmt(ret.issues)],["Tool returns in the records",fmt(ret.returned)]]));
     if(validCount(ret.rating_eligible) && ret.method)details.append(el("p","explain",ret.method));
-    if(ret.due_assessed>0){
-      details.append(el("p","explain",fmt(ret.returned_by_due)+" of "+fmt(ret.due_assessed)+" completed hires with recorded due dates were returned by the due date."));
-    } else details.append(el("p","explain",ret.due_dates_available ? "No completed returns have a due date available for assessment." : "SiteIQ supplies no due dates for these hires."));
     panel.append(details);
   }
   function consumablesPanel(parent, r) {
@@ -949,14 +940,16 @@
     window.QRHandover?.closePhoto?.();
     $("report-heading").textContent="";
     $("name-rating").replaceChildren();
-    $("return-preview").replaceChildren();
+    $("story-drawer").open=false;
+    $("story-body").replaceChildren();
     $("direction-strap").replaceChildren();
     $("direction-instrument").replaceChildren();
   }
   function render(r) {
     if (r.kind !== (personal ? "person" : "company") || !Array.isArray(r.hires)) throw new Error("The selected report is unavailable.");
     clearIdentity();
-    const body=$("report-body");body.replaceChildren();
+    const holdings=$("report-body");holdings.replaceChildren();
+    const body=$("story-body");
     const chapter=(r.story||[]).find(c=>c.current);
     $("report-heading").textContent=r.name;
     const who=personal && r.company ? r.company+" · " : "";
@@ -973,16 +966,16 @@
     const shift=handover.shift;
     $("hero-label").textContent=!holdingsAvailable ? "Rental balance unavailable" : !r.hire_count ? "Nothing outstanding at this snapshot" :
       personal ? (r.hire_count===1 ? "asset" : "assets") + " on your card" :
-      (finite(handover.current_holders) ? units(handover.current_holders,"identified holder") : units(r.hires.length,"equipment type"));
+      (r.hire_count===1 ? "asset on hire" : "assets on hire")+
+        (finite(handover.current_holders) ? " · "+units(handover.current_holders,"identified holder") : "");
     const eligible=personal ? r.returns?.rating_eligible : r.return_rating?.rating_eligible;
     const score=personal ? r.returns?.score : r.return_rating?.score;
     const earned=tools && earnedRating(personal ? r.returns : r.return_rating);
     const rating=$("name-rating");
     if (earned) {
-      rating.append(stars(score,"identity"),el("span","rating-status",fmt(score)+" / 5 · same-shift returns"));
+      rating.append(stars(score,"identity"),el("span","rating-status",fmt(score)+" / 5 · Same-shift return rating"));
     } else if (tools && validCount(eligible) && eligible<5) {
-      rating.append(el("strong","rating-progress",fmt(eligible)+" of 5 qualifying hires"),
-        el("span","rating-status","Same-shift rating pending"));
+      rating.append(el("span","rating-status","Building rating"));
     } else {
       rating.append(el("span","rating-status","Same-shift rating awaiting timed returns"));
     }
@@ -1002,12 +995,13 @@
     });
     const ordered=orderedHoldings(r);
     if (personal) {
-      personalHires(body,ordered);
+      personalHires(holdings,ordered);
     } else {
-      hires(body,ordered);
+      hires(holdings,ordered);
       window.QRHandover.shift(body,r);
       window.QRHandover.oldest(body,r);
     }
+    finalReturnNotice($("current-gear"),r);
     window.QRHandover.receipt(body,r);
     currentStory(body,r,chapter);
     returnsPanel(body,r);
@@ -1042,7 +1036,9 @@
     }
     $("trail-current").textContent = "Report";
     $("pull").textContent=r.asat ? "SiteIQ rental stock pull "+when(r.asat)+" AEST" : "SiteIQ rental stock pull time unavailable.";
-    $("lookup").hidden=true;$("report").hidden=false;snapshot=r;$("report-heading").focus();
+    $("lookup").hidden=true;$("report").hidden=false;snapshot=r;
+    $("report-heading").focus({preventScroll:true});
+    window.scrollTo({top:0,behavior:"instant"});
   }
   function syncSection() {
     sectionFrame=0;

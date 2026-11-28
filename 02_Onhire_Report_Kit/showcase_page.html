@@ -1773,6 +1773,7 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
 /*__HISTORICAL_CHARTS_CSS__*/
 /*__TOOLING_INSIGHTS_CSS__*/
 /*__RETURN_FOLLOWUP_CSS__*/
+/*__ONHIRE_GEAR_CSS__*/
 </style>
 </head>
 <body>
@@ -2135,6 +2136,7 @@ __CONTACTS__
 <script data-shift-trends>/*__SHIFT_TRENDS_JS__*/</script>
 <script data-historical-charts>/*__HISTORICAL_CHARTS_JS__*/</script>
 <script data-tooling-insights>/*__TOOLING_INSIGHTS_JS__*/</script>
+<script data-onhire-gear>/*__ONHIRE_GEAR_JS__*/</script>
 <script data-return-followup>/*__RETURN_FOLLOWUP_JS__*/</script>
 <script>
 const D=__DATA__, LOGO="__LOGO__", CLIENT="__CLIENT__";
@@ -2716,16 +2718,6 @@ const R=D.onhire.slice();
 const handoverHost=$('#oh-handover');
 const handover=action && !STATIC && Array.isArray(D.return_followup?.companies) && window.MMGReturnFollowup?.mount(handoverHost,D.return_followup,R,D.asat);
 let view=handover?'groups':'assets';
-const phoneFilters=matchMedia('(max-width:660px)');
-let compactFilters;
-function filterLayout(){
- const compact=!!handover && view==='groups' && phoneFilters.matches;
- if(compact===compactFilters)return;
- compactFilters=compact;
- $('#oh-filter-summary').hidden=!compact;
- $('#oh-filter-block').open=!compact;
-}
-if(handover)phoneFilters.addEventListener('change',filterLayout);
 if(handover)$('#oh-views').hidden=false;
 const holderKey=r=>JSON.stringify([r.co||'',r.who||'']);
 const named=r=>Boolean(r.who&&r.who.trim()&&r.who!=='—');
@@ -2751,7 +2743,6 @@ if(action){
  holderFilter.closest('label').hidden=false;
  sort.closest('label').hidden=false;
 }
-companyBars($('#oh-cos'),D.companies,K.on);
 if(returnPlan){
  if(!action){$('#oh-lead').textContent=finalRequest;$('#oh-list-title').textContent='Final-shift returns'}
  $('#oh-routine-tips').hidden=true;
@@ -2772,9 +2763,26 @@ if(returnPlan||action){
  $('#oh-collection-report').hidden=false;
  $('#dl2').hidden=true;
 }
+const gear=action && !STATIC && window.MMGOnHireGear?.mount();
+if(gear){
+ $('#oh-lead').textContent=plural(R.length,'asset')+' · '+plural(K.companies,'company','companies')+' · '+D.asat+' AEST';
+ $('#oh-views [data-oh-view="groups"]').textContent='Return patterns';
+ $('#oh-views [data-oh-view="assets"]').textContent='Issue dates';
+}
+function breakdowns(){
+companyBars($('#oh-cos'),D.companies,K.on);
 const kinds=Object.entries(D.tools).filter(([k,t])=>t.on>0).sort((a,b)=>b[1].on-a[1].on||a[1].name.localeCompare(b[1].name));
 $('#oh-kinds').innerHTML=`<div class="cyls">${kinds.slice(0,6).map(([k,t],index)=>cyl({name:t.name,on:t.on,fleet:t.site,pic:t.pic,open:'t:'+k},{share:1,pic:1,checkFleet:true,index})).join('')}</div>${kinds.length>6?`<details class="hire-rest"${STATIC?' open':''}><summary>View ${kinds.length-6} more tool types</summary><div id="oh-rest"></div></details>`:''}`;
 if(kinds.length>6)bars($('#oh-rest'),kinds.slice(6).map(([k,t])=>toolHoldingRow(t,k)),{pic:1});
+}
+if(gear){
+ let chartsReady=false;
+ gear.analysis.addEventListener('toggle',()=>{
+  if(!gear.analysis.open)return;
+  if(!chartsReady){breakdowns();chartsReady=true}
+  list();
+ });
+}else breakdowns();
 let expanded=false;
 function recordLink(key, caption){
  return key&&caption?`<button class="hire-record-link" type="button" data-open="${esc(key)}">${esc(caption)}</button>`:esc(caption||'—')
@@ -2837,7 +2845,6 @@ function list(){
  const heading=action?['Asset / item number','Holder / company','Issued (AEST)','Calendar days on hire']:['Company','Person','Item','Item number','Date of hire','Time','Days on hire'];
  const grouped=handover && view==='groups';
  if(handover){
-  filterLayout();
   for(const choice of $$('#oh-views [data-oh-view]')){
    const selected=choice.dataset.ohView===view;
    choice.setAttribute('aria-pressed',String(selected));
@@ -2847,9 +2854,10 @@ function list(){
   $('#oh-list').hidden=grouped;
   $('#oh-foot').hidden=grouped;
   sort.closest('label').hidden=grouped;
-  if(grouped)handover.render(rs,companyFilter.value);
+  if(grouped&&(!gear||gear.analysis.open))handover.render(rs,companyFilter.value);
  }
- $('#oh-list').innerHTML=rs.length?`<div class="tscroll"><table class="t ${action?'oh-asset-record':''}"><thead><tr>${heading.map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead><tbody>${shown.map(action?assetRow:oldRow).join('')}</tbody></table></div>`:`<div class="empty">${R.length?'No assets match these filters.':'No assets are on hire in this rental snapshot.'}</div>`;
+ if(gear)gear.render(rs);
+ if(!grouped&&(!gear||gear.analysis.open))$('#oh-list').innerHTML=rs.length?`<div class="tscroll"><table class="t ${action?'oh-asset-record':''}"><thead><tr>${heading.map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead><tbody>${shown.map(action?assetRow:oldRow).join('')}</tbody></table></div>`:`<div class="empty">${R.length?'No assets match these filters.':'No assets are on hire in this rental snapshot.'}</div>`;
  if(action){
   const scope=person?person.who:companyFilter.value;
   $('#oh-context-title').textContent=(scope?scope+' · ':'')+plural(rs.length,'asset')+(q?' matching':' to collect');
@@ -2859,7 +2867,7 @@ function list(){
   if(grouped){
    $('#oh-person-pattern').hidden=true;
    $('#oh-pattern-directory').hidden=true;
-  }else showHistory(rs);
+  }else if(!gear||gear.analysis.open)showHistory(rs);
  }
  more.hidden=!!grouped||rs.length<=10;
  more.textContent=expanded?'Show first 10 items':'Show all '+fmt(rs.length)+' items';
@@ -2878,18 +2886,20 @@ $('#oh-views').addEventListener('click',e=>{
  filter();
 });
 sort.addEventListener('change',filter);
-$('#oh-reset').onclick=()=>{companyFilter.value='';holderFilter.value='';search.value='';holderOptions();filter();($('#oh-filter-block').open?companyFilter:$('#oh-filter-summary')).focus()};
+$('#oh-reset').onclick=()=>{companyFilter.value='';holderFilter.value='';search.value='';holderOptions();filter();(gear?search:companyFilter).focus()};
 $('#v-onhire').addEventListener('click',e=>{
  const co=e.target.closest('[data-hire-company]');
  if(co){
-  view='assets';companyFilter.value=co.dataset.hireCompany;holderOptions();holderFilter.value='';search.value='';filter();companyFilter.focus();return;
+  if(gear)gear.analysis.open=false;
+  view='assets';companyFilter.value=co.dataset.hireCompany;holderOptions();holderFilter.value='';search.value='';filter();(gear?search:companyFilter).focus();return;
  }
  const button=e.target.closest('[data-hire-holder]');
  if(!button)return;
  const holder=holders.get(button.dataset.hireHolder);
  if(!holder)return;
+ if(gear)gear.analysis.open=false;
  view='assets';companyFilter.value=holder.co||'';holderOptions();holderFilter.value=holder.key;search.value='';filter();
- holderFilter.focus();
+ (gear?search:holderFilter).focus();
 });
 more.addEventListener('click',()=>{expanded=!expanded;list();if(!expanded)search.focus()});
 if(action)holderOptions();
@@ -4596,7 +4606,7 @@ const initialisers=new Map(Object.entries({onhire:initOnHire,tooling:initTooling
   rhythm:initRhythm,swms:initSwms,costs:initCosts,people:initPeople,sds:initSds,stocktake:()=>initStocktake(D.stocktake)}));
 // Move the existing controls and figures into the header; preserve their live handlers and labels.
 const workPages={
-  onhire:{stats:'#oh-stats',jumps:CLIENT==='MMG'?[]:[['Find a hire','#oh-q']]},
+  onhire:{stats:':scope > #oh-stats',jumps:CLIENT==='MMG'?[]:[['Find a hire','#oh-q']]},
   tooling:{jumps:D.utilisation?.insights?[['Compare variants','#ti-search'],['Browse the tool store','#cb-tools']]:[['Find a variant','#ut-find'],['Browse the tool store','#cb-tools']]},
   consumables:{stats:'#cn-stats',jumps:[['Find a consumable','#qr-q'],['Usage and handback','#cu-title']]},
   sds:{stats:'#sds-totals',rail:'.sds-toolbar'},

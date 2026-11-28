@@ -93,11 +93,15 @@ window.MMGReturnFollowup = (() => {
     }
     function rate(row) {
       const pair = row.sample;
-      if (!pair.eligible) return '<span class="oh-rate missing"><small>Timing unavailable</small></span>';
-      return `<span class="oh-rate"><b>${esc(formatMeasuredPercent(pair.same,pair.eligible))}</b><small>${fraction(pair)} completed</small><i aria-hidden="true" style="--fill:${Math.min(100,100*pair.same/pair.eligible)}%"></i></span>`;
+      const due = measure() === 'by_due';
+      if (!pair.eligible) return `<span class="oh-rate missing"><small>${due ? 'No completed hires with a due date' : 'No completed hires with both times recorded'}</small></span>`;
+      const unit = pair.eligible === 1 ? 'completed hire' : 'completed hires';
+      const result = fraction(pair)+' '+unit+' returned '+(due ? 'by the due date' : 'in the issue shift');
+      if (pair.eligible < minimum) return `<span class="oh-rate"><small>${result}</small></span>`;
+      return `<span class="oh-rate"><b>${esc(formatMeasuredPercent(pair.same,pair.eligible))}</b><small>${result}</small><i aria-hidden="true" style="--fill:${Math.min(100,100*pair.same/pair.eligible)}%"></i></span>`;
     }
     function historyCompare(fact) {
-      return `<span class="oh-period-compare"><span>This shut <b>${fraction(sample(fact,'current'))}</b></span><span>Earlier <b>${fraction(sample(fact,'previous'))}</b></span></span>`;
+      return `<span class="oh-period-compare"><span>This shutdown <b>${fraction(sample(fact,'current'))}</b></span><span>Earlier shutdowns <b>${fraction(sample(fact,'previous'))}</b></span></span>`;
     }
     function periodsText(fact) {
       return (fact?.previous || []).filter(p => p[measure()]?.eligible > 0).map(p => {
@@ -107,7 +111,7 @@ window.MMGReturnFollowup = (() => {
     }
     function workerRow(row, company) {
       const key = JSON.stringify([company, row.name]);
-      return `<div class="oh-worker-row"><div class="oh-party"><button type="button" class="oh-worker-link" data-hire-holder="${esc(key)}" aria-label="${esc('View assets held by '+row.name)}">${esc(row.name)}</button>${badge(row)}${historyCompare(row.fact)}${row.check?`<small>${plural(row.carried,'asset')} from a previous shift</small>`:''}</div><div class="oh-quantity"><b>${fmt(row.count)}</b><small>on hire</small></div>${rate(row)}</div>`;
+      return `<div class="oh-worker-row"><div class="oh-party"><button type="button" class="oh-worker-link" data-hire-holder="${esc(key)}" aria-label="${esc('View assets held by '+row.name)}">${esc(row.name)}</button>${badge(row)}${historyCompare(row.fact)}${row.check?`<small>${plural(row.carried,'asset')} from a previous shift</small>`:''}</div><div class="oh-quantity"><b>${fmt(row.count)}</b><small>on hire now</small></div>${rate(row)}</div>`;
     }
     function render(rows, company) {
       selection = rows; selectedCompany = company;
@@ -138,7 +142,7 @@ window.MMGReturnFollowup = (() => {
         const people = arrange([...workers].map(([name, items]) => item(name,items,holderFacts.get(JSON.stringify([co,name])))),mode);
         const coverage = periodsText(group.fact);
         return `<details class="oh-co-group" data-company="${esc(co)}"${open.has(co)||(company && co === company)?' open':''}>
-          <summary><span class="oh-disclose" aria-hidden="true"></span><span class="oh-party"><strong>${esc(co || 'Company unrecorded')}</strong>${badge(group)}<small>${plural(people.length,'recorded holder')}${group.age >= 0?' · Oldest issue '+(group.age?plural(group.age,'day')+' ago':'today'):''}${group.check?' · '+plural(group.carried,'asset')+' from a previous shift':''}</small></span><span class="oh-quantity"><b>${fmt(group.count)}</b><small>on hire</small></span>${rate(group)}</summary>
+          <summary><span class="oh-disclose" aria-hidden="true"></span><span class="oh-party"><strong>${esc(co || 'Company unrecorded')}</strong>${badge(group)}<small>${plural(people.length,'recorded holder')}${group.age >= 0?' · Oldest issue '+(group.age?plural(group.age,'day')+' ago':'today'):''}${group.check?' · '+plural(group.carried,'asset')+' from a previous shift':''}</small></span><span class="oh-quantity"><b>${fmt(group.count)}</b><small>on hire now</small></span>${rate(group)}</summary>
           <div class="oh-company-body"><div class="oh-co-evidence"><div><b>${esc(measures[measure()])}</b>${historyCompare(group.fact)}</div>${co?`<button type="button" class="btn ghost" data-hire-company="${esc(co)}">View company assets</button>`:''}</div>
           ${coverage ? `<small class="oh-coverage">Earlier records · ${coverage}</small>` : ''}
           <div class="oh-crew-head"><h5>Workers with gear</h5><span>${esc(measures[measure()])}</span></div>

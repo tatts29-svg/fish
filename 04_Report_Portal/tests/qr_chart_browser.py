@@ -40,6 +40,15 @@ def check(browser, fixture):
         page.locator("#lookup-form button[type=submit]").click()
         expect(page.locator("#report-heading")).to_have_text(report["name"])
     lookup()
+    item = report["hires"][0]["items"][0]
+    first_asset = page.locator("#current-gear .holding-assets tbody tr").first
+    expect(first_asset).to_contain_text(item["item"])
+    expect(first_asset).to_contain_text(item["time"])
+    assert first_asset.evaluate("element=>element.getBoundingClientRect().bottom<=innerHeight")
+    expect(page.locator("#story-body")).to_be_hidden()
+    expect(page.locator("#name-rating")).to_have_text("Building rating")
+    page.locator("#name-rating").click()
+    expect(page.locator("#return-rating")).to_be_focused()
     timing = page.locator("#shutdown-story .return-timing")
     expect(timing.locator("h3")).to_have_text("When you returned gear")
     expect(timing.locator("button").first).to_have_attribute("aria-pressed", "true")
@@ -53,13 +62,6 @@ def check(browser, fixture):
     timing.locator("summary").click()
     expect(timing.locator("tbody th")).to_have_text("25 Nov 2026")
     timing.locator("summary").click()
-    preview = page.locator("#return-preview")
-    item = report["hires"][0]["items"][0]
-    expect(preview).to_contain_text(item["item"])
-    expect(preview).to_contain_text(item["time"])
-    expect(preview.locator("a")).to_have_attribute("href", "#current-gear")
-    assert preview.evaluate("element=>element.getBoundingClientRect().bottom<=innerHeight")
-    expect(page.locator("#name-rating")).to_contain_text("3 of 5 qualifying hires")
     assert not page.locator("#name-rating .rating-stars").count()
     # Inspect rendered CSS geometry and the final SVG wet-layer clip, including subpixel values.
     result = page.evaluate("""() => {
@@ -167,7 +169,8 @@ def check(browser, fixture):
     source["activity"] = [{"date":"2026-11-26","issued":1,"returned":100000},
                           {"date":"2026-11-27","issued":None,"returned":-2}]
     lookup()
-    expect(page.locator("#name-rating")).to_contain_text("2.5 / 5 · same-shift returns")
+    page.locator("#name-rating").click()
+    expect(page.locator("#name-rating")).to_contain_text("2.5 / 5 · Same-shift return rating")
     expect(page.locator("#return-rating .rating-evidence")).to_contain_text("3 of 8 timed hires")
     for selector in ("#name-rating", "#return-rating"):
         assert page.locator(selector+" .rating-fill").count() == 3
@@ -187,6 +190,7 @@ def check(browser, fixture):
     page.locator("#finish-report").click()
     report["returns"].update(score=7,rating_eligible=8)
     lookup()
+    page.locator("#story-drawer > summary").click()
     assert not page.locator(".rating-fill,.qualifying-track").count()
     expect(page.locator("#return-rating")).to_contain_text("Rating unavailable")
     # A late section may be unable to reach the sticky header on a tall screen.
@@ -214,6 +218,8 @@ def check(browser, fixture):
         const v=Number((d?.dataset.reading || '').replaceAll(',',''));
         return v>0 && v<1234;
     }""")
+    page.locator("#story-drawer > summary").click()
+    page.locator("#direction-instrument").scroll_into_view_if_needed()
     checks=page.evaluate("""() => new Promise(resolve => {
         const dials=[...document.querySelectorAll('.direction-dial')];
         const samples=[[],[]];

@@ -874,6 +874,7 @@ def render(data, fonts, logo=None, client="MMG"):
         "historical_charts": data.get("historical_cards"),
         "tooling_insights": (data.get("utilisation") or {}).get("insights"),
         "return_followup": data.get("return_followup"),
+        "onhire_gear": client == "MMG",
     }
     for feature, enabled in feature_assets.items():
         if enabled:

@@ -43,8 +43,7 @@ def page(scope, *, barcode_ready=True, job_dir=None):
         form_title = "Worker access"
         intro = "Worker barcode access is being set up. Please ask the tool store."
         fields = '<button type="button" id="refresh">Refresh availability</button>'
-    balance = f'''<div class="direction-primary">
-<span class="direction-eyebrow">{'Still to return' if personal else 'Still on hire to the crew'}</span>
+    balance = '''<div class="direction-primary">
 <strong id="hero-count" class="direction-count"></strong><span id="hero-label" class="direction-note"></span></div>'''
     return f'''<!doctype html>
 <html lang="en-AU"><head><meta charset="utf-8">
@@ -74,15 +73,18 @@ def page(scope, *, barcode_ready=True, job_dir=None):
 <article id="report" hidden><header class="ch report-head"><div class="hero-copy">
 <p class="eyebrow">{'Your time at MMG Dugald River' if personal else 'Company record · MMG Dugald River'}</p>
 <div class="report-identity-row"><h1 id="report-heading" tabindex="-1"></h1><a id="name-rating" class="name-rating" href="#return-rating"></a></div>
-{balance}<div id="return-preview" class="return-preview screen-only"></div><p class="lede" id="report-subtitle"></p></div>
-<div class="direction-summary"><div class="direction-instrument" id="direction-instrument"></div>
-<div class="direction-strap" id="direction-strap"></div></div>
+{balance}<p class="lede" id="report-subtitle"></p></div>
 </header>
 <div class="report-tools direction-tools"><nav class="actions" aria-label="Report actions">
 <button id="print" type="button">Print</button><button id="save" type="button">Save to phone</button>
 <button id="email" type="button">Send by email</button>
-</nav><button type="button" id="reset">Finish and clear</button></div><nav id="section-nav" class="record-links screen-only" aria-label="Report sections"></nav>
-<div id="report-body"></div><div class="finish-actions screen-only"><button id="share" type="button">Share PDF</button><button id="finish-report" type="button">Finish and clear</button></div></article>
+</nav><button type="button" id="reset">Finish and clear</button></div>
+<div id="report-body"></div>
+<details id="story-drawer"><summary>Shutdown story and return history</summary>
+<nav id="section-nav" class="record-links screen-only" aria-label="Report sections"></nav>
+<div class="direction-summary"><div class="direction-instrument" id="direction-instrument"></div>
+<div class="direction-strap" id="direction-strap"></div></div><div id="story-body"></div></details>
+<div class="finish-actions screen-only"><button id="share" type="button">Share PDF</button><button id="finish-report" type="button">Finish and clear</button></div></article>
 </main><footer class="frame foot hq-footer"><p id="pull">SiteIQ pull time available with the report.</p>
 <p>Author: Andrew Fisher <span aria-hidden="true">·</span> <strong>Powered by SiteIQ</strong></p>
 <small>Designed and built by Andrew Fisher · © 2026 Andrew Fisher. All rights reserved. Not to be copied or reproduced without permission.</small></footer>

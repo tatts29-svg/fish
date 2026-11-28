@@ -116,13 +116,18 @@ def exercise(browser, scope, fixture):
     def cleansed():
         expect(page.locator("#report")).to_be_hidden()
         expect(field).to_have_value("")
-        for selector in ("#report-heading","#hero-count","#return-preview","#report-body","#section-nav","#report-subtitle","#send-status","#name-rating","#direction-instrument","#direction-strap"):
+        for selector in ("#report-heading","#hero-count","#story-body","#report-body","#section-nav","#report-subtitle","#send-status","#name-rating","#direction-instrument","#direction-strap"):
             assert not page.locator(selector).inner_html(), selector
         assert not page.locator("dialog[open]").count() and not urlsplit(page.url).fragment
         assert page.evaluate("localStorage.length + sessionStorage.length") == 0
         expect(page.locator("#clear-entry")).to_be_hidden()
         assert not page.locator("#email-draft").get_attribute("href")
     open_report()
+    expect(page.locator("#story-body")).to_be_hidden()
+    first_row=page.locator("#current-gear .holding-assets tbody tr").first
+    expect(first_row).to_be_visible()
+    assert first_row.evaluate("row=>row.getBoundingClientRect().bottom<=innerHeight")
+    page.locator("#story-drawer > summary").click()
     entries = page.evaluate("history.length")
     page.locator('#section-nav a[href="#past-chapters"]').click()
     assert urlsplit(page.url).fragment == "past-chapters"

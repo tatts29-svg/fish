@@ -284,8 +284,9 @@
         activeDate=row.date;
         picker.value=String(i);
         chart.select(i);
-        readout.replaceChildren(element("strong","",percent(pair.same/pair.eligible)),
-          document.createTextNode(" · "+ratio(pair)+" returned "+timingMeasures.find(([key])=>key===mode)[2]+"."));
+        readout.replaceChildren();
+        if (pair.eligible>=5) readout.append(element("strong","",percent(pair.same/pair.eligible)),document.createTextNode(" · "));
+        readout.append(document.createTextNode(ratio(pair)+" completed hires returned "+timingMeasures.find(([key])=>key===mode)[2]+"."));
       }
       picker.addEventListener("change",()=>show(Number(picker.value)));
       field.append(picker);
