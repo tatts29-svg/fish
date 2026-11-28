@@ -114,6 +114,22 @@ class ConsumableUsage(unittest.TestCase):
         self.assertEqual(r["rows"][0]["history"][0]["observations"][0]["issued"],7)
         self.assertEqual((r["rows"][0]["average_issued"], r["rows"][0]["average_shuts"]),(8,1))
 
+    def test_partial_minmax_total_requires_consistent_dated_and_product_totals(self):
+        book = openpyxl.Workbook()
+        book.active.title = "Min Max"
+        book.active["A1"] = "MMG CONSUMABLES"
+        sheet = book.create_sheet("Nov 2023 Daily")
+        for row in [[],[],[],[],["SKU","Line","Thu 02 Nov","Total"],["A","Line A",8,8],
+                    ["B","Line B",0,0],[None,"Total",8,8]]:
+            sheet.append(row)
+        for printed, dated, expected in ((8,8,8),(18,8,None),(18,18,None)):
+            sheet["D8"], sheet["C8"] = printed, dated
+            book.save(self.minmax)
+            period = self.report()["history"][0]
+            self.assertEqual(period.get("observed_gross"),expected)
+            self.assertEqual(period["status"],"partial")
+        book.close()
+
     def test_signed_closeout_qualified_by_pull_and_actual_final_shift(self):
         approval={"schedule":self.schedule,"confirmed_by":"Andrew Fisher","sales_as_at":"2026-12-01T06:04+10:00"}
         self.write([],current_closeout=approval)

@@ -8,16 +8,45 @@ window.MMGConsumablesCatalogue = (() => {
   const pageSize = 12;
   const measures = [['available','MMG shelf'],['issued','Issued'],['credited','Credited back'],['net','Net used']];
 
+  function schedulePeriods(archive, data, activeYear) {
+    const periods=archive.map(period=>({...period}));
+    const byPeriod=new Map(periods.map(period=>[period.id,period]));
+    const seenIds=new Set(), scheduleName=normal(data.job?.schedule).trim();
+    for (const record of data.schedule_register || []) {
+      if (!record.period_id || !Number.isInteger(record.year) || seenIds.has(record.id)) continue;
+      seenIds.add(record.id);
+      let period=byPeriod.get(record.period_id);
+      if (!period) {
+        period={id:record.period_id,label:record.label,year:record.year,complete:false,registerOnly:true};
+        byPeriod.set(record.period_id,period);
+        periods.push(period);
+      }
+      if (record.year===activeYear && (record.status==='Active' ||
+          (scheduleName && normal(record.schedule).trim()===scheduleName))) period.active=true;
+    }
+    // Older packs without the register still describe their current job.
+    if (activeYear && data.job?.schedule && !periods.some(period=>period.active)) {
+      periods.push({label:data.job.schedule,year:activeYear,active:true,complete:false});
+    }
+    return periods;
+  }
+
   function annualRows(periods, observe) {
     const years = new Map();
     periods.forEach((period,index)=>{
       if (!years.has(period.year)) years.set(period.year,{year:period.year,expected:0,complete:0,shutdowns:[]});
       const year = years.get(period.year);
       year.expected++;
-      if (!period.complete) return;
-      year.complete++;
-      const {value,detail} = observe(period,index);
-      if (Number.isFinite(value)) year.shutdowns.push({label:period.label,value,detail});
+      if (period.active) {
+        year.shutdowns.push({label:period.label,detail:'In progress',value:null});
+        return;
+      }
+      if (period.complete) year.complete++;
+      const observation = period.registerOnly ? {detail:'Registered schedule · no Sales Stock export on file'} : observe(period,index);
+      const included = period.complete && Number.isFinite(observation.value) && observation.value>=0;
+      const detail = observation.detail || (included ? 'Complete Sales Stock export' :
+        period.complete ? 'No comparable issue quantity for this selection' : 'Complete Sales Stock export unavailable');
+      year.shutdowns.push({label:period.label,value:included ? observation.value : null,detail});
     });
     if (years.size) {
       const first=Math.min(...years.keys()), last=Math.max(...years.keys());
@@ -26,18 +55,68 @@ window.MMGConsumablesCatalogue = (() => {
       }
     }
     return [...years.values()].sort((a,b)=>a.year-b.year).map(({year,expected,complete,shutdowns})=>{
-      const count = shutdowns.length;
-      return {year,expected,count,shutdowns,value:count ? shutdowns.reduce((sum,obs)=>sum+obs.value,0)/count : null,
+      const included = shutdowns.filter(obs=>obs.value!==null);
+      const count = included.length;
+      return {year,expected,count,shutdowns,value:count ? included.reduce((sum,obs)=>sum+obs.value,0)/count : null,
         reason:complete ? 'No comparable issue quantity' : 'No complete Sales Stock export'};
     });
   }
 
-  function mountAnnual(host, stock, products, usage, catalogueFamily) {
+  const sourceDay = new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+  function dateSpan(first, last=first) {
+    const day = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? new Date(s.slice(0,10)+'T12:00:00Z') : null;
+    const a=day(first), b=day(last);
+    if (!a || !Number.isFinite(a.valueOf())) return '';
+    return !b || !Number.isFinite(b.valueOf()) || b<=a ? sourceDay.format(a) : sourceDay.formatRange(a,b);
+  }
+
+  function missingSource(history, files, unit, wholeStore) {
+    const sources = history ? [history,...(history.additional_sources || [])] : [];
+    const readings=[];
+    if (wholeStore) {
+      for (const file of files) {
+        if (file.status!=='partial' || !['transactions','sales'].includes(file.kind)) continue;
+        const selected=file.rows.filter(row=>row.unit===unit);
+        // Unknown units or incomplete quantities prevent a store-level subtotal.
+        const known=selected.length && selected.every(r=>Number.isFinite(r.issued) && r.issued>=0)
+          && file.rows.every(r=>typeof r.unit==='string');
+        const gross=known ? selected.reduce((sum,row)=>sum+row.issued,0) : null;
+        const sales=file.kind==='sales';
+        const date=sales ? dateSpan(file.as_at) : dateSpan(file.start,file.end);
+        const label=sales ? 'Partial Sales Stock snapshot' : 'Transaction records';
+        const issued=gross===null ? '' : ' · '+amount(gross)+' '+(unit || 'recorded units')+' issued';
+        readings.push(label+(date?' ('+date+')':'')+issued+'.');
+      }
+      if (readings.length) {
+        const overlap=readings.length>1 ? ' Sources shown separately.' : '';
+        return readings.join(' ')+overlap+' Final balances and credits unconfirmed.';
+      }
+    }
+    if (sources.some(s=>s.status==='partial' && s.source?.startsWith('SiteIQ SALES_STOCK'))) return 'Partial Sales Stock export';
+    if (sources.some(s=>s.source?.startsWith('SiteIQ TRANSACTIONS'))) return 'Transaction records on file · complete Sales Stock export unavailable';
+    const minMax=sources.find(s=>s.source?.startsWith('MMG Min Max'));
+    if (minMax) {
+      const date=dateSpan(minMax.first_observed,minMax.last_observed);
+      const gross=wholeStore && !unit && Number.isFinite(minMax.observed_gross) ? ' · '+amount(minMax.observed_gross)+' recorded units drawn' : '';
+      return 'Min Max records on file'+(date?' ('+date+')':'')+gross+' · complete Sales Stock export unavailable';
+    }
+    return 'Complete Sales Stock export unavailable';
+  }
+
+  function mountAnnual(host, stock, products, data, catalogueFamily) {
     const root = host.ownerDocument.querySelector('#cn-annual');
     if (!root || !Array.isArray(stock.annual?.periods) || !window.MMGAnnualUsage) return;
     const family = root.querySelector('#cn-annual-category'), sku = root.querySelector('#cn-annual-sku');
     const unit = root.querySelector('#cn-annual-unit'), chart = root.querySelector('#cn-annual-chart');
-    const annual = stock.annual;
+    const annual = stock.annual, usage = data.consumable_usage;
+    const history = new Map((usage?.history || []).map(p=>[p.id,p]));
+    const filesByPeriod = new Map();
+    for (const file of usage?.product_sources || []) {
+      if (!filesByPeriod.has(file.id)) filesByPeriod.set(file.id,[]);
+      filesByPeriod.get(file.id).push(file);
+    }
+    const activeYear = window.MMGToolingAnnual.activeYear(data);
+    const periods = schedulePeriods(annual.periods,data,activeYear);
     const families = new Set([...products.map(p=>p.category),...Object.keys(annual.categories)]);
     for (const value of [...families].sort(order.compare)) family.add(new Option(value,value));
     const bySku = new Map(products.filter(p=>p.sku).map(p=>[p.sku,p]));
@@ -47,17 +126,21 @@ window.MMGConsumablesCatalogue = (() => {
       const source = product ? usage?.rows?.[product.usage_index] : null;
       const matched = new Map((source?.history || []).filter(x=>x.qualified).map(x=>[x.id,x]));
       const values = aggregate()[unit.value] || [];
-      const rows = annualRows(annual.periods, (period,index)=>{
+      const rows = annualRows(periods, (period,index)=>{
+        if (!period.complete) {
+          const wholeStore=!family.value && !product;
+          return {value:null,detail:missingSource(history.get(period.id),filesByPeriod.get(period.id) || [],unit.value,wholeStore)};
+        }
         const obs = matched.get(period.id);
         const value = product ? obs?.issued : values[index];
-        const detail = product && obs?.source_sku ? 'Earlier stock code '+obs.source_sku : '';
+        const detail = product && obs?.source_sku ? 'Complete Sales Stock export · earlier stock code '+obs.source_sku : '';
         return {value,detail};
       });
       const scope = product ? product.name+' · '+product.sku : family.value || 'All MMG consumables';
       const basis = unit.value ? unit.value+' issued' : 'recorded units issued';
-      window.MMGAnnualUsage.render(chart,{title:'Average issued per shutdown',scope,unit:basis,rows,
-        note:'Gross issues in '+(unit.value || 'recorded units')+'. Each covered shutdown counts once, in the year it began. Includes recorded zeros. The active shutdown, partial exports and missing quantities are excluded.',
-        detailsLabel:'View contributing shutdowns'});
+      window.MMGAnnualUsage.render(chart,{title:'Average issued per shutdown',scope,unit:basis,rows,activeYear,
+        note:'Averages use gross issues from complete Sales Stock exports, in '+(unit.value || 'recorded units')+'. Each qualifying shutdown counts once, including a recorded zero. Open the shutdown records to see other available sales evidence.',
+        detailsLabel:'View shutdown records'});
     }
     function pickUnit() {
       const product = bySku.get(sku.value);
@@ -185,8 +268,8 @@ window.MMGConsumablesCatalogue = (() => {
     find('cn-reset').onclick=()=>{query.value=select.value=state.value='';sort.value='name';resetPage();query.focus();};
     function turn(step){page+=step;draw();summary.focus({preventScroll:true});summary.scrollIntoView({block:'center',behavior:'instant'});}
     prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);
-    mountAnnual(host,stock,products,data.consumable_usage,select);
+    mountAnnual(host,stock,products,data,select);
     draw();return true;
   }
-  return Object.freeze({mount,annualRows});
+  return Object.freeze({mount,annualRows,schedulePeriods,missingSource});
 })();

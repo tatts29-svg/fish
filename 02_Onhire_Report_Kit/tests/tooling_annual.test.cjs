@@ -2,7 +2,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 global.window={};
 require('../tooling_annual.js');
-const {finished,years}=window.MMGToolingAnnual;
+const {finished,years,activeYear}=window.MMGToolingAnnual;
 
 function period(label,schedule,date,average,days=1){
   return {label,schedule,start:date+'T05:00',end:date.slice(0,8)+String(Number(date.slice(8))+days).padStart(2,'0')+'T05:00',
@@ -12,19 +12,29 @@ function report(previous,history=[],snapshots=[]){
   return {job:{schedule:'Current shut'},utilisation:{average_on_hire:{current:{start:'2026-10-01T06:00'},previous}},
     consumable_usage:{history},rental_snapshot_history:{periods:snapshots}};
 }
-test('each covered shutdown has equal weight, duplicates count once, and the active job is excluded',()=>{
+test('in-progress year comes from the rental start and clears when the final shift has been closed',()=>{
+  const data=report([]);
+  data.utilisation.average_on_hire.current.end='2027-01-02T06:00';
+  assert.equal(activeYear(data),2026);
+  assert.equal(activeYear({...data,job:{status:'Closed'}}),null);
+  assert.equal(activeYear({...data,job:{closed:true}}),null);
+  assert.equal(activeYear({...data,consumable_usage:{status:'final'}}),null);
+  assert.equal(activeYear({job:data.job}),null);
+});
+test('each covered shutdown has equal weight, duplicates count once, and the active job contributes no value',()=>{
   const p=period('Apr 2024','A','2024-04-01',2,1),q=period('Dec 2024','B','2024-12-01',6,10);
   const data=report([p,{...p},q,period('Active','Current shut','2026-10-01',99)]);
   const rows=years(finished(data));
-  assert.equal(rows.length,1);assert.equal(rows[0].value,4);assert.equal(rows[0].count,2);assert.equal(rows[0].expected,2);
+  assert.equal(rows[0].value,4);assert.equal(rows[0].count,2);assert.equal(rows[0].expected,2);
   assert.match(rows[0].shutdowns[1].detail,/Peak 6/);
+  assert.deepEqual([rows.at(-1).year,rows.at(-1).expected,rows.at(-1).count,rows.at(-1).value],[2026,1,0,null]);
 });
 test('unmeasured archives establish shutdown count only; snapshots and a partial timed ledger cannot make a bar',()=>{
   const data=report([{label:'Jun 2023',quality:'unavailable'},
     {...period('Feb 2026','New','2026-02-01',44),quality:'partial'}],[{label:'Jun-Jul 2023',start:'2023-06-01'}],
     [{label:'Jun-Jul 2023',schedule:'Jun project',first_as_at:'2023-06-11',highest_observed:{on:80}}]);
   const rows=years(finished(data));
-  assert.deepEqual(rows.map(({year,expected,count,value})=>[year,expected,count,value]),[[2023,1,0,null],[2024,0,0,null],[2025,0,0,null],[2026,1,0,null]]);
+  assert.deepEqual(rows.map(({year,expected,count,value})=>[year,expected,count,value]),[[2023,1,0,null],[2024,0,0,null],[2025,0,0,null],[2026,2,0,null]]);
 });
 test('scope requires complete attribution and an exact product key; known zero survives and absence needs proof',()=>{
   const p=period('Apr 2024','A','2024-04-01',2);p.owners={mmg:{average:0,peak:0}};
@@ -43,4 +53,31 @@ test('separate jobs with the same public month label remain distinct; conflictin
   assert.equal(row.expected,2);assert.equal(row.value,4);
   row=years(finished(report([a,{...a,end:'2025-05-03T05:00',total:{average:5,peak:6}}])))[0];
   assert.equal(row.expected,1);assert.equal(row.value,null);
+});
+test('register, sales, snapshots and timed rental aliases identify one shutdown, plus named coverage gaps',()=>{
+  const archived=period('Archived job','  Different DISPLAY  Name  ','2025-10-01',7);
+  const feb=period('Feb 2026','Historical rental name','2026-02-01',4);
+  const jul=period('Export alias',' jULY   SCHEDULE ','2026-07-01',8);
+  const data=report([archived,feb,jul,period('Current','Current shut','2026-10-01',100)],
+    [{id:'feb-mar-2026',label:'Sales workbook title',start:'2026-02-01'}],
+    [{label:'Feb-Mar 2026',schedule:'Historical rental name',first_as_at:'2026-02-03'}]);
+  data.schedule_register=[
+    {id:35,label:'Nov 2021',year:2021,period_id:'nov-2021',schedule:'Nov 2021 scheduled',status:'Ended'},
+    {id:201,label:'Feb–Mar 2026',year:2026,period_id:'feb-mar-2026',schedule:'February scheduled',status:'Completed'},
+    {id:221,label:'July 2026',year:2026,period_id:'july-2026',schedule:'July schedule',status:'Ended'},
+    {id:287,label:'Nov–Dec 2026',year:2026,period_id:'nov-dec-2026',schedule:'Current shut',status:'Active'},
+  ];
+  const slots=finished(data),rows=years(slots);
+  assert.equal(slots.length,5);
+  assert.deepEqual(rows.filter(r=>r.expected).map(r=>[r.year,r.expected,r.count,r.value]),
+    [[2021,1,0,null],[2025,1,1,7],[2026,3,2,6]]);
+  assert.match(rows[0].shutdowns[0].detail,/SiteIQ 35.*No complete timed rental ledger/);
+  const live=rows.at(-1).shutdowns.find(r=>r.status==='In progress');
+  assert.match(live.detail,/SiteIQ 287/);assert.equal(live.value,null);
+  assert.deepEqual(years(slots,'MMG').map(r=>r.expected),rows.map(r=>r.expected));
+  assert.equal(years(slots,'MMG').at(-1).shutdowns.filter(r=>r.status==='In progress').length,1);
+  assert.equal(activeYear(data),2026);
+  assert.equal(activeYear({...data,utilisation:{}}),2026);
+  data.schedule_register.at(-1).status='Ended';assert.equal(activeYear(data),null);
+  assert.ok(years(finished(data)).at(-1).shutdowns.every(r=>r.status!=='In progress'));
 });

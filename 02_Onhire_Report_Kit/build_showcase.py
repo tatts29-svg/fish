@@ -29,6 +29,7 @@ import catalogue  # noqa: E402
 import consumable_usage  # noqa: E402
 import historical_cards
 import historical_stock_readings
+from mmg_schedule_history import schedule_register
 import shut_costs  # noqa: E402
 import qr_facts
 import rental_return_patterns
@@ -726,6 +727,7 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
     }
     movement_archive = None
     if mmg_staff:
+        data["schedule_register"] = schedule_register()
         if rental_snapshot_history:
             data["rental_snapshot_history"] = historical_stock_readings.report_snapshot_history(rental_snapshot_history)
         prior_movements = {}

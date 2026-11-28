@@ -8,43 +8,90 @@ window.MMGToolingAnnual = (() => {
   const dated=s=>/^\d{4}-\d{2}-\d{2}/.test(s||'');
   const collator=new Intl.Collator('en-AU',{sensitivity:'base',numeric:true});
 
+  const periodKey=s=>labelKey(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  const isEnded=status=>['ended','closed','complete','completed','final'].includes(norm(status));
+  function closed(data){
+    // A final sales closeout is confirmed after the last operating shift.
+    return data.job?.closed===true||isEnded(data.job?.status)||data.consumable_usage?.status==='final';
+  }
+  function currentSchedule(data){
+    const project=norm(data.job?.schedule),registry=data.schedule_register||[];
+    return registry.find(r=>project&&norm(r.schedule)===project)||registry.find(r=>norm(r.status)==='active');
+  }
+  function activeYear(data){
+    const start=data.utilisation?.average_on_hire?.current?.start,record=currentSchedule(data);
+    if(closed(data)||isEnded(record?.status))return null;
+    if(dated(start))return Number(start.slice(0,4));
+    return norm(record?.status)==='active'&&Number.isInteger(record.year)?record.year:null;
+  }
+
   function finished(data){
     const series=data.utilisation?.average_on_hire||{},records=series.previous||[];
     const snapshots=data.rental_snapshot_history?.periods||[], activeStart=series.current?.start?.slice(0,10);
-    const schedules=new Map(), slots=new Map();
+    const register=data.schedule_register||[],current=currentSchedule(data),slots=new Map();
+    const registeredBySchedule=new Map(),registeredPeriods=new Map(),archivedNames=new Map();
+    function index(map,key,value){
+      if(!key)return;
+      if(!map.has(key))map.set(key,new Set());
+      map.get(key).add(value);
+    }
+    for(const r of register){
+      const key='register:'+r.id,ident=periodKey(r.period_id),name=norm(r.schedule);
+      const live=r===current&&!closed(data)&&!isEnded(r.status);
+      const date=r===current&&dated(activeStart)?activeStart:'';
+      slots.set(key,{label:r.label,year:r.year,date,register:r,live,snapshot:false,records:[]});
+      if(name)registeredBySchedule.set(name,key);
+      index(registeredPeriods,ident,key);
+      index(registeredPeriods,periodKey(r.label),key);
+    }
+    // Older report packs still identify the running project and its real start.
+    if(!current&&data.job?.schedule&&dated(activeStart)){
+      const name=data.job.schedule;
+      slots.set('current',{label:name,year:Number(activeStart.slice(0,4)),date:activeStart,
+        live:!closed(data),snapshot:false,records:[]});
+      registeredBySchedule.set(norm(name),'current');
+    }
     for(const source of [...records,...snapshots]){
-      const label=labelKey(source.label),schedule=norm(source.schedule);
-      if(label&&schedule){
-        if(!schedules.has(label))schedules.set(label,new Set());
-        schedules.get(label).add(schedule);
-      }
+      const label=periodKey(source.label),name=norm(source.schedule);
+      if(name)index(archivedNames,label,name);
     }
     function include(source,kind){
-      const label=labelKey(source.label);
-      const date=source.start||source.first_as_at||source.first_observed;
-      const candidates=schedules.get(label);
-      const schedule=norm(source.schedule)||(candidates?.size===1?[...candidates][0]:'');
-      const labelYear=/\b(20\d{2})\b/.exec(label)?.[1];
-      const year=dated(date)?Number(date.slice(0,4)):Number(labelYear);
-      if(!year||(!label&&!schedule)||(!schedule&&candidates?.size>1))return;
-      if(schedule&&schedule===norm(data.job?.schedule) || activeStart&&dated(date)&&date.slice(0,10)>=activeStart)return;
-      const key=schedule||label;
-      if(!slots.has(key))slots.set(key,{label:source.label||source.schedule,year,date:date||'',snapshot:false,records:[]});
+      const label=periodKey(source.label),name=norm(source.schedule),names=archivedNames.get(label);
+      const identity=periodKey(source.period_id||(kind==='schedule'?source.id:''));
+      const matches=registeredPeriods.get(identity||label);
+      let key=registeredBySchedule.get(name);
+      if(!key&&matches?.size===1&&(identity||!names||names.size===1)){
+        key=[...matches][0];
+      }
+      const date=source.start||source.first_as_at||source.first_observed||'';
+      if(!key){
+        if(!name&&names?.size>1)return;
+        const schedule=name||(names?.size===1?[...names][0]:'');
+        const labelYear=/\b(20\d{2})\b/.exec(label)?.[1];
+        const year=dated(date)?Number(date.slice(0,4)):Number(labelYear);
+        if(!year||(!label&&!schedule))return;
+        if(schedule&&schedule===norm(data.job?.schedule)||activeStart&&dated(date)&&date.slice(0,10)>=activeStart)return;
+        key='archive:'+(schedule||identity||label);
+        if(!slots.has(key))slots.set(key,{label:source.label||source.schedule,year,date,snapshot:false,records:[]});
+      }
       const slot=slots.get(key);
+      if(!slot.date&&dated(date))slot.date=date;
       if(kind==='snapshot')slot.snapshot=true;
-      if(kind==='rental'){
+      if(kind==='rental'&&!slot.live){
         slot.records.push(source);
-        if(dated(source.start)){slot.year=Number(source.start.slice(0,4));slot.label=source.label||source.schedule;}
+        if(dated(source.start)){
+          slot.year=Number(source.start.slice(0,4));
+          if(!slot.register)slot.label=source.label||source.schedule;
+        }
       }
     }
-    // The sales register supplies only the identity and year of known shutdowns.
-    // Its issued quantities and completion statuses do not enter this measure.
+    // Sales records and stock pulls establish shutdown identity. Only archived
+    // timed rental records below provide a value for the occupancy average.
     for(const source of data.consumable_usage?.history||[])include(source,'schedule');
     for(const source of snapshots)include(source,'snapshot');
     for(const source of records)include(source,'rental');
     return [...slots.values()];
   }
-
   function valueFor(p,owner,variant){
     if(p.quality!=='recorded'||p.excluded_rows>0||!dated(p.start)||!dated(p.end)||p.start>=p.end)return null;
     if(owner&&p.unassigned_owner!==0||variant&&p.unassigned_variant!==0)return null;
@@ -68,6 +115,12 @@ window.MMGToolingAnnual = (() => {
       const scheduled=grouped.get(year)||[],shuts=[];
       let count=0,total=0;
       for(const slot of scheduled){
+        const registered=slot.register;
+        const siteiq=registered?['SiteIQ '+registered.id,registered.schedule].filter(Boolean).join(' · ')+' · ':'';
+        if(slot.live){
+          shuts.push({label:slot.label,date:slot.date,value:null,status:'In progress',detail:siteiq+'In progress. The finished shutdown average is pending.'});
+          continue;
+        }
         const found=slot.records.map(p=>({p,m:valueFor(p,owner,variant)})).filter(r=>r.m);
         const reference=found[0];
         // A duplicate import supplies one result. A conflicting window or reading cannot enter the comparison.
@@ -75,17 +128,17 @@ window.MMGToolingAnnual = (() => {
           m.average===reference.m.average&&m.peak===reference.m.peak);
         if(!unsupported && agrees){
           const {p,m}=reference,stamp=s=>s.slice(0,16).replace('T',' ');
-          shuts.push({label:slot.label,value:m.average,date:p.start,detail:stamp(p.start)+' to '+stamp(p.end)+' AEST'+(valid(m.peak)?' · Peak '+m.peak+' on hire':'')});
+          shuts.push({label:slot.label,value:m.average,date:p.start,detail:siteiq+stamp(p.start)+' to '+stamp(p.end)+' AEST'+(valid(m.peak)?' · Peak '+m.peak+' on hire':'')});
           total+=m.average;count++;continue;
         }
         let detail='No complete timed rental ledger.';
-        if(unsupported)detail='Exact variant selection required.';
+        if(unsupported&&slot.records.length)detail='Exact variant selection required.';
         else if(reference)detail='Recorded comparison windows or readings conflict.';
         else if(slot.records.some(p=>p.quality==='recorded')){
           const missing=slot.records.some(p=>owner&&p.unassigned_owner>0||variant&&p.unassigned_variant>0);
           detail=missing?'Some timed hires lack an attributable owner or variant.':'No verified measurement for this selection.';
         }else if(slot.snapshot)detail='Stock snapshots only. Hire durations are unavailable.';
-        shuts.push({label:slot.label,date:slot.date,value:null,detail});
+        shuts.push({label:slot.label,date:slot.date,value:null,detail:siteiq+detail});
       }
       shuts.sort((a,b)=>a.date.localeCompare(b.date)||collator.compare(a.label,b.label));
       const expected=scheduled.length;
@@ -100,6 +153,7 @@ window.MMGToolingAnnual = (() => {
     if(!host || !window.MMGAnnualUsage?.render)return;
     const slots=finished(data);
     if(!slots.length)return;
+    const yearInProgress=activeYear(data);
     const groups=data.utilisation.variants||[],ownerNames=Object.keys(data.utilisation.insights?.owners||{}).sort(collator.compare);
     host.hidden=false;
     host.innerHTML='<div class="tool-yearly-controls"><label>Fleet<select id="tool-yearly-owner"></select></label><label>Product variant<select id="tool-yearly-variant"></select></label></div><div id="tool-yearly-chart"></div>';
@@ -133,7 +187,7 @@ window.MMGToolingAnnual = (() => {
       const note=unsupported?'Past rental exports support exact product variants. Select one to compare its recorded hires.':
         'Each shutdown contributes one time-weighted average of assets simultaneously on hire. Years follow the shutdown start date. Only complete, comparable timed rental records contribute.'+
           (owner.value||g?' Incomplete owner or variant assignments and unverified absences are excluded.':'');
-      window.MMGAnnualUsage.render(chart,{title:'Average tools on hire per shutdown',scope,unit:'assets on hire',rows:years(slots,owner.value,variant.value,unsupported),note,detailsLabel:'Shutdowns, timed intervals and peaks'});
+      window.MMGAnnualUsage.render(chart,{title:'Average tools on hire per shutdown',scope,unit:'assets on hire',activeYear:yearInProgress,rows:years(slots,owner.value,variant.value,unsupported),note,detailsLabel:'Shutdowns, timed intervals and peaks'});
     }
     function sync(scope={}){
       catalogueScope=scope;
@@ -145,5 +199,5 @@ window.MMGToolingAnnual = (() => {
     sync(initialScope);
     return {sync};
   }
-  return {mount,finished,years};
+  return {mount,finished,years,activeYear};
 })();

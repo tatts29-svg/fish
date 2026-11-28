@@ -15,13 +15,14 @@
 .annual-usage .annual-years {list-style:none; margin:0; padding:0;}
 .annual-year {
   --series:var(--annual-ink);
-  display:grid; grid-template-columns:3.2em minmax(2rem,1fr) minmax(4.4em,auto) minmax(7.4em,auto);
+  display:grid; grid-template-columns:3.2em minmax(2rem,1fr) minmax(4.4em,auto) clamp(8.5rem,14vw,12rem);
   align-items:center; gap:.38rem .85rem; padding:.48rem 0; border-top:1px solid var(--line);
 }
 .annual-year > b {font-size:.93rem;}
 .annual-year .annual-tube {width:100%; align-self:center;}
 .annual-year .annual-value {font-size:1.06rem; font-weight:700; text-align:right; color:var(--tx);}
 .annual-year small {color:var(--mu); font-size:.78rem; text-align:right;}
+.annual-file-count {display:block; color:var(--tx); font-size:.76rem; line-height:1.45;}
 .annual-missing {padding-block:.32rem; color:var(--mu);}
 .annual-missing > span {grid-column:2/-1; font-size:.78rem;}
 .annual-note {margin:.5rem 0 0; max-width:100ch;}

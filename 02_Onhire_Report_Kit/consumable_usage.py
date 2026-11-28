@@ -285,16 +285,24 @@ def observed_history(path, cutoff):
             period = {"id": shut_key(label), "label": label, "status": "partial", "source": f"MMG Min Max · {title}",
                       "days_observed": len(set(dates)), "first_observed": min(dates), "last_observed": max(dates),
                       "start": "", "end": "", "as_at": ""}
-            values = {}
+            values, printed_totals = {}, []
             for row in rows:
                 sku = text(row[0])
                 if not sku:
+                    if text(row[1]).casefold() == "total":
+                        gross = quantity(row[end])
+                        dated_total = total([quantity(cell) for cell in row[2:end]])
+                        printed_totals.append(gross if gross == dated_total else None)
                     continue
                 # build_minmax produces a zero even when an old stock line was
                 # absent. Only a positive observed draw proves the line existed.
                 q = quantity(row[end])
                 if q is not None and q > 0:
                     values[sku] = ("", q)
+            # Retain only the workbook's explicit, independently reconcilable
+            # store total for the observed dates. This remains partial evidence.
+            if len(printed_totals) == 1 and printed_totals[0] == sum(q for _, q in values.values()):
+                period["observed_gross"] = number(printed_totals[0])
             periods[period["id"]] = (period, values)
         return periods
     finally:

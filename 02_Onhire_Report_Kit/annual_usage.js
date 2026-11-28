@@ -8,33 +8,34 @@ window.MMGAnnualUsage = (() => {
     if (value > 0 && value < .001) return '<0.001';
     return (value > 0 && value < .1 ? small : format).format(value);
   }
-  function render(host, {title, scope, unit, rows, note, detailsLabel}) {
+  function render(host, {title, scope, unit, rows, note, detailsLabel, activeYear}) {
     if (!host) return;
     const ordered = [...(rows || [])].sort((a,b) => a.year-b.year);
     const hasReading = row => measured(row.value) && Number.isInteger(row.count) && row.count > 0;
     const peak = ordered.reduce((max,row) => hasReading(row) ? Math.max(max,row.value) : max, 0);
     const scale = peak > 0 ? 'Full gauge = ' + reading(peak) + ' ' + unit + '.'
       : ordered.some(hasReading) ? 'All measured years recorded 0 ' + unit + '.' : '';
+    function scheduleCount(row) {
+      if (!Number.isInteger(row.expected) || row.expected < 0) return '';
+      const count = row.expected + (row.expected === 1 ? ' schedule on file' : ' schedules on file');
+      const active = row.year === activeYear ? ' · 1 in progress' : '';
+      return '<span class="annual-file-count">' + esc(count + active) + '</span>';
+    }
     function coverage(row) {
-      const count = Number.isInteger(row.count) ? row.count : 0;
-      if (Number.isInteger(row.expected) && row.expected > 0 && row.expected >= count) {
-        return count + ' of ' + row.expected + (row.expected === 1 ? ' shutdown' : ' shutdowns');
-      }
-      return count + (count === 1 ? ' shutdown' : ' shutdowns');
+      return 'Based on ' + row.count + (row.count === 1 ? ' shutdown' : ' shutdowns');
     }
     const summary = ordered.map(row => {
       if (!hasReading(row)) {
         const reason = row.reason || 'No comparable shutdown records';
-        const description = row.expected > 0 ? reason.replace(/\.$/, '') + ' · ' + coverage(row) : reason;
         return '<li class="annual-year annual-missing"><b>'+esc(String(row.year))+'</b><span>'
-          + esc(description)+'</span></li>';
+          + esc(reason)+scheduleCount(row)+'</span></li>';
       }
       const value = reading(row.value);
       const fractionDigits = (value.split('.')[1] || '').length;
       const motion = value.startsWith('<') ? '' : ' data-motion-value="'+row.value+'" data-motion-decimals="'+fractionDigits+'"';
       return '<li class="annual-year" data-motion-gauge data-year="'+esc(String(row.year))+'"><b>'+esc(String(row.year))+'</b>'
         + markedGauge(row.value,null,peak || 1,'annual-tube')
-        + '<span class="annual-value"'+motion+'>'+esc(value)+'</span><small>'+esc(coverage(row))+'</small></li>';
+        + '<span class="annual-value"'+motion+'>'+esc(value)+'</span><small>'+esc(coverage(row))+scheduleCount(row)+'</small></li>';
     }).join('');
     const sources = ordered.flatMap(row => (row.shutdowns || []).map(shut =>
       '<tr><th scope="row">'+esc(String(row.year))+'</th><td>'+esc(shut.label || '')+
