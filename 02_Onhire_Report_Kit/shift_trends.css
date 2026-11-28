@@ -169,6 +169,13 @@
 .shift-trend .stx-wash.tone-sale {opacity:.6}
 .shift-trend .stx-workload {color:var(--mu);font-size:.77rem;margin:-.25rem 0 .8rem;line-height:1.5}
 .shift-trend .stx-workload strong {color:var(--tx);font-weight:650}
+.shift-trend .stx-prior {display:flex;width:fit-content;max-width:100%;margin-top:.45rem;text-align:left}
+.shift-trend .stx-line.stx-observed {stroke-dasharray:7 3}
+.shift-trend .stx-line.stx-observed.tone-sale {stroke-dasharray:2 4}
+.shift-trend .stx-plot .tone-sale,.shift-trend .stx-legend .tone-sale,.shift-trend .stx-bucket-values .tone-sale {
+  --signal:color-mix(in srgb,var(--stock-issued,var(--issued)) 70%,var(--tx));
+}
+@media print {.shift-trend .stx-prior {display:none}}
 @media(max-width:680px) {
  .shift-trend:not(.is-count) .stx-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:0}
  .shift-trend:not(.is-count) .stx-metric {min-width:0;padding-inline:.55rem}

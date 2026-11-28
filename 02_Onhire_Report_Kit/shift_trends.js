@@ -31,7 +31,8 @@
 
   const movementFields = controls.movement.series.map(([field])=>field);
   const movementObserved = b => movementFields.some(field=>numeric(b[field])) || b.consumable_units>0;
-  const seriesCoverage = (bin, field) => field === 'consumable_issues' ? bin.consumableCoverage : bin.coverage;
+  const salesField = field => field === 'consumable_issues' || field === 'consumable_units';
+  const seriesCoverage = (bin, field) => salesField(field) ? bin.consumableCoverage : bin.coverage;
 
   function counterTransactions(bin) {
     if (!bin || !movementFields.every(field=>numeric(bin[field]))) return null;
@@ -61,7 +62,7 @@
     return common;
   }
 
-  function movementProfile(day, selectedShift, asat, consumableAsat) {
+  function movementProfile(day, selectedShift, asat, consumableAsat, returnWindow, stockSources) {
     const selected = day.shifts.filter(s => !selectedShift || s.shift === selectedShift).sort((a,b) => a.start.localeCompare(b.start));
     if (!selected.length) return null;
     const events = selected.flatMap(s => s.events || []).sort((a,b) => a.at.localeCompare(b.at));
@@ -75,13 +76,34 @@
         const chartCovered = commonWindows(covered,consumableCovered);
         const chartCoverage = windowStatus(start,end,[asat,consumableAsat].filter(Boolean).sort().at(-1),chartCovered,
           movementObserved(raw));
-        bins.push({...raw, end, coverage, covered, consumableCoverage, consumableCovered, chartCoverage, chartCovered,
-          counter:counterTransactions(raw), events:events.filter(ev => ev.at >= start && ev.at < end)});
+        const observed = raw.stock_evidence || {};
+        const bin = {...raw, end, coverage, covered, consumableCoverage, consumableCovered, chartCoverage, chartCovered,
+          counter:counterTransactions(raw), events:events.filter(ev => ev.at >= start && ev.at < end)};
+        if (returnWindow && start<returnWindow.end && end>returnWindow.start && coverage!=='full') {
+          bin.returnSubset=true;
+          bin.returnSubsetEnd=returnWindow.end;
+          bin.returned=raw.returned ?? 0;
+        }
+        // Timed stock observations are outside the ledger's measured window.
+        // Ledger events there can overlap them, so only add the disjoint in-window count.
+        for (const field of ['issued','consumable_units']) {
+          if (numeric(observed[field]) && seriesCoverage(bin,field) !== 'full') {
+            const ranges = salesField(field)?consumableCovered:covered;
+            const inside = bin.events.reduce((n,ev)=>n+(ranges.some(r=>r.start<=ev.at && ev.at<r.end) ? ev[field] || 0 : 0),0);
+            bin[field] = inside + Math.max(observed[field], (raw[field] || 0)-inside);
+            bin[field+'_stock_as_at'] = salesField(field)?stockSources?.sales_as_at:stockSources?.rental_as_at;
+          }
+        }
+        if ((bin.returnSubset || numeric(observed.issued) || numeric(observed.consumable_units)) && chartCoverage!=='full') bin.chartCoverage='partial';
+        bins.push(bin);
       }
     }
+    const times = [events[0]?.at,events.at(-1)?.at,...bins.flatMap(b=>[b.stock_evidence?.first,b.stock_evidence?.last])].filter(Boolean).sort();
     return {start:bins[0]?.start, end:bins.at(-1)?.end, bins, counter:comparableTotal(bins),
-      ...Object.fromEntries([...movementFields,'consumable_units'].map(field=>[field,total(selected.map(s=>s[field]))])),
-      first:events[0]?.at, last:events.at(-1)?.at};
+      ...Object.fromEntries([...movementFields,'consumable_units'].map(field=>[field,total(bins.map(b=>b[field]))])),
+      stockIssues:bins.some(b=>numeric(b.stock_evidence?.issued)), stockUnits:bins.some(b=>numeric(b.stock_evidence?.consumable_units)),
+      returnSubset:bins.some(b=>b.returnSubset),
+      first:times[0], last:times.at(-1)};
   }
 
   function dailyCoverage(bins, status, hasValue) {
@@ -102,6 +124,9 @@
         bucket.chartCoverage = dailyCoverage(pieces,b=>b.chartCoverage,movementObserved);
         bucket.consumable_units = p?.consumable_units;
         bucket.counter = p?.counter;
+        bucket.stockIssues = p?.stockIssues;
+        bucket.stockUnits = p?.stockUnits;
+        bucket.returnSubset = p?.returnSubset;
       }
       for(const f of names) bucket[f]=observed && numeric(p?.[f]) ? p[f] : null;
       return bucket;
@@ -109,6 +134,8 @@
     const at = k=>bins.map(b=>b[k]).filter(Boolean).sort();
     return {daily:true,bins,start:bins[0].start,end:bins.at(-1).end,first:at('first')[0],last:at('last').at(-1),
       consumable_units:total(bins.map(b=>b.consumable_units)),counter:comparableTotal(bins),
+      stockIssues:bins.some(b=>b.stockIssues),stockUnits:bins.some(b=>b.stockUnits),
+      returnSubset:bins.some(b=>b.returnSubset),
       daysWithActivity:bins.filter(b=>names.some(f=>b[f]>0)).length,
       unattributed_counts:total(bins.map(b=>b.unattributed_counts)),unconfirmed_counts:total(bins.map(b=>b.unconfirmed_counts)),...Object.fromEntries(names.map(f=>[f,total(bins.map(b=>b[f]))]))};
   }
@@ -120,34 +147,45 @@
     return Array.from({length:count+1}, (_, i) => i*step);
   }
 
-  // Draw only continuous measured windows. A partial interval with a record gets
-  // its own point so a line cannot imply coverage across an unmeasured gap.
+  // Solid lines follow continuous coverage. Dashed lines join adjacent activity
+  // observations only. A blank half hour always breaks both lines.
   function seriesGeometry(bins, field, x, y) {
-    const segments = [], points = [];
-    let active = null;
+    const segments = [], observedSegments = [], points = [];
+    let previous = null, active = null, activeObserved = null;
     for (const [i,b] of bins.entries()) {
       const value = b[field];
-      if (!numeric(value)) { active = null; continue; }
+      if (!numeric(value)) { previous = active = activeObserved = null; continue; }
       const coverage = seriesCoverage(b, field);
-      const covered = (field === 'consumable_issues' ? b.consumableCovered : b.covered) || [];
-      const isolated = coverage !== 'full' && (!b.day || field !== 'count_events');
+      const covered = (salesField(field) ? b.consumableCovered : b.covered) || [];
       let at = (millis(b.start)+millis(b.end))/2;
       if (coverage !== 'full' && !b.day) {
-        const recorded = b.events?.filter(ev=>ev[field]>0).at(-1)?.at || b.last;
+        const snapshotValue = numeric(b.stock_evidence?.[field]);
+        const recorded = snapshotValue ? b.stock_evidence['last_'+field] : b.events?.filter(ev=>ev[field]>0).at(-1)?.at || b.last;
+        const observationEnd = b[field+'_stock_as_at'] || (field==='returned' && b.returnSubsetEnd);
         if (recorded) at = millis(recorded);
+        else if (observationEnd) at = (millis(b.start)+Math.min(millis(b.end),millis(observationEnd)))/2;
         else if (covered.length) at = (millis(covered[0].start) + millis(covered[0].end))/2;
         else if (b.elapsed_end) at = (millis(b.start)+millis(b.elapsed_end))/2;
       }
-      const point = {x:x(at), y:y(value), value, i};
+      const span = covered.find(r=>millis(r.start)<=at && at<millis(r.end));
+      const point = {x:x(at), y:y(value), value, i, span, full:coverage==='full',
+        observedOnly:field!=='count_events' && coverage!=='full' && !covered.length};
       points.push(point);
-      if (!active || isolated || (b.day && i>0 && b.start!==bins[i-1].end)) {
-        active = [];
-        segments.push(active);
+      const adjacent = previous && bins[previous.i].end===b.start;
+      const leftCovered = previous && (previous.full || previous.span?.end===b.start);
+      const rightCovered = point.full || point.span?.start===b.start;
+      if (adjacent && ((leftCovered && rightCovered) || (b.day && field==='count_events'))) {
+        active.push(point);
+      } else {
+        active = [point]; segments.push(active);
       }
-      active.push(point);
-      if (isolated) active = null;
+      if (adjacent && point.observedOnly && previous.observedOnly && !b.day) {
+        if (!activeObserved) {activeObserved=[previous];observedSegments.push(activeObserved);}
+        activeObserved.push(point);
+      } else activeObserved=null;
+      previous=point;
     }
-    return {points, segments};
+    return {points, segments, observedSegments};
   }
 
   function quietPeriod(bins, fields) {
@@ -166,6 +204,26 @@
     return (data?.shifts || []).find(shift => millis(shift.start) <= at && at < millis(shift.end)) || null;
   }
 
+  function issueCoverageEnd(data, sales) {
+    let latest = '';
+    const key = sales ? 'consumable_covered_intervals' : 'covered_intervals';
+    for (const shift of data?.shifts || []) {
+      const ranges = shift[key] || (shift.bins || []).flatMap(b=>b[key] || []);
+      for (const range of ranges) if (range.end > latest) latest = range.end;
+    }
+    // Exports store an exclusive upper bound, one second after the last covered clock.
+    return latest ? local(millis(latest)-1000) : '';
+  }
+
+  function priorCoveredShift(data, before) {
+    const candidates = (data?.shifts || []).filter(s=>s.end<=before).sort((a,b)=>b.end.localeCompare(a.end));
+    return candidates.find(s=>s.bins?.length===24 && s.bins.every(b=>{
+      const end = b.end || local(millis(b.start)+1800000);
+      return movementFields.every(field=>numeric(b[field])) &&
+        [b.covered_intervals,b.consumable_covered_intervals].every(r=>r?.some(i=>i.start<=b.start && i.end>=end));
+    }));
+  }
+
   function mount(host, mode, data, overview = false) {
     if (!host || !controls[mode]) return;
     host.hidden=false;
@@ -179,12 +237,11 @@
     const asat = overview && millis(reportAt) < millis(sourceAt) ? reportAt : sourceAt;
     const consumableAsat = data?.consumable_as_at && overview && millis(reportAt) < millis(data.consumable_as_at)
       ? reportAt : data?.consumable_as_at || '';
-    const chartAsat = [asat,consumableAsat].filter(Boolean).sort().at(-1);
-    const days = overview ? (locked ? [{date:locked.day, shifts:[locked]}] : [])
-      : (isCount ? data?.days || [] : movementDays(data || {})).slice().sort((a,b) => b.date.localeCompare(a.date));
+    const chartAsat = [asat,consumableAsat,data?.stock_evidence?.rental_as_at,data?.stock_evidence?.sales_as_at].filter(Boolean).sort().at(-1);
+    const days = (isCount ? data?.days || [] : movementDays(data || {})).slice().sort((a,b) => b.date.localeCompare(a.date));
     const uid = 'mmg-trend-' + (++nextId);
-    const series = model.series;
-    const names = series.map(([field]) => field);
+    let series = model.series;
+    let names = series.map(([field]) => field);
     const state = {mode, overview, day:old?.day, shift:old?.shift || '', person:old?.person || '', paused:old?.paused || false, activeBin:old?.activeBin ?? null};
     if (overview) {
       state.day = locked?.day;
@@ -198,27 +255,20 @@
     host.classList.toggle('stx-overview', overview);
     host.classList.toggle('is-paused', state.paused);
     host.setAttribute('aria-labelledby',uid+'-title');
-    const heading = locked ? locked.shift+' shift · '+model.title : model.title;
-    let schedule = '';
-    if (locked) {
-      const end = locked.start.slice(0,10) === locked.end.slice(0,10) ? time(locked.end) : stamp(locked.end);
-      schedule = stamp(locked.start)+' – '+end+' AEST';
-    } else if (overview && numeric(millis(reportAt))) {
-      schedule = 'Report at '+stamp(reportAt)+' AEST';
-    }
     const source = isCount ? model.source+(asat?' · Data to '+stamp(asat)+' AEST':'')
-      : asat && asat === consumableAsat ? 'Transactions to '+stamp(asat)+' AEST'
-      : 'Gear transactions '+(asat?'to '+stamp(asat)+' AEST':'unavailable')+' · Consumable transactions '+
-        (consumableAsat?'to '+stamp(consumableAsat)+' AEST':'unavailable');
-    host.innerHTML = '<header class="sth"><div class="sth-title"><span class="sth-icon">'+svgLine+'</span><div><h3 id="'+uid+'-title">'+esc(heading)+'</h3>'+
-      '<p>'+(schedule?'<span class="stx-schedule">'+esc(schedule)+'</span>':'')+esc(source)+'</p></div></div></header>';
-    const missingOverview = overview && (!chartAsat || !locked?.bins?.some(movementObserved));
-    if (!days.length || missingOverview) {
+      : sourceAt ? 'Transactions exported '+stamp(sourceAt)+' AEST' : 'Transaction export time unavailable';
+    const gearEnd = !isCount && issueCoverageEnd(data,false), salesEnd = !isCount && issueCoverageEnd(data,true);
+    const through = at => at ? 'through '+stamp(at)+' AEST' : 'unavailable';
+    const issueDates = isCount?'':gearEnd && gearEnd===salesEnd ? 'Tool and consumable issue dates covered '+through(gearEnd)
+      : 'Tool issue dates '+through(gearEnd)+' · Consumable issue dates '+through(salesEnd);
+    host.innerHTML = '<header class="sth"><div class="sth-title"><span class="sth-icon">'+svgLine+'</span><div><h3 id="'+uid+'-title">'+esc(model.title)+'</h3>'+
+      '<p>'+esc(source)+'</p>'+(issueDates?'<p>'+esc(issueDates)+'</p>':'')+'</div></div></header>';
+    if (!days.length || (overview && !locked)) {
       const message = overview ? 'No transaction coverage is available for the shift at this report time.' : 'Recorded shift data is unavailable for this report.';
       host.insertAdjacentHTML('beforeend','<p class="stx-unavailable">'+esc(overview ? message : data?.reason || message)+'</p>');
       return;
     }
-    const hasEntries = d => isCount ? d.profiles?.some(p => p.count_events > 0) : d.shifts.some(s => movementFields.some(field=>s[field]>0) || s.consumable_units>0);
+    const hasEntries = d => isCount ? d.profiles?.some(p => p.count_events > 0) : d.shifts.some(s => movementFields.some(field=>s[field]>0) || s.consumable_units>0 || s.bins?.some(b=>b.stock_evidence?.issued>0 || b.stock_evidence?.consumable_units>0));
     if (state.day!=='all' && !days.some(d => d.date === state.day)) state.day = (days.find(hasEntries) || days[0]).date;
     if (!overview) host.insertAdjacentHTML('beforeend','<div class="stx-filters">'+
       '<label class="stx-field"><span>Operating day</span><select data-day><option value="all">All dates · daily totals</option>'+days.map(d => '<option value="'+esc(d.date)+'">'+esc(date(d.date))+'</option>').join('')+'</select></label>'+
@@ -230,9 +280,9 @@
     const weekdays = find('[data-day]'), people = find('[data-person]'), content = find('[data-content]');
     if (weekdays) {
       weekdays.value = state.day;
-      weekdays.onchange = () => {state.day = weekdays.value; state.activeBin = null; render();};
+      weekdays.onchange = () => {state.day = weekdays.value; state.activeBin = null; state.returnSelection=null; render();};
     }
-    for (const btn of host.querySelectorAll('[data-shift]')) btn.onclick = () => {state.shift = btn.dataset.shift; state.activeBin = null; render();};
+    for (const btn of host.querySelectorAll('[data-shift]')) btn.onclick = () => {state.shift = btn.dataset.shift; state.activeBin = null; state.returnSelection=null; render();};
     if (people) people.onchange = () => {state.person = people.value; state.activeBin = null; render();};
     if ('IntersectionObserver' in window) {
       state.observer = new IntersectionObserver(entries => host.classList.toggle('stx-visible', entries[0].isIntersecting));
@@ -243,6 +293,7 @@
       const day = days.find(d => d.date === state.day);
       const daily = state.day === 'all';
       const scopeDays=daily?days:[day], shifts=scopeDays.flatMap(d=>d.shifts||[]);
+      if (weekdays) weekdays.value=state.day;
       if (state.shift && !shifts.some(s => s.shift===state.shift)) state.shift = '';
       for (const btn of host.querySelectorAll('[data-shift]')) {
         btn.disabled = !!btn.dataset.shift && !shifts.some(s => s.shift === btn.dataset.shift);
@@ -255,10 +306,25 @@
         if(!available.includes(state.person))state.person='';
         people.value=state.person;
       }
-      const entry=d=>isCount?(group(d)?.profiles||[]).find(p=>(p.name||'')===state.person):movementProfile(d,state.shift,asat,consumableAsat);
-      const profile = daily ? dayProfile(scopeDays,entry,names) : entry(day);
+      const entry=d=>isCount?(group(d)?.profiles||[]).find(p=>(p.name||'')===state.person):movementProfile(d,state.shift,asat,consumableAsat,data.return_observation_window,data.stock_evidence);
+      const profile = daily ? dayProfile(scopeDays,entry,model.series.map(([field])=>field)) : entry(day);
       if (!profile?.bins?.length) {content.innerHTML='<p class="stx-unavailable">No recorded intervals are available for this selection.</p>';return;}
-      const bins = profile.bins;
+      const allBins = profile.bins;
+      const elapsed = !daily && !isCount && chartAsat>=profile.start && chartAsat<profile.end ?
+        allBins.filter(b=>b.start<=chartAsat) : allBins;
+      const bins = elapsed;
+      const zoomed = bins.length<allBins.length;
+      const plotted = {...profile,bins};
+      series = !isCount && profile.stockUnits ? [model.series[0],model.series[1],['consumable_units','Consumable units issued','sale']] : model.series;
+      names = series.map(([field])=>field);
+      if (overview) {
+        const selected = shifts.find(s=>s.shift===state.shift);
+        if (selected) {
+          const end = selected.start.slice(0,10) === selected.end.slice(0,10) ? time(selected.end) : stamp(selected.end);
+          find('h3').textContent=selected.shift+' shift · '+model.title;
+          find('.sth p').textContent=stamp(selected.start)+' – '+end+' AEST · '+source;
+        }
+      }
       const covered = bins.some(b => b.coverage==='full' || b.coverage==='partial' || names.some(f => numeric(b[f])));
       const distinct = numeric(profile.tools) && numeric(profile.cons) && covered ? profile.tools + profile.cons : null;
       const metrics = isCount ? [
@@ -266,17 +332,18 @@
         [daily?'Days with counts':'Distinct items',daily?(covered?fmt(profile.daysWithActivity):'—'):fmt(distinct),
           daily?'Operating dates':numeric(distinct)?fmt(profile.tools)+' tool assets · '+fmt(profile.cons)+' consumable lines':'','neutral']
       ] : [
-        ['Gear issued',fmt(profile.issued),'Rental gear','issue'],
-        ['Gear returned',fmt(profile.returned),'Rental gear','return'],
-        ['Consumable issues',fmt(profile.consumable_issues),numeric(profile.consumable_units) ? fmt(profile.consumable_units)+' units issued' : 'Units unavailable','sale']
+        ['Gear issued',fmt(profile.issued),profile.stockIssues?'Recorded issues':'Rental gear','issue'],
+        ['Gear returned',fmt(profile.returned),profile.returnSubset?'Recorded returns':'Rental gear','return'],
+        profile.stockUnits ? ['Consumable units issued',fmt(profile.consumable_units),'Recorded units','sale']
+          : ['Consumable issues',fmt(profile.consumable_issues),numeric(profile.consumable_units) ? fmt(profile.consumable_units)+' units issued' : 'Units unavailable','sale']
       ];
       const firstLast = profile.first && profile.last ? [profile.first,profile.last] : [];
-      content.innerHTML = '<div class="stx-metrics">'+metrics.map(([label,value,sub,tone])=>'<div class="stx-metric tone-'+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(overview && tone!=='sale'?'':'<small>'+esc(sub)+'</small>')+'</div>').join('')+
+      content.innerHTML = '<div class="stx-metrics">'+metrics.map(([label,value,sub,tone])=>'<div class="stx-metric tone-'+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(overview && sub==='Rental gear'?'':'<small>'+esc(sub)+'</small>')+'</div>').join('')+
         '<div class="stx-timing">'+(firstLast.length ?
           firstLast.map((at,i)=>'<span><i class="stx-signal"></i>'+(i?'Last':'First')+(isCount?' count':' activity')+' <b title="'+esc(stamp(at))+' AEST">'+esc(at.slice(0,10)!==state.day?at.slice(8,10)+' '+new Intl.DateTimeFormat('en-AU',{month:'short',timeZone:'UTC'}).format(new Date(millis(at)))+' · ':'')+esc(time(at))+'</b></span>').join('')
           : '<span>'+(covered?'No timed '+(isCount?'counts':'movements')+' recorded':'No timed records available')+'</span>')+'</div></div>'+
-        '<div class="stx-chart"><div class="stx-charthead"><div><h4>'+(isCount?'Count entries':'Counter activity')+(daily?' by operating day':' per half hour')+'</h4>'+
-        (overview?'':'<p>'+esc(state.shift ? state.shift+' shift' : daily?'All shifts':'Full operating day')+' · '+esc(daily?date(bins[0].day)+' – '+date(bins.at(-1).day):time(profile.start)+'–'+time(profile.end)+' AEST')+(isCount && state.person?' · '+esc(state.person):'')+'</p>')+'</div>'+
+        '<div class="stx-chart"><div class="stx-charthead"><div><h4>'+(isCount?'Count entries':profile.stockUnits?'Gear movements and consumable units':'Counter activity')+(daily?' by operating day':' per half hour')+'</h4>'+
+        ((overview && !zoomed)?'':'<p>'+esc(zoomed?'Elapsed activity · '+time(profile.start)+'–'+time(chartAsat)+' AEST':(state.shift ? state.shift+' shift' : daily?'All shifts':'Full operating day')+' · '+(daily?date(bins[0].day)+' – '+date(bins.at(-1).day):time(profile.start)+'–'+time(profile.end)+' AEST'))+(isCount && state.person?' · '+esc(state.person):'')+'</p>')+'</div>'+
         '<button type="button" class="stx-motion" data-motion></button></div>'+
         '<div class="stx-legend">'+series.map(([,label,tone])=>'<span class="tone-'+tone+'"><i></i>'+label+'</span>').join('')+'</div>'+
         '<div class="stx-coordinate"><div class="stx-y" aria-hidden="true"></div><div><div class="stx-plot"></div><div class="stx-x" aria-hidden="true"></div></div></div>'+
@@ -287,12 +354,40 @@
         const workload = document.createElement('p');
         workload.className = 'stx-workload';
         const strong = document.createElement('strong');
-        strong.textContent = numeric(profile.counter) ? fmt(profile.counter)+' recorded counter transactions' : 'Combined total unavailable';
+        strong.textContent = numeric(profile.counter) ? fmt(profile.counter)+' recorded counter transactions' : 'Recorded activity';
+        let evidenceText = ' · Issue and return records cover different periods.';
+        if (profile.stockIssues || profile.stockUnits) {
+          const sources=[];
+          if (profile.stockIssues) sources.push('asset issues observed in Rental Stock');
+          if (profile.stockUnits) sources.push('units issued in Sales Stock');
+          evidenceText = ' includes '+sources.join(' and ')+'.';
+          if (profile.stockUnits) evidenceText+=' A consumable issue can contain several units.';
+        }
         workload.append(strong, document.createTextNode(numeric(profile.counter) ?
-          ' · One per tool issued, tool returned or consumable issue.' : ' · Gear and consumable source coverage differs.'));
+          ' · One per tool issued, tool returned or consumable issue.' : evidenceText));
+        if ((!daily && bins.some(b=>b.chartCoverage==='unknown' || (b.chartCoverage==='partial' && !b.chartCovered?.length))) || state.returnSelection) {
+          const target=state.returnSelection || priorCoveredShift(data,profile.start);
+          if (target) {
+            const button=document.createElement('button');
+            button.type='button';button.className='stx-open-day stx-prior';
+            button.textContent=state.returnSelection?'Back to selected '+(target.shift?'shift':'day'):'View fully covered shift · '+date(target.day)+' · '+target.shift;
+            button.onclick=()=>{
+              state.returnSelection=state.returnSelection?null:{day:state.day,shift:state.shift};
+              state.day=target.day;state.shift=target.shift;state.activeBin=null;render();
+              (find('.stx-prior') || find('.stx-motion'))?.focus({preventScroll:true});
+            };
+            workload.append(button);
+          }
+        }
         find('.stx-metrics').after(workload);
       }
       if(!isCount && !overview) notes.push('SiteIQ selects hires by issue date. Their returns appear at the recorded return time.');
+      if(profile.returnSubset) notes.push('After the issue-date cutoff, gear returns count earlier hires in the export. A zero means no return was recorded for those hires in that interval.');
+      const stockTimes=[];
+      if (profile.stockIssues && data.stock_evidence?.rental_as_at) stockTimes.push('Rental Stock at '+stamp(data.stock_evidence.rental_as_at)+' AEST');
+      if (profile.stockUnits && data.stock_evidence?.sales_as_at) stockTimes.push('Sales Stock at '+stamp(data.stock_evidence.sales_as_at)+' AEST');
+      if (stockTimes.length) notes.push(stockTimes.join(' · ')+'.');
+      if(profile.stockIssues || profile.stockUnits || profile.returnSubset) notes.push('Dashed segments join adjacent half-hours with recorded observations. Gaps have no reading.');
       if (isCount && profile.unattributed_counts) notes.push(fmt(profile.unattributed_counts)+' additional '+(profile.unattributed_counts===1?'check has':'checks have')+' no recorded operator.');
       if(isCount && profile.unconfirmed_counts) notes.push(fmt(profile.unconfirmed_counts)+' additional records have an unconfirmed quantity.');
       if(!isCount && data.reason) notes.push(data.reason);
@@ -306,7 +401,7 @@
       const quiet = quietPeriod(bins,names);
       if (!overview && !daily && quiet) notes.push('Longest covered run of half hours with no recorded '+(isCount?'counts':'movements')+' · '+interval(quiet)+' AEST.');
       find('[data-notes]').textContent = notes.join(' ');
-      draw(profile);
+      draw(plotted);
     }
 
     function draw(profile) {
@@ -316,7 +411,7 @@
       const ticks = limitAndTicks(peak), y = n => 194-186*n/ticks.at(-1);
       const plot=find('.stx-plot'), axis=find('.stx-x');
       find('.stx-y').innerHTML=ticks.map(n=>'<span style="top:'+y(n)/2+'%">'+fmt(n)+'</span>').join('');
-      const tickCount = bins.length > 24 ? 6 : 4;
+      const tickCount = bins.length > 24 ? 6 : Math.min(bins.length,4);
       if(daily){
         const step=Math.max(1,Math.ceil(bins.length/5)), short=at=>new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(at));
         axis.innerHTML=bins.map((b,i)=>i%step===0 || i===bins.length-1?'<span class="stx-day-label" style="left:'+x((millis(b.start)+millis(b.end))/2)/10+'%">'+esc(short(millis(b.start)))+'</span>':'').join('');
@@ -332,7 +427,10 @@
         const low=millis(b.start),high=millis(b.end);
         const coverage = b.chartCoverage || b.coverage;
         if (coverage==='future') shapes+=rect(low,high,'class="stx-future"');
-        if (coverage==='unknown' || (daily && coverage==='partial')) shapes+=rect(low,high,hatch);
+        if (coverage==='unknown' || (daily && coverage==='partial')) {
+          const cap=!daily && chartAsat?Math.max(low,Math.min(high,millis(chartAsat))):high;
+          shapes+=rect(low,cap,hatch)+rect(cap,high,'class="stx-future"');
+        }
         if (!daily && coverage==='partial') {
           const cap=chartAsat?Math.min(high,Math.max(low,millis(chartAsat))):high;
           let at=low;
@@ -351,7 +449,7 @@
       const allGeometry=series.map(([field])=>seriesGeometry(bins,field,x,y));
       const dots=[];
       series.forEach(([field,,tone],s)=>{
-        const {points,segments}=allGeometry[s];
+        const {points,segments,observedSegments}=allGeometry[s];
         const col='tone-'+tone;
         for(const seg of segments){
           const d=seg.map((p,i)=>(i?'L':'M')+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
@@ -361,6 +459,11 @@
               '<path class="stx-aura '+col+'" d="'+d+'"/><path class="stx-line '+col+'" d="'+d+'"/>';
             if(seg.some(p=>p.value>0)) shapes+='<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>';
           }
+        }
+        for(const seg of observedSegments){
+          const d=seg.map((p,i)=>(i?'L':'M')+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
+          shapes+='<path class="stx-line stx-observed '+col+'" d="'+d+'"/>';
+          if(seg.some(p=>p.value>0)) shapes+='<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>';
         }
         const high=points.reduce((best,p)=>p.value>0 && (!best || p.value>best.value)?p:best,null);
         if(high) dots.push('<i class="stx-peak '+col+'" style="left:'+high.x/10+'%;top:'+high.y/2+'%"></i>');
@@ -395,9 +498,9 @@
         const dateStamp=(afterMidnight?date(b.start)+' · ':'')+period;
         const isolated=!daily && !isCount && !b.covered?.length && b.events?.some(ev=>ev.issued || ev.returned);
         const status = b.chartCoverage || b.coverage;
-        const condition = isolated?'Gear movement outside rental window':({full:'',partial:'Partial coverage',future:'After data cutoff',unknown:'No export coverage'}[status] || '');
+        const condition = b.stock_evidence?'Stock register observations':(isolated || b.returnSubset)?'Returns from earlier hires':({full:'',partial:'Partial coverage',future:'After data cutoff',unknown:'No export coverage'}[status] || '');
         const labels=series.map(([field,label])=>fmt(b[field])+' '+label.toLowerCase());
-        const extraUnits = !isCount && b.consumable_units>0 && !(b.consumable_issues>0) ?
+        const extraUnits = !isCount && !profile.stockUnits && b.consumable_units>0 && !(b.consumable_issues>0) ?
           fmt(b.consumable_units)+' additional '+(b.consumable_units===1?'unit':'units')+' on earlier issues' : '';
         if (extraUnits) labels.push(extraUnits);
         state.activeBin=i;
@@ -419,6 +522,12 @@
         }else{
           const units = numeric(b.consumable_units) ? fmt(b.consumable_units)+' consumable units issued' : 'Consumable units unavailable';
           detailTotals='<p>'+esc(units)+'</p>';
+          if (profile.stockUnits) detailTotals+='<p>'+esc(numeric(b.consumable_issues)?fmt(b.consumable_issues)+' consumable issue transactions recorded':'Consumable transaction count unavailable')+'</p>';
+          if (b.stock_evidence) {
+            const stock=b.stock_evidence;
+            if (numeric(stock.issued)) detailTotals+='<p>'+esc(fmt(stock.issued)+' latest asset issues in Rental Stock')+'</p>';
+            if (numeric(stock.consumable_units)) detailTotals+='<p>'+esc(fmt(stock.consumable_units)+' units issued in Sales Stock')+'</p>';
+          }
           if (b.coverage !== b.consumableCoverage) {
             const label = {full:'covered',partial:'partly covered',future:'after cutoff',unknown:'unavailable'};
             detailTotals+='<p>'+esc('Gear coverage · '+label[b.coverage]+' / Consumable coverage · '+label[b.consumableCoverage])+'</p>';
@@ -443,7 +552,7 @@
           return;
         }
         if(entries) entries='<table><thead><tr><th scope="col">Time (AEST)</th><th scope="col">Recorded activity</th></tr></thead><tbody>'+entries+'</tbody></table>';
-        else entries='<p>'+esc(status==='future'?'This interval follows the data cutoff.':status==='unknown'?'Export coverage is unavailable for this interval.':status==='partial'?'No timed entries in the observed part of this interval.':'No timed entries were recorded in this interval.')+'</p>';
+        else entries='<p>'+esc(b.stock_evidence || b.returnSubset ? 'No individual transaction times to show for this interval.' : status==='future'?'This interval follows the data cutoff.':status==='unknown'?'Export coverage is unavailable for this interval.':status==='partial'?'No timed entries in the observed part of this interval.':'No timed entries were recorded in this interval.')+'</p>';
         detail.innerHTML=detailTotals+entries;
       };
       const legend=find('.stx-legend');
@@ -479,5 +588,5 @@
     host.classList.remove('shift-trend','is-count','stx-visible','is-paused','stx-overview');
   }
   const mountOverview = (host, movements) => mount(host, 'movement', movements, true);
-  window.MMGShiftTrends={mount,unmount,mountOverview,shiftAtReport,counterTransactions};
+  window.MMGShiftTrends={mount,unmount,mountOverview,shiftAtReport,counterTransactions,movementProfile,seriesGeometry,priorCoveredShift,issueCoverageEnd};
 })();

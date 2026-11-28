@@ -3,9 +3,10 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 
-from consumable_usage import number
+from consumable_usage import number, quantity
 from qr_facts import event_key, rental_transactions, text
 from utilisation import stamp
+from variant_history import unique_assets
 
 
 HALF_HOUR = timedelta(minutes=30)
@@ -225,13 +226,165 @@ def _coverage(start, end, windows):
             'covered_intervals': [{'start': iso(a), 'end': iso(b)} for a, b in spans]}
 
 
-def report(history, arrival, departure, as_of, reason=''):
+def _apply_asset_issues(previous, latest, pulled):
+    readings = dict(previous)
+    for asset, issued in latest.items():
+        events = list(previous.get(asset, ()))
+        # A clock earlier than the last sighting cannot establish a second hire.
+        # Supersede that reading. A later clock proves a separately observed issue.
+        while events and events[-1][0] != issued and issued <= events[-1][1]:
+            events.pop()
+        if events and events[-1][0] == issued:
+            events.pop()
+        readings[asset] = [*events, [issued, pulled]]
+    return readings
+
+
+def _stock_issue_archive(schedule, pulled, latest, prior, windows, since):
+    """Keep exact asset/clock evidence privately until ledger coverage supersedes it."""
+    prior = prior if prior and prior.get('schedule') == schedule and prior.get('version') == 1 else {}
+    previous = prior.get('previous', {})
+    old_pull = prior.get('as_at', '')
+    if iso(pulled) > old_pull and old_pull:
+        previous = _apply_asset_issues(previous, prior['latest'], old_pull)
+    elif iso(pulled) < old_pull:
+        pulled = datetime.fromisoformat(old_pull)
+        latest = prior['latest']
+    def outstanding(at):
+        return (not since or at >= since) and not any(low <= at < high for low, high in windows)
+
+    previous = {key: [event for event in events if outstanding(event[0])] for key, events in previous.items()}
+    previous = {key: events for key, events in previous.items() if events}
+    latest = {key: at for key, at in latest.items() if key in previous or outstanding(at)}
+    pulled = iso(pulled)
+    archive = {'version': 1, 'schedule': schedule, 'as_at': pulled, 'previous': previous, 'latest': latest}
+    # Keep the preceding state so a replacement export for this exact pull can
+    # be replayed from the same inputs, including removal of a corrected row.
+    confirmed = _apply_asset_issues(previous, latest, pulled)
+    return archive, [at for events in confirmed.values() for at, _ in events if outstanding(at)]
+
+
+def stock_readings(schedule, rental, rental_ref, sales, sales_ref, *, prior_assets=None, ledger=None, since=None):
+    """Timed stock observations. Sales rows identify units and lines, not receipts."""
+    def cutoff(reference):
+        if schedule and reference.get('schedule') == schedule and not reference.get('scoped'):
+            return reference.get('requested')
+
+    rental_pull, sales_pull = cutoff(rental_ref), cutoff(sales_ref)
+    observations = defaultdict(lambda: defaultdict(int))
+    unknown_dates = {'issued': set(), 'consumable_units': set()}
+    latest = {}
+    def unplaced(field, day):
+        midnight = stamp(day, time())
+        unknown_dates[field].add(midnight.date() if midnight else None)
+
+    if rental_pull:
+        unique, _, _ = unique_assets(rental)
+        valid_items = {text(row['ITEM_NUMBER']) for row in unique}
+        if not any('ON_HIRE_DATE' in r and 'ON_HIRE_TIME' in r for r in unique):
+            unknown_dates['issued'].add(None)
+        for row in rental:
+            if text(row.get('ITEM_NUMBER')) not in valid_items and (row.get('ON_HIRE_DATE') or row.get('ON_HIRE_TIME')):
+                unplaced('issued', row.get('ON_HIRE_DATE'))
+        for row in unique:
+            issued = stamp(row.get('ON_HIRE_DATE'), row.get('ON_HIRE_TIME'))
+            if issued and issued <= rental_pull:
+                # Rental Stock keeps the latest issue of each asset, even after return.
+                key = event_key('Rental Stock asset', text(row['ITEM_NUMBER']))
+                latest[key] = iso(issued)
+            elif not issued and (row.get('ON_HIRE_DATE') or row.get('ON_HIRE_TIME')):
+                unplaced('issued', row.get('ON_HIRE_DATE'))
+    asset_archive, recorded = _stock_issue_archive(schedule, rental_pull, latest, prior_assets,
+                                                  (ledger or {}).get('windows', []), since)
+    for at in recorded:
+        observations[datetime.fromisoformat(at)]['issued'] += 1
+    if asset_archive['as_at'] != iso(rental_pull):
+        rental_pull = datetime.fromisoformat(asset_archive['as_at'])
+        unknown_dates['issued'].add(None)
+    if sales_pull:
+        if not any({'SALES_DATE', 'SALES_TIME', 'SALES_QUANTITY', 'SKU_NUMBER'} <= r.keys() for r in sales):
+            unknown_dates['consumable_units'].add(None)
+        for row in sales:
+            sold = quantity(row.get('SALES_QUANTITY'))
+            if sold is None and (row.get('SALES_DATE') or row.get('SALES_TIME')):
+                unplaced('consumable_units', row.get('SALES_DATE'))
+            if not sold:
+                continue
+            when = stamp(row.get('SALES_DATE'), row.get('SALES_TIME'))
+            if not when or not text(row.get('SKU_NUMBER')):
+                unplaced('consumable_units', row.get('SALES_DATE'))
+            elif when <= sales_pull:
+                observations[when]['consumable_units'] += sold
+                observations[when]['consumable_lines'] += 1
+    return {'rental_as_at': iso(rental_pull), 'sales_as_at': iso(sales_pull)}, observations, unknown_dates, asset_archive
+
+
+def stock_bins(stock, low, high, rental_windows, sales_windows):
+    """Group only observations outside the matching ledger's selection window."""
+    sources, observations, unknown_dates, _ = stock
+    bins = {}
+    for when, counts in sorted(observations.items()):
+        if not low <= when < high:
+            continue
+        start = when.replace(minute=30 * (when.minute // 30), second=0, microsecond=0)
+        at = iso(when)
+        for field, windows in (('issued', rental_windows), ('consumable_units', sales_windows)):
+            if not counts.get(field) or any(a <= when < b for a, b in windows):
+                continue
+            bucket = bins.setdefault(start, {'first': at})
+            bucket['last'] = at
+            bucket.setdefault('first_' + field, at)
+            bucket['last_' + field] = at
+            bucket[field] = bucket.get(field, 0) + counts[field]
+            if field == 'consumable_units':
+                bucket['consumable_lines'] = bucket.get('consumable_lines', 0) + counts['consumable_lines']
+    for bucket in bins.values():
+        if 'consumable_units' in bucket:
+            bucket['consumable_units'] = number(bucket['consumable_units'])
+    # These zeros count only the stock export's timed observations. A latest-
+    # issue register cannot establish zero store transactions. Suppress even
+    # this source-specific reading if an unresolved row could fall in the bin.
+    for field, source, windows in (('issued', 'rental_as_at', rental_windows),
+                                   ('consumable_units', 'sales_as_at', sales_windows)):
+        if not sources.get(source) or not windows or None in unknown_dates[field]:
+            continue
+        until = min(high, datetime.fromisoformat(sources[source]) + SECOND)
+        cutoff = windows[-1][1]
+        clock = cutoff.replace(minute=30 * (cutoff.minute // 30), second=0, microsecond=0)
+        while clock < until and cutoff < until:
+            if clock.date() not in unknown_dates[field]:
+                bucket = bins.setdefault(clock, {})
+                bucket.setdefault(field, 0)
+                if field == 'consumable_units':
+                    bucket.setdefault('consumable_lines', 0)
+            clock += HALF_HOUR
+    return bins
+
+
+def report(history, arrival, departure, as_of, reason='', *, stock=None, transaction_ref=None):
+    stock = stock or ({}, {}, {}, {})
+    sources, observations, _, _ = stock
+    if as_of:
+        as_of = max([as_of, *(datetime.fromisoformat(at) for at in sources.values() if at)])
     result = {'as_at': history.get('as_at', ''), 'report_at': iso(as_of), 'start':'', 'end':'', 'reason': reason,
               'excluded': history.get('excluded', 0), 'shifts': [],
               'consumable_as_at': history.get('consumable_as_at', ''),
               'consumable_excluded': history.get('consumable_excluded', 0),
               'consumable_partial_source': history.get('consumable_partial_source', False)}
-    if not history or not arrival or not as_of:
+    if sources:
+        result['stock_evidence'] = sources
+    # Beyond the export's hire-start selection window we can still count timed
+    # returns for the selected hire cohort. A stale or filtered extract cannot
+    # establish new observation bins, and this never extends full-store coverage.
+    if (transaction_ref and not reason and not transaction_ref.get('scoped')
+            and transaction_ref.get('schedule') == history.get('schedule') and transaction_ref.get('period')
+            and iso(transaction_ref.get('requested')) == history.get('as_at')
+            and history.get('consumable_partial_source') is False and history.get('excluded') == 0):
+        start = transaction_ref['period'][1] + SECOND
+        end = transaction_ref['requested'] + SECOND
+        if start < end:
+            result['return_observation_window'] = {'start': iso(start), 'end': iso(end)}
+    if not arrival or not as_of or (not history and not observations):
         return result
     first_date = date.fromisoformat(arrival)
     last_date = min(date.fromisoformat(departure) if departure else as_of.date(),
@@ -239,13 +392,16 @@ def report(history, arrival, departure, as_of, reason=''):
     lo = datetime.combine(first_date, time())
     hi = min(as_of + SECOND, datetime.combine(last_date + timedelta(days=1), time(6)))
     windows = intervals((max(lo, datetime.fromisoformat(a)), min(hi, datetime.fromisoformat(b)))
-                        for a, b in history['windows'])
-    if not windows:
-        result['reason'] = reason or 'No rental movement coverage overlaps the shutdown dates.'
-        return result
-    result.update(start=iso(windows[0][0]), end=iso(windows[-1][1]))
+                        for a, b in history.get('windows', []))
     draw_windows = intervals((max(lo, datetime.fromisoformat(a)), min(hi, datetime.fromisoformat(b)))
                              for a, b in history.get('consumable_windows', []))
+    readings = stock_bins(stock, lo, hi, windows, draw_windows)
+    if not windows:
+        result['reason'] = reason or 'No rental movement coverage overlaps the shutdown dates.'
+        if not readings:
+            return result
+    else:
+        result.update(start=iso(windows[0][0]), end=iso(windows[-1][1]))
     fields = ('issued', 'returned', 'consumable_issues', 'consumable_units')
     at_shift = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))
 
@@ -257,7 +413,7 @@ def report(history, arrival, departure, as_of, reason=''):
             key = ((when - timedelta(hours=6)).date(), 'Day' if 6 <= when.hour < 18 else 'Night')
             at_shift[key][when][field] += count
 
-    for issued, returned, count in history['rentals'].values():
+    for issued, returned, count in history.get('rentals', {}).values():
         add_movement(issued, 'issued', count)
         add_movement(returned, 'returned', count)
     for lines in history.get('consumable_lines', {}).values():
@@ -268,7 +424,8 @@ def report(history, arrival, departure, as_of, reason=''):
                 add_movement(issued, 'consumable_units', Decimal(str(count)))
     # Include an arrival-morning movement on the preceding night shift if the
     # source covers it, keeping midnight on the shift that actually started it.
-    day = min([first_date, (windows[0][0]-timedelta(hours=6)).date(),
+    day = min([first_date, *((start-timedelta(hours=6)).date() for start in readings),
+               *((start-timedelta(hours=6)).date() for start, _ in windows),
                *(shift_date for shift_date, _ in at_shift)])
     while day <= last_date:
         for shift, hour in [('Day', 6), ('Night', 18)]:
@@ -291,6 +448,8 @@ def report(history, arrival, departure, as_of, reason=''):
                              'consumable_issues': draw_empty, 'consumable_units': draw_empty,
                              'consumable_covered_intervals': draw_part['covered_intervals'],
                              'consumable_covered_minutes': draw_part['covered_minutes']})
+                if clock in readings:
+                    bins[-1]['stock_evidence'] = readings[clock]
             recorded = []
             endpoints = {field: [] for field in fields}
             for at, counts in events:

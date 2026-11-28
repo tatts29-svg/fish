@@ -36,6 +36,112 @@ class ShiftMovements(unittest.TestCase):
         result = moves.report(snap, '2026-11-24', '2026-11-27', datetime.fromisoformat(pull))
         return {(s['day'],s['shift']):s for s in result['shifts']}
 
+    def test_stock_observations_fill_only_uncovered_times_without_changing_the_ledger(self):
+        def asset(item, clock):
+            return dict(ITEM_NUMBER=item, ON_HIRE_DATE=DAY, ON_HIRE_TIME=clock)
+
+        def sale(clock, sold, returned=0):
+            return dict(SKU_NUMBER='A', SALES_DATE=DAY, SALES_TIME=clock,
+                        SALES_QUANTITY=sold, RETURN_QUANTITY=returned)
+
+        rental_ref = dict(schedule=SCHEDULE, requested=datetime.fromisoformat('2026-11-25T18:24'))
+        sales_ref = dict(schedule=SCHEDULE, requested=datetime.fromisoformat('2026-11-25T18:19'))
+        rentals = [asset('old', '18:05'), asset('new', '18:11'), asset('new', '18:11'),
+                   asset('conflict', '18:12'), asset('conflict', '18:13'), asset('future', '18:25')]
+        sales = [sale('18:06', 2), sale('18:15', '2.5', 1), sale('18:15', 1),
+                 sale('18:18', 0, 3), sale('18:20', 6), sale('', 1)]
+        timings = moves.stock_readings(SCHEDULE, rentals, rental_ref, sales, sales_ref)
+        archive, _ = read([movement(issued='18:05', returned='18:22')],
+                          hi='2026-11-25T18:09:59', pull='2026-11-25T18:26')
+        data = moves.report(archive, '2026-11-25', '2026-11-26', datetime.fromisoformat('2026-11-25T18:26'), stock=timings)
+        night = data['shifts'][1]
+        self.assertEqual((night['issued'], night['returned'], night['consumable_issues'], night['consumable_units']),
+                         (1, 1, 0, 0))
+        self.assertEqual(data['stock_evidence'], {'rental_as_at':'2026-11-25T18:24:00', 'sales_as_at':'2026-11-25T18:19:00'})
+        evidence = night['bins'][0]['stock_evidence']
+        self.assertEqual((evidence['issued'], evidence['consumable_lines'], evidence['consumable_units']), (1, 2, 3.5))
+        self.assertEqual((evidence['first'], evidence['first_issued'], evidence['last'], evidence['last_consumable_units']),
+                         ('2026-11-25T18:11:00', '2026-11-25T18:11:00', '2026-11-25T18:15:00', '2026-11-25T18:15:00'))
+        self.assertNotIn('stock_evidence', night['bins'][1])
+        # A later full transaction selection supersedes overlapping stock evidence.
+        refreshed, _ = read([], hi='2026-11-25T18:29:59', pull='2026-11-25T18:30', prior=archive)
+        updated = moves.report(refreshed, '2026-11-25', None, datetime.fromisoformat('2026-11-25T18:30'), stock=timings)
+        self.assertNotIn('stock_evidence', updated['shifts'][1]['bins'][0])
+
+    def test_snapshot_only_midnight_events_and_unqualified_sources(self):
+        day = '26/11/2026'
+        pull = datetime.fromisoformat('2026-11-26T00:13')
+        ref = dict(schedule=SCHEDULE, requested=pull)
+        assets = [dict(ITEM_NUMBER='A', ON_HIRE_DATE=day, ON_HIRE_TIME='00:03')]
+        sales = [dict(SKU_NUMBER='S', SALES_DATE=day, SALES_TIME='00:05', SALES_QUANTITY=4)]
+        for rental_ref, sales_ref in ((dict(ref, scoped=True), dict(ref, schedule='Another shutdown')), ({}, {})):
+            sources, readings, _, _ = moves.stock_readings(SCHEDULE, assets, rental_ref, sales, sales_ref)
+            self.assertEqual(sources, {'rental_as_at':'', 'sales_as_at':''})
+            self.assertFalse(readings)
+        data = moves.report({}, '2026-11-25', None, pull, stock=moves.stock_readings(SCHEDULE, assets, ref, sales, ref))
+        night = next(s for s in data['shifts'] if s['shift'] == 'Night')
+        self.assertEqual(night['day'], '2026-11-25')
+        self.assertTrue(all(night[k] is None for k in ('issued','returned','consumable_issues','consumable_units')))
+        self.assertFalse(night['covered_intervals'])
+        self.assertFalse(night['consumable_covered_intervals'])
+        evidence = night['bins'][12]['stock_evidence']
+        self.assertEqual((evidence['issued'], evidence['consumable_units']), (1, 4))
+        self.assertNotIn('consumable_issues', evidence)
+
+    def test_zero_bins_only_measure_the_current_stock_registers_and_selected_return_cohort(self):
+        pulled = datetime.fromisoformat('2026-11-25T20:07')
+        source = dict(schedule=SCHEDULE, requested=pulled)
+        period = (datetime.fromisoformat('2026-11-25T17:45'), datetime.fromisoformat('2026-11-25T18:14:59'))
+        tx_ref = dict(source, period=period)
+        archive, _ = read([movement(issued='17:55', returned='19:45')],
+                          hi='2026-11-25T18:14:59', pull='2026-11-25T20:07')
+        assets = [dict(ITEM_NUMBER='A', ON_HIRE_DATE=DAY, ON_HIRE_TIME='18:17')]
+        sales = [dict(SKU_NUMBER='S', SALES_DATE=DAY, SALES_TIME='18:15', SALES_QUANTITY=1)]
+        def render(rows, why=''):
+            stocks = moves.stock_readings(SCHEDULE, assets, source, rows, source)
+            return moves.report(archive, '2026-11-25', None, pulled, why, stock=stocks, transaction_ref=tx_ref)
+        output = render(sales)
+        self.assertEqual(output['return_observation_window'], {'start':'2026-11-25T18:15:00', 'end':'2026-11-25T20:07:01'})
+        bins = output['shifts'][1]['bins']
+        self.assertEqual(bins[1]['stock_evidence'], {'issued':0, 'consumable_units':0, 'consumable_lines':0})
+        self.assertIsNone(bins[1]['issued'])
+        self.assertIsNone(bins[1]['consumable_issues'])
+        self.assertIsNone(bins[1]['returned'])
+        self.assertNotIn('stock_evidence', bins[5])  # after the 20:07 source pull
+        sales.append(dict(SKU_NUMBER='X', SALES_DATE=DAY, SALES_TIME='', SALES_QUANTITY=2))
+        self.assertNotIn('consumable_units', render(sales)['shifts'][1]['bins'][1]['stock_evidence'])
+        self.assertNotIn('return_observation_window', render(sales, why='Stale transaction export'))
+
+    def test_successive_asset_sightings_preserve_reissues_until_ledger_catches_up(self):
+        def observe(issued, pulled, prior=None, windows=(), schedule=SCHEDULE):
+            ref = dict(schedule=schedule, requested=datetime.fromisoformat('2026-11-25T' + pulled))
+            rows = [dict(ITEM_NUMBER='private-asset-123', HIRER_NAME='private-name', ON_HIRE_DATE=DAY, ON_HIRE_TIME=issued)] if issued else []
+            return moves.stock_readings(schedule, rows, ref, [], {}, prior_assets=prior,
+                                        ledger={'windows': windows}, since='2026-11-24')
+        def recorded(state):
+            return [at.strftime('%H:%M') for at in sorted(state[1])]
+        first = observe('07:05','07:30')
+        same = observe('07:05','08:00', first[3])
+        self.assertEqual(recorded(same), ['07:05'])
+        second = observe('08:20','08:40', same[3])
+        self.assertEqual(recorded(second), ['07:05','08:20'])
+        self.assertNotIn('private-', json.dumps(second[3]))
+        self.assertEqual(second, observe('08:20','08:40', second[3]))
+        # The replacement for the exact pull removes its erroneous issue.
+        replaced = observe('', '08:40', second[3])
+        self.assertEqual(recorded(replaced), ['07:05'])
+        # A clock edited back into the prior observation period supersedes a
+        # reading rather than proving the same asset went out twice.
+        corrected = observe('07:03','09:00',second[3])
+        self.assertEqual(recorded(corrected), ['07:03'])
+        stale = observe('07:01','07:20',second[3])
+        self.assertEqual((recorded(stale), stale[0]['rental_as_at']), (['07:05','08:20'], '2026-11-25T08:40:00'))
+        self.assertEqual(recorded(observe('', '09:00', second[3], schedule='Other schedule')), [])
+        covered = observe('08:20','09:00',second[3], [('2026-11-25T06:00:00','2026-11-25T09:00:00')])
+        self.assertEqual(recorded(covered), [])
+        self.assertFalse(covered[3]['previous'])
+        self.assertFalse(covered[3]['latest'])
+
     def test_distinct_movement_times_half_hours_and_night_attribution(self):
         rows = [movement(quantity=2), movement(quantity=2), movement('22','B',issued='18:00:01',end='26/11/2026',returned='05:59:59'),
                 movement('33','A',day='26/11/2026',issued='06:00:00',end='',returned=''),

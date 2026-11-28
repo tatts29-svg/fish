@@ -411,7 +411,7 @@ function show(s){
   if(names.length){
    $('#up-person-field').hidden=false;
    for(const name of names)person.add(new Option(name,name));
-   $('h1 + p').textContent='Choose the SiteIQ exports for MMG Dugald River. The portal checks the project in each workbook before updating the report.';
+   $('h1 + p').textContent='Choose the SiteIQ exports for MMG Dugald River. In the Transactions workbook, check that REPORT_PERIOD covers the shift you want to report. A morning download can still end at 04:59 AEST.';
   }
  }
  const audit=s.last_upload;

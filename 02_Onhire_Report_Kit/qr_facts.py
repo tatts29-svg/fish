@@ -85,7 +85,7 @@ def event_key(transaction, item):
     return hashlib.sha256(json.dumps([transaction, item], separators=(',', ':')).encode()).hexdigest()
 
 
-def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_date, parse_time, tool_names, cons_name, prior_path, approved_name, owner_name, *, return_instruction=None, movement_archive=None, shift_roster=None, shift_opening_date=None):
+def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_date, parse_time, tool_names, cons_name, prior_path, approved_name, owner_name, *, return_instruction=None, movement_archive=None, stock_issue_archive=None, shift_roster=None, shift_opening_date=None):
     schedule = ref.get('schedule')
     if not schedule or sales_ref.get('schedule') != schedule or transactions and tx_ref.get('schedule') != schedule:
         raise ValueError('QR report exports must all identify the same project schedule.')
@@ -166,6 +166,8 @@ def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_
         facts["return_instruction"] = return_instruction
     if movement_archive:
         facts["shift_movement_archive"] = movement_archive
+    if stock_issue_archive and stock_issue_archive.get('as_at'):
+        facts["stock_issue_archive"] = stock_issue_archive
     prior = json.loads(Path(prior_path).read_text(encoding='utf-8')) if prior_path else None
     reconcile(facts, prior, conflicts)
     apply_asset_labels(facts, asset_owners, transaction_owners, approved_name)

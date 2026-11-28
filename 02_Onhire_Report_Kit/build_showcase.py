@@ -727,21 +727,28 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
         "ref": ({k: v for k, v in json.load(open(reference)).items() if k in ("label", "source", "days", "tool_issued", "cons_units")}
                 if reference and os.path.isfile(reference) else None),
     }
-    movement_archive = None
+    movement_archive = stock_issue_archive = None
     if mmg_staff:
         data["schedule_register"] = schedule_register()
         if rental_snapshot_history:
             data["rental_snapshot_history"] = historical_stock_readings.report_snapshot_history(rental_snapshot_history)
         prior_movements = {}
+        prior_assets = None
         if qr_report_prior:
             with open(qr_report_prior, encoding="utf-8") as archive:
                 previous = json.load(archive)
             if previous.get("project") == "MMG Dugald River Mine" and previous.get("schedule") == ref["schedule"]:
                 prior_movements = previous.get("shift_movement_archive")
+                prior_assets = previous.get("stock_issue_archive")
         movement_archive, reason = shift_movements.snapshot(p_trans, tref, ref["schedule"], prior_movements)
         planning = data.get("stocktake") or {}
-        data["shift_movements"] = shift_movements.report(movement_archive, planning.get("arrival") or counter_start.isoformat(),
-                                                        planning.get("departure"), max(asat, tref.get("requested") or asat), reason)
+        arrival = planning.get("arrival") or counter_start.isoformat()
+        stock_readings = shift_movements.stock_readings(ref["schedule"], raw_rental, ref, sales, sales_ref,
+                                                       prior_assets=prior_assets, ledger=movement_archive, since=arrival)
+        stock_issue_archive = stock_readings[3]
+        data["shift_movements"] = shift_movements.report(movement_archive, arrival,
+                                                        planning.get("departure"), max(asat, tref.get("requested") or asat),
+                                                        reason, stock=stock_readings, transaction_ref=tref)
         cards = historical_cards.build(data["ops"], sh, data["shift_movements"], opening=counter_start,
                                        sales_as_at=data["sales_asat"] or None)
         if cards:
@@ -768,6 +775,7 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                        lambda name, owner: _approved_asset_name(name, owner, approved_names),
                        lambda owner: _asset_owner(kit, owner),
                        return_instruction=data["return_instruction"], movement_archive=movement_archive,
+                       stock_issue_archive=stock_issue_archive,
                        shift_roster=shift_roster, shift_opening_date=(data.get("stocktake") or {}).get("arrival"))
         data["holder_return_patterns"] = rental_return_patterns.holder_summaries(private_facts, kit.person_name)
         from worker_shifts import unconfirmed
