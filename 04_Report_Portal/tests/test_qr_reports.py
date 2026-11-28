@@ -53,6 +53,42 @@ class ScopedReports(unittest.TestCase):
             self.assertNotIn(secret,serialized)
         self.assertIsNone(qr.company(self.dir,'A Ltd'))
 
+    def test_per_asset_age_uses_full_recorded_clock_and_local_pull_in_both_scopes(self):
+        d = self.facts
+        d['asat']='2026-11-28T05:30'
+        d['rental_pulled_at']='2026-11-28T05:30:10'
+        d['hires']=[dict(self.a, item=item, date=date, time=time, name='Drill', **extra)
+                    for item,date,time,extra in [
+                        ('A','2026-11-27','23:30',{}),
+                        ('B','2026-11-27','05:30',{'issue_clock':'05:30:11'}),
+                        ('C','2026-11-27','05:30',{'issue_clock':'05:30:10'}),
+                        ('D','2026-11-25','05:30',{}),
+                        ('E','2026-11-27','',{}),
+                        ('F','2026-11-28','05:30',{'issue_clock':'05:30:11'}),
+                    ]]
+        self.save()
+        worker=qr.personal(self.dir, '00-aA')
+        company=qr.company(self.dir, next(c['id'] for c in qr.companies(self.dir)['companies'] if c['name']=='A Ltd'))
+        expected={'A':(0,'recent'), 'B':(0,'recent'),'C':(1,'extended'),'D':(3,'long'),'E':(None,None),'F':(None,None)}
+        for groups in (worker['hires'],company['hires'],company['return_groups']):
+            result={i['item']:(i['on_hire_days'],i['hire_age_band']) for g in groups for i in g['items']}
+            self.assertEqual(result,expected)
+            self.assertNotIn('issue_clock',json.dumps(groups))
+
+    def test_directory_and_crew_sort_by_display_name_with_unconfirmed_last(self):
+        for holder,company,item in [('unconfirmed','A Ltd','a-unknown'),('Éloise Ames','A Ltd','a-eloise'),
+                                   ('Zulu Scott','A Ltd','a-zulu'),('Another','Éarth Mining','e'),
+                                   ('Another','Company unrecorded','u')]:
+            self.facts['hires'].append(dict(hirer=holder,employer=company.upper(),company=company,hirer_id='',
+                                            item=item,date='2026-11-25',time='06:00',name='Wrench'))
+        self.save()
+        directory=qr.companies(self.dir)['companies']
+        self.assertEqual([c['name'] for c in directory],['A Ltd','B Ltd','Éarth Mining','Company unrecorded'])
+        self.assertEqual(directory[0]['id'],hashlib.sha256((qr.MMG_SCHEDULE+'\0A Ltd').encode()).hexdigest()[:32])
+        groups=qr.company(self.dir,directory[0]['id'])['return_groups']
+        self.assertEqual([g['holder'] for g in groups],['Alex Smith','Éloise Ames','Other Worker','Zulu Scott',None])
+        self.assertEqual(groups[-1]['items'][0]['item'],'a-unknown')
+
     def test_shift_patterns_are_scoped_by_badge_and_company_before_aggregation(self):
         extra = dict(self.other, item='A-extra', name='Tool', start='2026-11-25', start_time='21:00',
                      end='2026-11-26', end_time='04:15')

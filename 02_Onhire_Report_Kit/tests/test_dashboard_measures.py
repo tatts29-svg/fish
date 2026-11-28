@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,22 @@ class DashboardMeasures(unittest.TestCase):
                 self.assertEqual(policy["snapshot_stage"], phase)
                 self.assertEqual(policy["night_finish_date"], "2026-12-01")
         self.assertIsNone(data.final_return_instruction("another shutdown", dt.datetime(2026, 11, 30)))
+
+    def test_job_final_shifts_require_its_own_explicit_schedule_and_bounds(self):
+        stamp = dt.datetime(2026, 6, 18, 17, 30)
+        config = {"day_start": "2026-06-18T05:30", "day_night_handover": "2026-06-18T17:30",
+                  "night_finish": "2026-06-19T05:30", "timezone": "AWST"}
+        with tempfile.TemporaryDirectory() as folder:
+            settings = Path(folder) / "final_worker_shifts.json"
+            settings.write_text(json.dumps({"Second site": config}))
+            plan = data.final_return_instruction("Second site", stamp, folder=folder)
+            self.assertEqual(plan, dict(day_shift_date="2026-06-18", night_shift_date="2026-06-18",
+                night_finish_date="2026-06-19", day_store_finish="17:30", night_store_finish="05:30",
+                timezone="AWST", snapshot_stage="final_night_shift"))
+            self.assertIsNone(data.final_return_instruction("Unconfirmed schedule", stamp, folder=folder))
+            for change in ({"night_finish": ""}, {"night_finish": "2026-06-18T17:29"}, {"timezone": None}):
+                settings.write_text(json.dumps({"Second site": {**config, **change}}))
+                self.assertIsNone(data.final_return_instruction("Second site", stamp, folder=folder))
 
     def test_last_issue_hours_keep_midnight_and_stop_at_dated_pull(self):
         def issue(t, status='On Hire', day='28/11/2026'):

@@ -115,7 +115,7 @@ def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_
         if text(row.get('ITEM_STATUS')).casefold() != 'on hire' or not item or not who['employer']:
             continue
         date, time = dates(row.get('ON_HIRE_DATE'), row.get('ON_HIRE_TIME'))
-        fact = dict(who, item=item, name=tool_names.get(raw_name.upper(), raw_name) or 'Unnamed equipment', date=date, time=time[:5])
+        fact = dict(who, item=item, name=tool_names.get(raw_name.upper(), raw_name) or 'Unnamed equipment', date=date, time=time[:5], issue_clock=time)
         if item in hires and hires[item] != fact:
             disputed.add(item)
         hires[item] = fact
@@ -160,6 +160,8 @@ def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_
                  transactions_asat=source_stamp(tx_ref), period_start=period[0] if period else '',
                  period_end=period[-1] if period else '', hires=[r for k,r in hires.items() if k not in disputed],
                  movements=[r for k,r in moves.items() if k not in conflicts], draws=draws)
+    if ref.get('requested'):
+        facts['rental_pulled_at'] = ref['requested'].isoformat()
     if return_instruction:
         facts["return_instruction"] = return_instruction
     if movement_archive:

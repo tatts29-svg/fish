@@ -10,8 +10,18 @@ window.MMGOnHireGear = (() => {
     return groups;
   }
 
-  function byHolding(a, b) {
-    return b[1].length - a[1].length || a[0].localeCompare(b[0]);
+  function compareGroupNames(a, b) {
+    return compareHireNames(a[0], b[0]);
+  }
+
+  function assetPiece(row) {
+    const id = String(row.item || 'Unrecorded');
+    const known = Number.isInteger(row.on_hire_days) && row.on_hire_days >= 0 &&
+      ['recent','extended','long'].includes(row.hire_age_band);
+    const band = known ? row.hire_age_band : 'unknown';
+    const label = known ? row.hire_age_label + ' on hire' : 'Age unavailable';
+    return `<span class="oh-gear-piece"><span class="oh-asset-prefix">Asset</span> <span class="oh-gear-id">${esc(id)}</span>
+      <span class="oh-hire-age" data-age-band="${band}">${esc(label)}</span></span>`;
   }
 
   function product(group) {
@@ -25,10 +35,10 @@ window.MMGOnHireGear = (() => {
     const contents = `<span class="oh-product-name">${esc(name)}</span>`;
     const title = tool ? `<button type="button" class="oh-product-title" data-open="t:${esc(row.dk)}">${contents}</button>`
       : `<div class="oh-product-title">${contents}</div>`;
-    const items = group.map(r => String(r.item || '')).sort((a, b) => a.localeCompare(b, 'en-AU', {numeric:true}));
+    const items = [...group].sort((a, b) => compareHireNames(a.item, b.item));
     return `<li class="oh-product" data-variant="${esc(row.dk || name)}">${image}${title}
       <span class="oh-product-qty" aria-label="${plural(group.length,'asset')}">×${fmt(group.length)}</span>
-      <div class="oh-product-ids"><span>${items.length === 1 ? 'Asset' : 'Assets'}</span> ${items.map(id => `<span class="oh-gear-id">${esc(id || 'Unrecorded')}</span>`).join(', ')}</div></li>`;
+      <div class="oh-product-ids">${items.map(assetPiece).join('')}</div></li>`;
   }
 
   function returnRecord(period) {
@@ -64,12 +74,12 @@ window.MMGOnHireGear = (() => {
       container.innerHTML = '<p class="empty">No gear is on hire in this selection.</p>';
       return;
     }
-    const companies = [...groupRows(rows, r => r.co || '').entries()].sort(byHolding);
+    const companies = [...groupRows(rows, r => r.co || '').entries()].sort(compareGroupNames);
     container.innerHTML = companies.map(([company, holdings]) => {
       const workers = groupRows(holdings, r => r.who && r.who !== '—' ? r.who : '');
       return `<section class="oh-gear-company" data-company="${esc(company)}">
         <h3><span>${esc(company || 'Company unrecorded')}</span><small>${plural(holdings.length,'asset')} still out</small></h3>
-        <div class="oh-gear-crew">${[...workers.entries()].sort(byHolding).map(entry => holder(entry, records.get(JSON.stringify([company,entry[0]])))).join('')}</div></section>`;
+        <div class="oh-gear-crew">${[...workers.entries()].sort(compareGroupNames).map(entry => holder(entry, records.get(JSON.stringify([company,entry[0]])))).join('')}</div></section>`;
     }).join('');
   }
 

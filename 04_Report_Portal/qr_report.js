@@ -288,36 +288,41 @@
     const stamp = r.asat || r.coverage?.rental_asat;
     return stamp ? "Rental stock snapshot · " + when(stamp) + " AEST" : "Rental stock snapshot time unavailable";
   }
-  function finalReturnMessage(r) {
+  function finalReturnMessage(r,compact=false) {
     const policy=r?.return_instruction;
     if (!policy) return [];
     const day=value=>{
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
       const date=new Date(value+"T12:00:00Z");
       return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-AU",
-        {weekday:"long",month:"short",day:"numeric",timeZone:"UTC"}).replace(",","");
+        {weekday:compact ? "short" : "long",month:"short",day:"numeric",timeZone:"UTC"}).replace(",","");
     };
     const start=day(policy.day_shift_date),night=day(policy.night_shift_date),finish=day(policy.night_finish_date);
     if (!start || !night || !finish) return [];
     const clear=r.hire_count===0 && !!(r.asat || r.coverage?.rental_asat);
-    const timing=start===night ? "Final day and night shifts start "+start+"."
-      : "The final day shift starts "+start+". The final night shift starts "+night+".";
     const lines=[personal ? "Return all hire gear before your own final shift ends."
-      : "Each worker must return all hire gear before their own final shift ends.",
-      timing+" The night shift finishes "+finish+"."];
-    if (policy.day_store_finish && policy.night_store_finish && policy.timezone)
-      lines.push("Store handovers ("+policy.timezone+"): day "+policy.day_store_finish+" · night "+policy.night_store_finish+".");
+      : "Each worker must return all hire gear before their own final shift ends."];
+    if(compact) lines[0]="Final shift returns"+(policy.timezone ? " · "+policy.timezone : "");
+    const clock = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) && policy.timezone
+      ? ", "+value+(compact ? "" : " "+policy.timezone) : "";
+    lines.push("Day shift ends "+start+clock(policy.day_store_finish),
+      "Night shift ends "+finish+clock(policy.night_store_finish));
     if (clear) lines.push("The rental snapshot shows no outstanding gear. Check any gear issued since that snapshot.");
     return lines;
   }
   function finalReturnNotice(panel,r) {
-    const lines=finalReturnMessage(r);
+    const lines=finalReturnMessage(r,true);
     if (!lines.length) return;
-    const note=el("aside","final-return-note");
+    const note=el("aside","final-return-note final-return-window");
     note.setAttribute("aria-label","Final shift returns");
-    note.append(el("strong","","Final shift returns"),el("p","final-return-rule",lines[0]));
-    for (const line of lines.slice(1)) note.append(el("p","",line));
-    panel.append(note);
+    note.append(el("strong","final-return-rule",lines[0]));
+    const shifts=el("div","return-window-shifts");
+    for (const line of lines.slice(1,3)) shifts.append(el("span","",line));
+    note.append(shifts);
+    if(lines[3]) note.append(el("p","",lines[3]));
+    const list=panel.querySelector(".gear-list");
+    if (list) list.before(note);
+    else panel.append(note);
   }
   function issueKey(asset) {
     return asset.date ? "0 " + asset.date + " " + (asset.time || "24:00") : "1";
@@ -360,7 +365,12 @@
     tbl.tHead.rows[0].lastElementChild.classList.add("screen-only");
     for (const [index,asset] of tool.items.entries()) {
       const row=tbl.tBodies[0].rows[index];
-      if (!asset.date) row.cells[byHolder ? 2 : 1].classList.add("issue-undated");
+      const issued=row.cells[byHolder ? 2 : 1];
+      if (!asset.date) issued.classList.add("issue-undated");
+      const measured=validCount(asset.on_hire_days) && Boolean(asset.hire_age_label);
+      const age=el("span","holding-age",measured ? asset.hire_age_label+" on hire" : "Age unavailable");
+      if (measured && ["recent","extended","long"].includes(asset.hire_age_band)) age.dataset.band=asset.hire_age_band;
+      issued.append(age);
       if (!sharedPhoto && media[index]) {
         const ref=window.QRHandover.artwork(r,{item:asset.item,name:asset.name || tool.name});
         if (ref) {
@@ -491,7 +501,9 @@
         if (!groups.has(key)) groups.set(key,{holder:key,items:[]});
         groups.get(key).items.push({...item,name:tool.name});
       }
-      r={...r,return_groups:[...groups.values()]};
+      const names=new Intl.Collator("en-AU",{sensitivity:"base",numeric:true});
+      r={...r,return_groups:[...groups.values()].sort((a,b)=>
+        Number(!a.holder)-Number(!b.holder) || names.compare(a.holder,b.holder))};
     }
     const groups=r.return_groups.map(g=>({name:g.holder || "Individual holder unconfirmed",unconfirmed:!g.holder,
       count:g.items.length,items:g.items}));

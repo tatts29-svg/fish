@@ -139,6 +139,24 @@ class ScopedPdfTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 render_pdf({**r,"kind":"person"}, returns_only=True)
 
+    def test_time_on_hire_follows_each_asset_in_all_three_a4_outputs(self):
+        for kind, list_only in (("company", True), ("company", False), ("person", False)):
+            with self.subTest(kind=kind, list_only=list_only):
+                report = projection(3)
+                report.update(kind=kind, activity=[], history=[], consumables=[], consumable_summary={})
+                current = report["hires"][0]["items"]
+                for item, label in zip(current, ("Under 1 day", "3 days", None)):
+                    item["hire_age_label"] = label
+                report["return_groups"] = [dict(holder="Example", items=[
+                    dict(name="Impact socket", **item) for item in current])]
+                with patch.object(rl_config, "pageCompression", 0):
+                    pdf = render_pdf(report, returns_only=list_only)
+                for i, label in enumerate((b"Under 1 day", b"3 days", b"unavailable")):
+                    section = pdf.split(current[i]["item"].encode(), 1)[1]
+                    if i + 1 < len(current):
+                        section = section.split(current[i + 1]["item"].encode(), 1)[0]
+                    self.assertIn(label, section)
+
     def test_multipage_repeats_header_and_contains_every_asset(self):
         pdf = self.output(projection(155))
         page_count = len(re.findall(rb"/Type /Page\b", pdf))

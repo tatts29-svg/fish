@@ -27,6 +27,23 @@
 .final-return-note strong { color: var(--coates-hi); font-size: .82rem; }
 .final-return-note p { margin: .13rem 0; font-size: .85rem; color: var(--on-2); }
 .final-return-note .final-return-rule { font-weight: 650; color: var(--on); font-size: 1rem; }
+.final-return-window .return-window-shifts { display:flex; flex-wrap:wrap; gap:0 1.4rem; }
+.holding-age { display:table; margin-top:.18rem; padding:.06rem .42rem; border:1px solid currentColor;
+  border-radius:.32rem; color:var(--on-3); font-size:.76rem; font-weight:650; line-height:1.4; }
+@media screen {
+  #report .final-return-window { margin:.4rem 0 .6rem; padding:.2rem .6rem; }
+  #report .final-return-window .final-return-rule { display:block; font-size:.85rem; line-height:1.4; }
+  .final-return-window .return-window-shifts { color:var(--on-2); font-size:.8rem; }
+}
+@media screen and (forced-colors:none) {
+  .holding-age[data-band="recent"] { color:#dfb6a1; border-color:#765442; background:#2b2421; }
+  .holding-age[data-band="extended"] { color:#ffbc97; border-color:#a56240; background:#36271f; box-shadow:0 0 5px #f262221c; }
+  .holding-age[data-band="long"] { color:#ffe0cd; border-color:#eb8e60; background:#503022; box-shadow:inset 0 0 4px #f2622229,0 0 7px #f262224a; }
+}
+@media print {
+  .holding-age { color:#35241b; border-color:#785a47; font-size:8pt; }
+  .final-return-window .return-window-shifts { color:#202820; font-size:9pt; }
+}
 .handover-reference .photo-opener {
   position: relative; display: block; width: 100%; min-width: 44px; min-height: 44px;
   padding: 0; border: 1px solid var(--hair); border-radius: .5rem;
@@ -95,6 +112,23 @@
 @media screen and (max-width:640px) {
   .hq-main:has(>#report:not([hidden]))>.crumbs,
   #report .hero-copy>.eyebrow { display:none; }
+}
+@media screen and (max-width:400px) {
+  #report .report-head .report-identity-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,40%); gap:.45rem; }
+  #report .report-identity-row h1 { font-size:clamp(1.35rem,6vw,1.5rem); }
+  #report .name-rating .rating-status { font-size:.7rem; line-height:1.2; text-align:end; }
+  #report .name-rating .rating-stars { width:4.6rem; }
+  #report .gear-list .holding-heading-with-photo h3 { display:block; }
+  #report .holding-heading-with-photo h3 .badge { margin-inline-start:.3rem; }
+  body[data-scope="company"] #report .holding-assets tbody tr { grid-template-areas:"equipment equipment" "asset query" "issued query"; }
+}
+@media screen and (max-width:360px) {
+  .hq-main:has(>#report:not([hidden])) { padding:.35rem .55rem 1rem; }
+  #report .report-head { padding:.45rem .6rem; }
+  #report .hero-copy #report-subtitle { font-size:.75rem; line-height:1.35; }
+  #report .direction-tools button { height:44px; }
+  #report #current-gear { padding:.6rem; }
+  #report .final-return-window { margin:.25rem 0 .4rem; }
 }
 @media screen and (min-width:1000px) {
   #report #current-holders { grid-template-columns:repeat(auto-fit,minmax(min(100%,34rem),1fr)); }

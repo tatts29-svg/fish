@@ -126,6 +126,12 @@ def exercise(browser, scope, fixture):
     expect(page.locator("#story-body")).to_be_hidden()
     first_row=page.locator("#current-gear .holding-assets tbody tr").first
     expect(first_row).to_be_visible()
+    expect(first_row.locator(".holding-age")).to_have_text("2 days on hire")
+    expect(first_row.locator(".holding-age")).to_have_attribute("data-band","extended")
+    window=page.locator("#current-gear .final-return-window")
+    expect(window).to_contain_text("Final shift returns · AEST")
+    expect(window).to_contain_text("Day shift ends Mon 30 Nov, 18:00")
+    expect(window).to_contain_text("Night shift ends Tue 1 Dec, 06:00")
     assert first_row.evaluate("row=>row.getBoundingClientRect().bottom<=innerHeight")
     page.locator("#story-drawer > summary").click()
     entries = page.evaluate("history.length")
@@ -249,6 +255,11 @@ def exercise(browser, scope, fixture):
 if __name__ == "__main__":
     fixture = ScopedReports()
     fixture.setUp()
+    fixture.facts["return_instruction"] = {
+        "day_shift_date":"2026-11-30", "night_shift_date":"2026-11-30", "night_finish_date":"2026-12-01",
+        "day_store_finish":"18:00", "night_store_finish":"06:00", "timezone":"AEST", "snapshot_stage":"before_final_shifts",
+    }
+    fixture.save()
     try:
         with sync_playwright() as runner:
             browser = runner.chromium.launch(executable_path=os.environ.get("CHROMIUM") or shutil.which("chromium"))

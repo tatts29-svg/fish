@@ -71,7 +71,7 @@ window.MMGReturnFollowup = (() => {
         if (!i || compareRate(ranked[i-1], row)) rank = i + 1;
         row.rank = rank;
       });
-      const sizeOrder = (a,b) => b.count - a.count || a.name.localeCompare(b.name);
+      const sizeOrder = (a,b) => b.count - a.count || compareHireNames(a.name,b.name);
       return rows.sort((a, b) => {
         if (mode === 'rate') return (a.rank ?? Infinity) - (b.rank ?? Infinity) || sizeOrder(a,b);
         if (mode === 'handover') return Number(b.check) - Number(a.check) || b.age - a.age || sizeOrder(a,b);
@@ -80,7 +80,10 @@ window.MMGReturnFollowup = (() => {
     }
     function item(name, rows, fact) {
       const sampled = sample(fact, period.value);
-      const age = rows.reduce((oldest,row) => Number.isFinite(row.days) ? Math.max(oldest,row.days) : oldest,-1);
+      const age = rows.reduce((oldest,row) => {
+        const elapsed = stock - clock(row.date,row.time);
+        return Number.isFinite(elapsed) && elapsed >= 0 ? Math.max(oldest,elapsed) : oldest;
+      },-1);
       const carried = rows.filter(fromEarlierShift).length;
       return {name, count:rows.length, age, carried, fact, sample:sampled,
         check:carried > 0 && sampled.eligible >= minimum && 2 * sampled.same < sampled.eligible};

@@ -290,13 +290,13 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     if final_shifts:
         rule = ("Each worker must return all hire gear before their own final shift ends." if company_report
                 else "Return all hire gear before your own final shift ends.")
-        dates = (f"Final day and night shifts start {day}." if day == night
-                 else f"The final day shift starts {day}. The final night shift starts {night}.")
-        final_notes.extend([para("Final shift returns", 10, bold, ORANGE_INK), para(rule, 10, bold),
-                     para(f"{dates} The night shift finishes {finish}.", 9)])
+        final_notes.extend([para("Final shift returns", 10, bold, ORANGE_INK), para(rule, 10, bold)])
         if all(policy.get(k) for k in ("day_store_finish", "night_store_finish", "timezone")):
-            final_notes.append(para(f"Store handovers ({policy['timezone']}): day {policy['day_store_finish']} · "
-                             f"night {policy['night_store_finish']}.", 9, colour=MUTED))
+            final_notes.append(para(f"Day shift finishes {day} at {policy['day_store_finish']}. "
+                                    f"Night shift finishes {finish} at {policy['night_store_finish']} "
+                                    f"({policy['timezone']}).", 9))
+        else:
+            final_notes.append(para(f"Final day shift: {day}. Final night shift: {night} to {finish}.", 9))
         if rental_asat and report.get("hire_count") == 0:
             final_notes.append(para("The rental snapshot shows no outstanding gear. Check any gear issued since that snapshot.", 9))
         final_notes.append(Spacer(1, 4))
@@ -324,6 +324,21 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             grid.setStyle(TableStyle([("SPAN", (0, 0), (-1, 0))]))
         flow.append(grid)
 
+    def holder_tables(groups):
+        for group in groups:
+            holder = group["holder"] or "Individual holder unconfirmed"
+            rows = []
+            for asset in group["items"]:
+                day = asset.get("date")
+                clock = asset.get("time")
+                issued = (when(day) + " · " + (clock or "Time not recorded")) if day else "Issue date unavailable"
+                rows.append((asset["name"], asset["item"] or "Asset ID unavailable", issued,
+                             asset.get("hire_age_label") or "Age unavailable"))
+            flow.append(Spacer(1, 8))
+            label = holder + f"  ·  {len(rows)} " + ("asset" if len(rows) == 1 else "assets")
+            table(("Equipment", "Asset number", "Issued (AEST)", "Time on hire"),
+                  rows, (.36, .23, .25, .16), group_label=label)
+
     if returns_only:
         flow.extend(final_notes)
         groups = report["return_groups"]
@@ -333,17 +348,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             if not final_shifts:
                 flow.append(para("Return unneeded equipment at shift end. Return all gear before leaving site.",
                                  9, spaceAfter=8))
-            for group in groups:
-                holder = group["holder"] or "Individual holder unconfirmed"
-                rows = []
-                for asset in group["items"]:
-                    day = asset.get("date")
-                    clock = asset.get("time")
-                    issued = (when(day) + " · " + (clock or "Time not recorded")) if day else "Issue date unavailable"
-                    rows.append((asset["name"], asset["item"] or "Asset ID unavailable", issued))
-                flow.append(Spacer(1, 8))
-                label = holder + f"  ·  {len(rows)} " + ("asset" if len(rows) == 1 else "assets")
-                table(("Equipment", "Asset number", "Issued (AEST)"), rows, (.46, .25, .29), group_label=label)
+            holder_tables(groups)
         else:
             heading("Return balance")
             flow.append(para("No equipment is listed against this company at the dated stock snapshot."
@@ -548,30 +553,33 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                    text(item.get("item")) or "Asset ID not recorded"]
             if show_holders:
                 row.append(text(item.get("holder")) or "Unconfirmed")
-            assets.append([*row, issued])
+            assets.append([*row, issued, item.get("hire_age_label") or "Age unavailable"])
     if assets and rental_asat:
         heading(f"{number(len(assets))} " + ("asset" if len(assets) == 1 else "assets") + " still out")
     else:
         heading("Equipment currently on hire" if company_report else "Still to return")
+    flow.extend(final_notes)
     if company_report:
         types = len(groups)
         label = f"{number(types)} equipment " + ("type" if types == 1 else "types")
         flow.append(para("Company holding these assets: " + name + ("  ·  " + label if rental_asat else ""), 9.4, bold, spaceAfter=5))
     if assets:
-        if show_holders:
-            table(("Equipment", "Qty", "Asset ID", "Current holder", "Date hired (AEST)"),
-                  assets, (.285, .08, .205, .215, .215))
+        if company_report and report.get("return_groups"):
+            holder_tables(report["return_groups"])
+        elif show_holders:
+            table(("Equipment", "Qty", "Asset ID", "Current holder", "Date hired (AEST)", "Time on hire"),
+                  assets, (.235, .07, .17, .19, .19, .145))
         else:
-            table(("Equipment", "Type qty", "Asset ID", "Date hired (AEST)"), assets, (.37, .095, .27, .265))
+            table(("Equipment", "Type qty", "Asset ID", "Date hired (AEST)", "Time on hire"),
+                  assets, (.32, .095, .215, .22, .15))
     elif rental_asat:
         message = ("No equipment is currently on hire in this rental stock pull." if company_report else
                    "You have no equipment currently on hire in this rental stock pull.")
         flow.append(para(message))
     else:
         flow.append(para("Current holdings are unavailable because the rental stock snapshot is undated."))
-    flow.extend(final_notes)
     if final_shifts:
-        guidance = ("During earlier shifts, return gear that is no longer needed. " + rule)
+        guidance = "During earlier shifts, return gear that is no longer needed."
     else:
         guidance = ("At shift end, ask your crew to return unneeded gear to the tool store. Before anyone leaves site, "
                     "check that all gear on their card has been returned." if company_report else

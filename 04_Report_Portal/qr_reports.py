@@ -12,6 +12,7 @@ from pathlib import Path
 # The standalone report builder and the portal use the same shift and coverage rules.
 sys.path.append(os.environ.get('KIT_CODE') or str(Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit'))
 from rental_return_patterns import summarise as return_patterns, valid_due_date
+from onhire_record import AGE_FIELDS, age_fields, display_name_order, unconfirmed_name
 
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
 from qr_identity import matched_pairs
@@ -88,7 +89,7 @@ def _directory(data, archives):
                 employers[name] = unknown
                 known.update(unknown)
     directory = {}
-    for name in sorted(employers, key=str.casefold):
+    for name in sorted(employers, key=display_name_order):
         key = hashlib.sha256((data['schedule'] + '\0' + name).encode()).hexdigest()[:32]
         if key in directory:
             raise ValueError('Company directory is unavailable.')
@@ -102,10 +103,11 @@ def companies(data_dir):
     return {'companies': [{'id': key, 'name': name} for key, (name, _) in directory.items()]}
 
 
-def _hires(records, assigned=None):
+def _hires(records, rental_as_at, assigned=None):
     by_type = defaultdict(list)
     for r in records:
         item = {k: r[k] for k in ('item', 'date', 'time')}
+        item.update(age_fields(r['date'], r.get('issue_clock', r['time']), rental_as_at))
         if assigned is not None:
             item['holder'] = assigned.get(r['item'], (None, None))[0]
         by_type[r['name']].append(item)
@@ -121,11 +123,11 @@ def _return_groups(hires, assigned):
             holder, profile = assigned.get(item['item'], (None, None))
             if profile is not None:
                 names.setdefault(profile, holder)
-            rows[profile].append(dict(name=tool['name'], **{k: item[k] for k in ('item', 'date', 'time')}))
+            rows[profile].append(dict(name=tool['name'], **{k: item[k] for k in ('item', 'date', 'time', *AGE_FIELDS)}))
     labels = Counter(name.casefold() for name in names.values())
     indexes = Counter()
     groups = []
-    for profile in sorted(rows, key=lambda key: (key is None, names.get(key, '').casefold(), key)):
+    for profile in sorted(rows, key=lambda key: (key is None, display_name_order(names.get(key)), key)):
         holder = names.get(profile)
         if holder and labels[holder.casefold()] > 1:
             indexes[holder.casefold()] += 1
@@ -166,10 +168,12 @@ def company(data_dir, company_id):
     records = {field: [r for r in data[field] if r.get('company') == name] for field in SOURCES}
     profiles = _record_profiles(records)
     assigned = _assigned_holders(records['hires'], profiles)
-    hires = _hires(records['hires'], assigned)
+    hires = _hires(records['hires'], data.get('rental_pulled_at') or data['asat'], assigned)
     return_groups = _return_groups(hires, assigned)
     instruction = _return_instruction(data)
-    revision = hashlib.sha256(json.dumps([name, data['asat'], return_groups, instruction], ensure_ascii=False,
+    checklist_groups = [dict(holder=g['holder'], items=[{k:v for k,v in item.items() if k not in AGE_FIELDS}
+                                                       for item in g['items']]) for g in return_groups]
+    revision = hashlib.sha256(json.dumps([name, data['asat'], checklist_groups, instruction], ensure_ascii=False,
                                          separators=(',', ':')).encode()).hexdigest()
     metrics = _metrics(data, records)
     story = [_story(data, records, metrics, current=True)]
@@ -517,8 +521,7 @@ def _record_profiles(records):
 def _named_profile(row, profiles):
     pair = _normal_holder(row)
     name = pair[0]
-    if not name or not any(c.isalpha() for c in name) or name in {
-            'unknown', 'unassigned', 'n/a', 'store account'} or name.endswith(
+    if unconfirmed_name(name) or not any(c.isalpha() for c in name) or name == 'store account' or name.endswith(
                 ('free issue', 'tool store consumables issue')):
         return None
     ids_for, names_for = profiles
@@ -695,7 +698,7 @@ def personal(data_dir, exact_barcode):
     records = _scope(data, who, pairs)
     if records is None:
         return None
-    hires = _hires(records['hires'])
+    hires = _hires(records['hires'], data.get('rental_pulled_at') or data['asat'])
     metrics = _metrics(data, records)
     metrics['consumable_summary']['benchmark'] = _benchmark(data, records, pairs)
     first = _story(data, records, metrics, current=True)

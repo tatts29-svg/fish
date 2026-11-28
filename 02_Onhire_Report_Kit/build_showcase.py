@@ -31,6 +31,7 @@ import historical_cards
 import shut_costs  # noqa: E402
 import qr_facts
 import rental_return_patterns
+from onhire_record import age_fields, display_name_order
 import shift_movements
 import stocktake  # noqa: E402
 import sds_register  # noqa: E402
@@ -69,17 +70,29 @@ def _ref_time(kit, path):
     return out
 
 
-MMG_FINAL_SHIFT_END = dt.datetime(2026, 12, 1, 6)
-
-
-def final_return_instruction(schedule, asat):
-    """The site manager's final worker shifts, compared with the rental pull in local time."""
-    if schedule != shut_costs.MMG_SCHEDULE:
+def final_return_instruction(schedule, asat, *, folder=None):
+    """Read the confirmed final shifts for this exact schedule, in the rental pull's site time."""
+    filename = "final_worker_shifts.json"
+    config = os.path.join(folder, filename) if folder else ""
+    if not os.path.isfile(config):
+        # Installed job packs can predate this optional setting.
+        config = os.path.join(HERE, "jobs", filename)
+    try:
+        with open(config, encoding="utf-8-sig") as source:
+            shifts = json.load(source).get(schedule)
+        if not shifts:
+            return None
+        day_start, day_finish, night_finish = (
+            dt.datetime.strptime(shifts[key], "%Y-%m-%dT%H:%M")
+            for key in ("day_start", "day_night_handover", "night_finish")
+        )
+        timezone = shifts["timezone"]
+        if (not isinstance(timezone, str) or not timezone.strip() or day_start.date() != day_finish.date()
+                or not day_start < day_finish < night_finish):
+            return None
+    except (OSError, AttributeError, TypeError, ValueError, KeyError):
         return None
-    night_finish = MMG_FINAL_SHIFT_END
-    shift_day = night_finish.date() - dt.timedelta(days=1)
-    day_start = dt.datetime.combine(shift_day, dt.time(6))
-    day_finish = dt.datetime.combine(shift_day, dt.time(18))
+    shift_day = day_start.date()
     if asat < day_start:
         stage = "before_final_shifts"
     elif asat < day_finish:
@@ -92,7 +105,7 @@ def final_return_instruction(schedule, asat):
         "day_shift_date": shift_day.isoformat(), "night_shift_date": shift_day.isoformat(),
         "night_finish_date": night_finish.date().isoformat(),
         "day_store_finish": day_finish.strftime("%H:%M"), "night_store_finish": night_finish.strftime("%H:%M"),
-        "timezone": "AEST", "snapshot_stage": stage,
+        "timezone": timezone.strip(), "snapshot_stage": stage,
     }
 
 
@@ -109,8 +122,10 @@ def _date(v):
 
 
 def _time(v):
+    if isinstance(v, dt.time):
+        return v
     s = str(v or "").strip()
-    for f in ("%I:%M %p", "%H:%M:%S", "%H:%M"):
+    for f in ("%I:%M %p", "%I:%M:%S %p", "%H:%M:%S", "%H:%M"):
         try:
             return dt.datetime.strptime(s, f).time()
         except ValueError:
@@ -562,6 +577,7 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                             "item": kit._s(r.get("ITEM_NUMBER")), "desc": dname.get(dkey(r), ""), "dk": dkey(r),
                             "date": d_.strftime("%d %b %Y") if d_ else "", "time": t_.strftime("%H:%M") if t_ else "",
                             "days": max(0, (asat.date() - d_).days) if d_ else None,   # the packs' rule: 0 = hired today
+                            **age_fields(d_, t_, asat),
                             "own": _asset_owner(kit, r.get("OWNER")), "tag": tag_kind(r) if r in coates else None})
     onhire_rows.sort(key=lambda x: (x["co"].lower(), x["who"].lower(), x["desc"].lower()))
     phist = json.load(open(people)) if people and os.path.isfile(people) else {"people": [], "typical": {}}
@@ -643,7 +659,7 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
         "job": {"title": "MMG Dugald River", "sub": "Shutdown Tool Store · November 2026 shut",
                 "schedule": ref.get("schedule", ""), "day": day_no, "days": counter_days,
                 "window": "Counter open Wed 25 Nov to Tue 01 Dec 2026"},
-        "return_instruction": final_return_instruction(ref.get("schedule"), asat),
+        "return_instruction": final_return_instruction(ref.get("schedule"), asat, folder=folder),
         "sales_asat": sales_ref["requested"].isoformat() if sales_ref.get("requested") else "",
         "asat": asat.strftime("%d %b %Y %H:%M").lstrip("0"),
         "asat_day": asat.strftime("%A"),
@@ -721,8 +737,10 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                                        sales_as_at=data["sales_asat"] or None)
         if cards:
             data["historical_cards"] = cards
+        policy = data["return_instruction"]
+        final_handover = dt.datetime.fromisoformat(policy["night_finish_date"] + "T" + policy["night_store_finish"]) if policy else None
         data["consumable_usage"] = consumable_usage.build(sales, sales_ref, shut_costs.MMG_SCHEDULE, counter_start,
-                                                         minmax, usage_history, MMG_FINAL_SHIFT_END,
+                                                         minmax, usage_history, final_handover,
                                                          interval_history=interval_history)
     if qr_report_data:
         if s.customer.strip().casefold() != "mmg" or "dugald river" not in s.location.casefold():
@@ -762,7 +780,15 @@ def write_onhire(data, folder):
     import openpyxl
     from openpyxl.styles import Alignment, Font, PatternFill
     os.makedirs(folder, exist_ok=True)
-    rows = data["onhire"]
+    rows = sorted(data["onhire"], key=lambda r: (display_name_order(r["co"]), display_name_order(r["who"]),
+                                                 r["desc"].casefold(), str(r["item"])))
+    plan = data.get("return_instruction") or {}
+    final_hours = ""
+    if all(plan.get(field) for field in ("day_shift_date", "night_finish_date", "day_store_finish", "night_store_finish", "timezone")):
+        day = dt.date.fromisoformat(plan["day_shift_date"]).strftime("%a %d %b")
+        night = dt.date.fromisoformat(plan["night_finish_date"]).strftime("%a %d %b")
+        final_hours = (f"Return all gear by shift finish. Day crew · {day} at {plan['day_store_finish']} · "
+                       f"Night crew · {night} at {plan['night_store_finish']} {plan['timezone']}")
     head = "Author: Andrew Fisher | POWERED BY SITEIQ   ·   SiteIQ pull " + data["asat"] + "   ·   © 2026 Andrew Fisher. All rights reserved."
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -771,7 +797,16 @@ def write_onhire(data, folder):
     slate, orange = PatternFill("solid", fgColor="2A313C"), PatternFill("solid", fgColor="F26222")
     tc = (data.get("tagged") or {}).get("colour") or {}
     tagword = lambda r: "{} ({})".format(tc.get("name", ""), tc.get("span", "")) if r.get("tag") and tc else ""
-    dayword = lambda r: "" if r.get("days") is None else "Today" if r["days"] == 0 else r["days"]
+    def asset_age(row):
+        if "hire_age_label" in row:
+            return row
+        # Older staff snapshots carry only a calendar count. Recompute from the recorded clocks.
+        try:
+            issued = dt.datetime.strptime(row["date"], "%d %b %Y").date()
+            pull = dt.datetime.strptime(data["asat"], "%d %b %Y %H:%M")
+        except (ValueError, TypeError, KeyError):
+            return age_fields(None, None, None)
+        return age_fields(issued, _time(row.get("time")), pull)
     cols = ["Company", "Person", "Item number", "Description", "Owner", "Date of hire", "Time of hire", "Days on hire", "Test tag"]
     for c in range(1, len(cols) + 1):
         ws.cell(1, c).fill = slate
@@ -782,16 +817,19 @@ def write_onhire(data, folder):
     ws["A2"].font = F(size=9, bold=True, color="FFFFFF")
     ws["A3"] = head
     ws["A3"].font = F(size=8, italic=True, color="5A6270")
-    ws["A4"] = "Not using it? Return it to the Coates tool store, please.   ·   Check your gear each day before use."
+    ws["A4"] = final_hours or "Not using it? Return it to the Coates tool store, please.   ·   Check your gear each day before use."
     ws["A4"].font = F(size=9, bold=True, color="F26222")
     for j, v in enumerate(cols, 1):
         c = ws.cell(5, j, v)
         c.font = F(bold=True, color="FFFFFF")
         c.fill = slate
     for i, r in enumerate(rows, 6):
-        for j, v in enumerate((r["co"], r["who"], r["item"], r["desc"], r["own"], r["date"], r["time"], dayword(r), tagword(r)), 1):
+        age = asset_age(r)
+        age_value = age["on_hire_days"] if age["on_hire_days"] is not None else age["hire_age_label"]
+        for j, v in enumerate((r["co"], r["who"], r["item"], r["desc"], r["own"], r["date"], r["time"], age_value, tagword(r)), 1):
             ws.cell(i, j, v).font = F()
-    for col, w in zip("ABCDEFGHI", (22, 24, 24, 48, 12, 14, 13, 13, 20)):
+        ws.cell(i, 8).number_format = '[=0]"Under 1 day";[=1]0" day";0" days";@'
+    for col, w in zip("ABCDEFGHI", (22, 24, 24, 48, 12, 14, 13, 18, 20)):
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "A6"
     ws.auto_filter.ref = "A5:I{}".format(max(6, 5 + len(rows)))
@@ -809,7 +847,7 @@ def write_onhire(data, folder):
     by = collections.OrderedDict()
     for r in rows:
         by.setdefault(r["co"], []).append(r)
-    for i, (co, rs) in enumerate(sorted(by.items(), key=lambda kv: -len(kv[1])), 5):
+    for i, (co, rs) in enumerate(by.items(), 5):
         w2.cell(i, 1, co).font = F()
         w2.cell(i, 2, len(rs)).font = F()
         w2.cell(i, 3, len({r["who"] for r in rs})).font = F()
@@ -821,10 +859,10 @@ def write_onhire(data, folder):
     wb.properties.description = "Designed and built by Andrew Fisher. (c) 2026 Andrew Fisher. All rights reserved."
     wb.save(os.path.join(folder, "onhire.xlsx"))
     esc = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;")
-    body = ""
-    for co, rs in sorted(by.items(), key=lambda kv: -len(kv[1])):
+    body = f"<p><b>{esc(final_hours)}</b></p>" if final_hours else ""
+    for co, rs in by.items():
         body += "<h2>{} <span>{} on hire</span></h2><table><tr><th>Person</th><th>Description</th><th>Item number</th><th>Owner</th><th>Date of hire</th><th>Time</th><th>Days on hire</th><th>Test tag</th></tr>".format(esc(co), len(rs))
-        body += "".join("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(esc(r["who"]), esc(r["desc"]), esc(r["item"]), esc(r["own"]), r["date"], r["time"], dayword(r), esc(tagword(r))) for r in rs) + "</table>"
+        body += "".join("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(esc(r["who"]), esc(r["desc"]), esc(r["item"]), esc(r["own"]), r["date"], r["time"], esc(asset_age(r)["hire_age_label"]), esc(tagword(r))) for r in rs) + "</table>"
     page = ("<!doctype html><html lang=\"en-AU\"><meta charset=\"utf-8\"><title>On-hire report</title><style>"
             "@page{size:A4;margin:14mm}body{font-family:Inter,Arial,sans-serif;color:#1B2028;font-size:10.5px}"
             ".top{background:#2A313C;color:#fff;padding:14px 18px;border-bottom:4px solid #F26222}.top b{color:#F26222;letter-spacing:.18em}"
