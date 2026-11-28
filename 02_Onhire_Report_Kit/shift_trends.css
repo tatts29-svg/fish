@@ -41,6 +41,7 @@
 .shift-trend .stx-charthead {justify-content:space-between;align-items:start}
 .shift-trend .stx-chart h4 {margin:0;font-size:clamp(.97rem,1.04vw,1.42rem);color:var(--tx);line-height:1.25}
 .shift-trend .stx-motion {border:1px solid var(--line);border-radius:.55rem;background:var(--panel2);color:var(--mu);flex:none;width:2.1rem;height:2.1rem;display:grid;place-items:center;cursor:pointer}
+.shift-trend .stx-motion[hidden] {display:none}
 .shift-trend .stx-motion:hover {color:var(--tx)}
 .shift-trend .stx-motion svg {width:.9rem;height:.9rem}
 .shift-trend .stx-legend {gap:.95rem;margin:.75rem 0 .5rem}
@@ -88,9 +89,8 @@
 .shift-trend .stx-detail td,.shift-trend .stx-detail th {text-align:left;padding:.3rem .35rem;border-bottom:1px solid var(--line);color:var(--tx)}
 .shift-trend .stx-detail thead th {font-size:.75rem;color:var(--mu)}
 @media screen and (prefers-reduced-motion:no-preference) {
-  .shift-trend.stx-visible:not(.is-paused) .stx-line {animation:stx-enter .85s cubic-bezier(.18,.64,.28,1)}
-  .shift-trend.stx-visible:not(.is-paused) .stx-flow {display:block;stroke:color-mix(in srgb,var(--signal) 53%,white);opacity:0;stroke-width:2.65;stroke-dasharray:.046 1.25;animation:stx-breathe 6s ease-in-out 1.25s infinite}
-  .shift-trend.stx-visible:not(.is-paused) .stx-flow.tone-return {animation-delay:2s}
+  .shift-trend.is-count.stx-visible:not(.is-paused) .stx-line {animation:stx-enter .85s cubic-bezier(.18,.64,.28,1)}
+  .shift-trend.is-count.stx-visible:not(.is-paused) .stx-flow {display:block;stroke:color-mix(in srgb,var(--signal) 53%,white);opacity:0;stroke-width:2.65;stroke-dasharray:.046 1.25;animation:stx-breathe 6s ease-in-out 1.25s infinite}
   @keyframes stx-enter {from{clip-path:inset(-2% 100% -2% -2%)}to{clip-path:inset(-2% -2% -2% -2%)}}
   @keyframes stx-breathe {0%{stroke-dashoffset:.08;opacity:0}10%{opacity:.85}62%{stroke-dashoffset:-1;opacity:.65}66%,100%{stroke-dashoffset:-1;opacity:0}}
 }
@@ -126,7 +126,7 @@
 .shift-trend .stx-peak {position:absolute;width:11px;height:11px;transform:translate(-50%,-50%);border:1px solid var(--signal);border-radius:50%;opacity:.65}
 .shift-trend .stx-peak.tone-return {border-radius:3px}
 @media screen and (prefers-reduced-motion:no-preference) {
-  .shift-trend.stx-visible:not(.is-paused) .stx-peak {animation:stx-peak-light 3.8s ease-out 1s infinite}
+  .shift-trend.is-count.stx-visible:not(.is-paused) .stx-peak {animation:stx-peak-light 3.8s ease-out 1s infinite}
   @keyframes stx-peak-light {0%,15%{transform:translate(-50%,-50%) scale(.75);opacity:.75}56%,100%{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
 }
 @media(max-width:680px) {
@@ -204,8 +204,8 @@
 .shift-trend.stx-overview :is(.stx-plot,.stx-y) {height:clamp(11rem,25cqi,17.5rem)}
 .shift-trend:not(.is-count) .stx-guide {stroke:color-mix(in srgb,var(--mu) 20%,transparent)}
 .shift-trend:not(.is-count) .stx-plot {--tube-width:clamp(9px,1.55cqi,11px)}
-.shift-trend:not(.is-count) .stx-wash {opacity:.38}
-/* The glass wall, fluid and two reflections follow the same measured curve.
+.shift-trend .stx-print-line {display:none}
+/* The glass wall, tinted core and two reflections share the growing curve.
    Their non-scaling strokes keep the cross section round on every screen. */
 .shift-trend :is(.stx-tube-shadow,.stx-tube-rim,.stx-tube-body,.stx-tube-light,.stx-tube-glint) {
   fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
@@ -230,6 +230,7 @@ html[data-theme=light] .shift-trend .stx-tube-shadow {stroke:#364650;stroke-opac
 html[data-theme=light] .shift-trend .stx-tube-rim {stroke:color-mix(in srgb,var(--signal) 25%,#6b7d88);stroke-opacity:.88}
 html[data-theme=light] .shift-trend .stx-tube-body {stroke:color-mix(in srgb,var(--signal) 35%,#e5ecef)}
 .shift-trend:not(.is-count) .stx-picker {background:none;border:0;pointer-events:none}
+.shift-trend .stx-current-picker-hidden {visibility:hidden}
 .shift-trend:not(.is-count) .stx-picker i {
   border:0;width:1px;opacity:1;
   background:linear-gradient(var(--past),color-mix(in srgb,var(--past) 24%,transparent) 46%,var(--past));
@@ -276,20 +277,14 @@ html[data-theme=light] .shift-trend .stx-tube-body {stroke:color-mix(in srgb,var
     display:grid;grid-template-columns:20px 1fr auto;gap:.45rem;width:100%;text-align:left;align-items:center;
   }
 }
-@media screen and (prefers-reduced-motion:no-preference) {
-  .shift-trend.stx-visible:not(.is-count):not(.is-paused) .stx-flow {
-    stroke:color-mix(in srgb,var(--signal) 30%,white);stroke-width:2.7px;
-    stroke-dasharray:.022 1.3;animation-duration:7.5s;
-  }
-  .shift-trend.stx-visible:not(.is-count):not(.is-paused) .stx-flow.tone-sale {animation-delay:2.8s}
-}
 @media print {
   .shift-trend:not(.is-count) {container-type:normal}
   .shift-trend:not(.is-count) .stx-chart {background:white}
   .shift-trend:not(.is-count) :is(.stx-plot,.stx-y) {height:3.2cm}
   .shift-trend :is(.stx-tube-shadow,.stx-tube-rim,.stx-tube-body,.stx-tube-light,.stx-tube-glint) {display:none}
-  .shift-trend:not(.is-count) .stx-aura,.shift-trend:not(.is-count) .stx-wash {display:none}
-  .shift-trend:not(.is-count) .stx-line {stroke-width:2.6px}
+  .shift-trend:not(.is-count) .stx-line:not(.stx-print-line) {display:none}
+  .shift-trend:not(.is-count) .stx-print-line {display:inline;fill:none;stroke:var(--signal);stroke-width:2.6px;stroke-linecap:round;stroke-linejoin:round}
+  .shift-trend:not(.is-count) :is(.stx-dot,.stx-peak) {visibility:visible!important}
   .shift-trend .stx-focus-dot {display:none}
   .shift-trend .tone-issue {--signal:#a74014}
   .shift-trend .tone-return {--signal:#086765}

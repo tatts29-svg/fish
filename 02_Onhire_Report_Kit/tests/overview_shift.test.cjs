@@ -134,6 +134,34 @@ test('movement curves interpolate every reading without reversing or overshootin
   }
 });
 
+test('a growing tube follows the original cubic during a bend and holds the complete path', () => {
+  const {movementCurve, movementPath} = window.MMGShiftTrends;
+  const points = [[0, 0], [12, 24], [36, 10], [60, 10]].map(([x, y]) => ({x, y}));
+  const curve = movementCurve(points);
+  const firstBend = 'M 0.00 0.00 C 4.00 8.00 8.00 24.00 12.00 24.00';
+  assert.equal(curve.pathTo(-1), '');
+  assert.equal(curve.pathTo(0), 'M 0.00 0.00');
+  assert.equal(curve.pathTo(6), 'M 0.00 0.00 C 2.00 4.00 4.00 10.00 6.00 15.00');
+  assert.equal(curve.pathTo(12), firstBend);
+  assert.equal(curve.pathTo(24), firstBend + ' C 16.00 24.00 20.00 20.50 24.00 17.00');
+  assert.ok(curve.pathTo(48).endsWith(' C 40.00 10.00 44.00 10.00 48.00 10.00'));
+  assert.equal(curve.full, movementPath(points));
+  assert.equal(curve.pathTo(60), curve.full);
+  assert.equal(curve.pathTo(80), curve.full);
+});
+
+test('short and isolated runs appear only when their recorded positions are reached', () => {
+  const {movementCurve} = window.MMGShiftTrends;
+  assert.equal(movementCurve([]).pathTo(10), '');
+  const dot = movementCurve([{x:4, y:8}]);
+  assert.equal(dot.pathTo(3), '');
+  assert.equal(dot.pathTo(4), 'M 4.00 8.00');
+  const later = movementCurve([{x:8, y:1}, {x:16, y:5}]);
+  assert.equal(later.pathTo(7), '');
+  assert.equal(later.pathTo(12), 'M 8.00 1.00 L 12.00 3.00');
+  assert.equal(later.pathTo(16), 'M 8.00 1.00 L 16.00 5.00');
+});
+
 test('all Sunday traces use common half-hour positions across staggered stock and return timestamps', () => {
   const bins = shiftBins(day, false).slice(0, 4);
   const issued = [11, 11, 4, 0], returned = [4, 0, 2, 2], units = [22, 11, 6, 2];
@@ -166,4 +194,67 @@ test('all Sunday traces use common half-hour positions across staggered stock an
   assert.deepEqual(Array.from(sales.observedSegments, segment => Array.from(segment, p => p.i)), [[2, 3]]);
   const gear = seriesGeometry(withGap, 'returned', toMinutes, identity);
   assert.deepEqual(Array.from(gear.observedSegments[0], p => p.i), [0, 1, 2, 3]);
+});
+
+test('glass grows once in observed time, holds, and can be paused or replayed', () => {
+  const clock = new Map(), preferences = new EventTarget(), doc = new EventTarget();
+  const hooks = {};
+  let nextFrame = 0;
+  function advance(now) {
+    const due = Array.from(clock.values());
+    clock.clear();
+    due.forEach(fn => fn(now));
+  }
+  // Capture the private controller for this isolated browser clock.
+  const source = fs.readFileSync(path.join(__dirname, '..', 'shift_trends.js'), 'utf8');
+  vm.runInNewContext(source.replace('window.MMGShiftTrends=', 'hooks.playback=tubePlayback; window.MMGShiftTrends='), {
+    hooks, document:doc, window:{matchMedia:()=>preferences},
+    requestAnimationFrame(fn) {clock.set(++nextFrame, fn); return nextFrame;},
+    cancelAnimationFrame(id) {clock.delete(id);}
+  });
+  const points = [{x:10}, {x:30}, {x:90}];
+  const markers = points.map(({x})=>({dataset:{x}, style:{removeProperty(key){delete this[key];}}}));
+  const inspecting = new Set();
+  const plot = {classList:{remove:key=>inspecting.delete(key)}, querySelectorAll:()=>markers,
+    querySelector:()=>({classList:{toggle(){}}})};
+  let writes = 0;
+  const motion = {setAttribute(key,value){this[key]=value;writes++;}};
+  const curve = {full:'complete', pathTo:x=>String(x)};
+  const node = {setAttribute(key,value){this[key]=value;}, getAttribute(key){return this[key];}};
+  const view = hooks.playback(plot, motion, [{node,curve}], points, false, ()=>{});
+  view.setVisible(true);
+  advance(100);advance(1500);
+  assert.equal(node.d,'50');
+  assert.equal(markers[1].style.visibility,undefined);
+  assert.equal(markers[2].style.visibility,'hidden');
+  motion.onclick();
+  assert.equal(clock.size,0);
+  assert.equal(motion['aria-label'],'Resume chart animation');
+  motion.onclick();
+  advance(6000);advance(6700);
+  doc.hidden=true;doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(node.d,'70');
+  assert.equal(clock.size,0);
+  doc.hidden=false;doc.dispatchEvent(new Event('visibilitychange'));
+  advance(12000);advance(12700);
+  assert.equal(node.d,'complete');
+  assert.equal(motion['aria-label'],'Replay chart animation');
+  assert.equal(clock.size,0);
+  const finishedWrites = writes;
+  view.finish();
+  assert.equal(writes,finishedWrites);
+  inspecting.add('is-inspecting');
+  motion.onclick();
+  assert.equal(inspecting.size,0);
+  assert.equal(markers[2].style.visibility,'hidden');
+  preferences.matches=true;preferences.dispatchEvent(new Event('change'));
+  assert.equal(node.d,'complete');
+  assert.equal(motion.hidden,true);
+  preferences.matches=false;preferences.dispatchEvent(new Event('change'));
+  assert.equal(motion.hidden,false);
+  motion.onclick();
+  const staleCallback=Array.from(clock.values())[0];
+  view.destroy();
+  staleCallback(14000);view.setVisible(true);
+  assert.equal(clock.size,0);
 });

@@ -193,12 +193,13 @@
     return {points, segments, observedSegments};
   }
 
-  function movementPath(points) {
-    if (!points.length) return '';
+  function movementCurve(points) {
+    if (!points.length) return {full:'',pathTo:()=>''};
     const coords = (x,y)=>x.toFixed(2)+' '+y.toFixed(2);
-    let d = 'M '+coords(points[0].x,points[0].y);
-    if (points.length === 1) return d;
-    if (points.length === 2) return d+' L '+coords(points[1].x,points[1].y);
+    const first=points[0], last=points.at(-1);
+    let full='M '+coords(first.x,first.y);
+    if (points.length===1) return {full,pathTo:x=>x>=first.x ? full : ''};
+    const straight=points.length===2;
     const slopes = points.slice(1).map((p,i)=>(p.y-points[i].y)/(p.x-points[i].x));
     // Bound the tangents by both neighbouring slopes. Peaks and plateaus have
     // horizontal tangents, and the curve stays inside each measured y range.
@@ -208,11 +209,124 @@
       const before=slopes[i-1], after=slopes[i];
       return before*after>0 ? Math.sign(after)*Math.min(Math.abs(before),Math.abs(after)) : 0;
     };
+    const pieces=[];
     for (let i=1;i<points.length;i++) {
       const a=points[i-1], b=points[i], step=(b.x-a.x)/3;
-      d+=' C '+coords(a.x+step,a.y+step*tangent(i-1))+' '+coords(b.x-step,b.y-step*tangent(i))+' '+coords(b.x,b.y);
+      const left=a.y+step*tangent(i-1), right=b.y-step*tangent(i);
+      pieces.push({a,b,left,right,prefixEnd:full.length});
+      full+=straight ? ' L '+coords(b.x,b.y)
+        : ' C '+coords(a.x+step,left)+' '+coords(b.x-step,right)+' '+coords(b.x,b.y);
     }
-    return d;
+    function pathTo(x) {
+      if (!(x>=first.x)) return '';
+      if (x>=last.x) return full;
+      const {a,b,left,right,prefixEnd}=pieces.find(piece=>x<piece.b.x);
+      const prefix=full.slice(0,prefixEnd);
+      if (x===a.x) return prefix;
+      const t=(x-a.x)/(b.x-a.x), mix=(v,w)=>v+(w-v)*t;
+      if (straight) return prefix+' L '+coords(x,mix(a.y,b.y));
+      // The cubic x controls are evenly spaced, so t is the fraction of elapsed
+      // time. Split the last cubic at t (de Casteljau), keeping its actual bend.
+      const y1=mix(a.y,left), middle=mix(left,right), y2=mix(y1,middle);
+      const y=mix(y2,mix(middle,mix(right,b.y)));
+      const step=(x-a.x)/3;
+      return prefix+' C '+coords(a.x+step,y1)+' '+coords(x-step,y2)+' '+coords(x,y);
+    }
+    return {full,pathTo};
+  }
+
+  function movementPath(points) {
+    return movementCurve(points).full;
+  }
+
+  // Grow the measured paths on a single clock. Pausing the clock also freezes
+  // every material layer, since they all reference the same piece of glass.
+  function tubePlayback(plot, motion, tubes, points, paused, onPause) {
+    const duration=2800;
+    const xs=points.map(point=>point.x), first=Math.min(...xs), last=Math.max(...xs);
+    const markers=Array.from(plot.querySelectorAll('.stx-dot[data-x],.stx-peak[data-x]'),
+      node=>({node,x:Number(node.dataset.x)})).sort((a,b)=>a.x-b.x);
+    const picker=plot.querySelector('.stx-picker');
+    const still=window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+    let elapsed=0, previousFrame=null, frame=null, visible=false, destroyed=false, shown=markers.length;
+    const canPlay=()=>first<last && !still.matches;
+    function paint() {
+      const complete=elapsed===duration;
+      const head=complete?Infinity:first+(last-first)*elapsed/duration;
+      for (const {node,curve} of tubes) {
+        const d=complete?curve.full:curve.pathTo(head);
+        if (node.getAttribute('d')!==d) node.setAttribute('d',d);
+      }
+      while (shown>0 && markers[shown-1].x>head) markers[--shown].node.style.visibility='hidden';
+      while (shown<markers.length && markers[shown].x<=head) markers[shown++].node.style.removeProperty('visibility');
+      picker.classList.toggle('stx-current-picker-hidden',!complete);
+    }
+    function button() {
+      motion.hidden=!canPlay();
+      const replay=elapsed===duration;
+      const label=(replay?'Replay':paused?'Resume':'Pause')+' chart animation';
+      const icon=replay?'<path d="M3 6a5.4 5.4 0 1 1-.15 4M3 2.8V6h3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>':
+        paused?'<path d="M4 2.5v11l9-5.5z"/>':'<path d="M3.5 3h3.2v10H3.5zm5.8 0h3.2v10H9.3z"/>';
+      motion.setAttribute('aria-label',label);
+      motion.title=label;
+      motion.innerHTML='<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">'+icon+'</svg>';
+    }
+    function stopFrame() {
+      if (frame!==null) cancelAnimationFrame(frame);
+      frame=previousFrame=null;
+    }
+    function tick(now) {
+      frame=null;
+      if (destroyed) return;
+      if (previousFrame!==null) elapsed=Math.min(duration,elapsed+now-previousFrame);
+      previousFrame=now;
+      paint();
+      if (elapsed<duration) frame=requestAnimationFrame(tick);
+      else button();
+    }
+    function sync() {
+      if (destroyed || !visible || document.hidden || paused || elapsed===duration) stopFrame();
+      else if (frame===null) frame=requestAnimationFrame(tick);
+    }
+    function finish() {
+      if (destroyed || elapsed===duration) return;
+      stopFrame();
+      elapsed=duration;
+      paint();
+      button();
+    }
+    motion.onclick=()=>{
+      if (!canPlay()) return;
+      if (elapsed===duration) {
+        elapsed=0;
+        previousFrame=null;
+        paused=false;
+        plot.classList.remove('is-inspecting');
+        paint();
+      } else paused=!paused;
+      onPause(paused);
+      button();
+      sync();
+    };
+    function preferenceChanged() {
+      if (still.matches && elapsed<duration) finish();
+      else button();
+    }
+    if (paused || !canPlay()) finish();
+    else {paint();button();}
+    still.addEventListener('change',preferenceChanged);
+    document.addEventListener('visibilitychange',sync);
+    return {
+      setVisible(value) {visible=value;sync();},
+      finish,
+      destroy() {
+        destroyed=true;
+        stopFrame();
+        still.removeEventListener('change',preferenceChanged);
+        document.removeEventListener('visibilitychange',sync);
+        motion.onclick=null;
+      }
+    };
   }
 
   function quietPeriod(bins, fields) {
@@ -256,6 +370,7 @@
     host.hidden=false;
     const previous = mounts.get(host);
     previous?.observer?.disconnect();
+    previous?.playback?.destroy();
     const old = previous?.mode === mode && previous.overview === overview ? previous : null;
     const model = controls[mode], isCount = mode === 'stocktake';
     const locked = overview ? shiftAtReport(data) : null;
@@ -311,12 +426,16 @@
     }
     for (const btn of host.querySelectorAll('[data-shift]')) btn.onclick = () => {state.shift = btn.dataset.shift; state.activeBin = null; state.returnSelection=null; render();};
     if (people) people.onchange = () => {state.person = people.value; state.activeBin = null; render();};
-    if ('IntersectionObserver' in window) {
+    if (isCount && 'IntersectionObserver' in window) {
       state.observer = new IntersectionObserver(entries => host.classList.toggle('stx-visible', entries[0].isIntersecting));
       state.observer.observe(host);
-    } else host.classList.add('stx-visible');
+    } else if (isCount) host.classList.add('stx-visible');
 
     function render() {
+      if (!isCount) {
+        state.observer?.disconnect();
+        state.playback?.destroy();
+      }
       const day = days.find(d => d.date === state.day);
       const daily = state.day === 'all';
       const scopeDays=daily?days:[day], shifts=scopeDays.flatMap(d=>d.shifts||[]);
@@ -492,34 +611,37 @@
       }
       const allGeometry=series.map(([field])=>seriesGeometry(bins,field,x,y));
       const dots=[];
-      const fills=[], traces=[], tubeShapes=[];
+      const fills=[], traces=[], tubeShapes=[], curves=[];
       series.forEach(([field,,tone],s)=>{
         const {points,segments,observedSegments}=allGeometry[s];
         const col='tone-'+tone;
         for(const seg of [...segments,...observedSegments]){
           if(seg.length>1){
-            const d=isCount ? seg.map((p,i)=>(i?'L':'M')+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ') : movementPath(seg);
-            const area=d+' V194 H'+seg[0].x.toFixed(2)+' Z';
-            fills.push('<path class="stx-wash '+col+'" fill="url(#'+uid+'-'+tone+'-area)" d="'+area+'"/>');
-            const core='<path class="stx-line '+col+'" d="'+d+'"/>';
             if (isCount) {
-              traces.push('<path class="stx-aura '+col+'" d="'+d+'"/>',core);
+              const d=seg.map((p,i)=>(i?'L':'M')+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
+              const area=d+' V194 H'+seg[0].x.toFixed(2)+' Z';
+              fills.push('<path class="stx-wash '+col+'" fill="url(#'+uid+'-'+tone+'-area)" d="'+area+'"/>');
+              traces.push('<path class="stx-aura '+col+'" d="'+d+'"/>','<path class="stx-line '+col+'" d="'+d+'"/>');
+              if(seg.some(p=>p.value>0)) traces.push('<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>');
             } else {
+              const curve=movementCurve(seg);
               const id=uid+'-tube-'+tubeShapes.length;
-              tubeShapes.push('<path id="'+id+'" d="'+d+'" vector-effect="non-scaling-stroke"/>');
+              curves.push(curve);
+              // Every visible layer references the same growing section of glass.
+              tubeShapes.push('<path id="'+id+'" data-tube-shape vector-effect="non-scaling-stroke"/>');
               const layer=(name,filter='')=>'<use href="#'+id+'" class="'+name+' '+col+'"'+
                 (filter?' filter="url(#'+uid+'-'+filter+')"':'')+'/>';
               traces.push(layer('stx-aura stx-tube-shadow','tube-shadow'),layer('stx-tube-rim'),
-                layer('stx-tube-body'),core,layer('stx-tube-light','tube-upper'),layer('stx-tube-glint','tube-lower'));
+                layer('stx-tube-body'),layer('stx-line'),layer('stx-tube-light','tube-upper'),layer('stx-tube-glint','tube-lower'),
+                '<path class="stx-print-line '+col+'" d="'+curve.full+'"/>');
             }
-            if(seg.some(p=>p.value>0)) traces.push('<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>');
           }
         }
         const high=points.reduce((best,p)=>p.value>0 && (!best || p.value>best.value)?p:best,null);
-        if(high) dots.push('<i class="stx-peak '+col+'" style="left:'+high.x/10+'%;top:'+high.y/2+'%"></i>');
+        if(high) dots.push('<i class="stx-peak '+col+'" data-x="'+high.x+'" style="left:'+high.x/10+'%;top:'+high.y/2+'%"></i>');
         for(const p of points){
           if(p.value>0 || seriesCoverage(bins[p.i],field)!=='full' || segments.some(seg=>seg.length===1 && seg[0]===p))
-            dots.push('<i class="stx-dot '+col+'" style="left:'+p.x/10+'%;top:'+p.y/2+'%"></i>');
+            dots.push('<i class="stx-dot '+col+'" data-x="'+p.x+'" style="left:'+p.x/10+'%;top:'+p.y/2+'%"></i>');
         }
       });
       shapes+=(tubeShapes.length?'<defs>'+tubeShapes.join('')+'</defs>':'')+fills.join('')+traces.join('');
@@ -530,15 +652,28 @@
         esc(model.title+(daily?' by operating day · ':' per half hour · ')+(daily?'All dates':date(state.day))+(state.shift?' · '+state.shift+' shift':' · Full day')+(state.person?' · '+state.person:''))+
         '</title>'+shapes+'</svg><div class="stx-marks" aria-hidden="true">'+dots.join('')+'</div><div class="stx-picker" aria-hidden="true"><i></i></div>';
       const motion=find('[data-motion]');
-      const setPaused=()=>{
-        host.classList.toggle('is-paused',state.paused);
-        motion.setAttribute('aria-label',state.paused?'Play chart animation':'Pause chart animation');
-        motion.title=state.paused?'Play animation':'Pause animation';
-        motion.innerHTML=state.paused?'<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>':
-          '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 3h3.2v10H3.5zm5.8 0h3.2v10H9.3z"/></svg>';
-      };
-      motion.onclick=()=>{state.paused=!state.paused;setPaused();};
-      setPaused();
+      if (isCount) {
+        const setPaused=()=>{
+          host.classList.toggle('is-paused',state.paused);
+          motion.setAttribute('aria-label',state.paused?'Play chart animation':'Pause chart animation');
+          motion.title=state.paused?'Play animation':'Pause animation';
+          motion.innerHTML=state.paused?'<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>':
+            '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 3h3.2v10H3.5zm5.8 0h3.2v10H9.3z"/></svg>';
+        };
+        motion.onclick=()=>{state.paused=!state.paused;setPaused();};
+        setPaused();
+      } else {
+        const tubes=Array.from(plot.querySelectorAll('[data-tube-shape]'),(node,i)=>({node,curve:curves[i]}));
+        const playback=tubePlayback(plot,motion,tubes,allGeometry.flatMap(g=>g.points),state.paused,paused=>{
+          state.paused=paused;
+          host.classList.toggle('is-paused',paused);
+        });
+        state.playback=playback;
+        if ('IntersectionObserver' in window) {
+          state.observer=new IntersectionObserver(entries=>playback.setVisible(entries.at(-1).isIntersecting));
+          state.observer.observe(plot);
+        } else playback.setVisible(true);
+      }
       const slider=find('.stx-slider input'),bucket=find('[data-bucket]'),pick=find('.stx-picker'),detail=find('[data-detail]');
       const focusDots = plot.querySelectorAll('.stx-focus-dot');
       const lastEvent = bins.reduce((last,b,i)=>(names.some(f=>b[f]>0) || (!isCount && b.consumable_units>0))?i:last,-1);
@@ -628,7 +763,7 @@
         const bin=bins[peakBin], period=daily?date(bin.day):interval(bin)+' AEST';
         return '<button class="stx-peak-jump tone-'+tone+'" type="button" data-peak="'+peakBin+'" title="'+esc('Inspect '+label.toLowerCase()+' peak · '+period)+'"><i></i>'+label+' <small>Peak '+fmt(bin[field])+'</small></button>';
       }).join('');
-      const inspect = i=>{plot.classList.add('is-inspecting');select(i);};
+      const inspect = i=>{state.playback?.finish();plot.classList.add('is-inspecting');select(i);};
       for(const btn of legend.querySelectorAll('[data-peak]'))btn.onclick=()=>{inspect(Number(btn.dataset.peak));slider.focus({preventScroll:true});};
       slider.oninput=()=>inspect(Number(slider.value));
       function pointer(event){
@@ -648,6 +783,7 @@
   function unmount(host) {
     if(!host)return;
     mounts.get(host)?.observer?.disconnect();
+    mounts.get(host)?.playback?.destroy();
     mounts.delete(host);
     host.replaceChildren();
     host.hidden=true;
@@ -655,5 +791,5 @@
     host.classList.remove('shift-trend','is-count','stx-visible','is-paused','stx-overview');
   }
   const mountOverview = (host, movements) => mount(host, 'movement', movements, true);
-  window.MMGShiftTrends={mount,unmount,mountOverview,shiftAtReport,counterTransactions,movementProfile,seriesGeometry,movementPath,priorCoveredShift,issueCoverageEnd};
+  window.MMGShiftTrends={mount,unmount,mountOverview,shiftAtReport,counterTransactions,movementProfile,seriesGeometry,movementPath,movementCurve,priorCoveredShift,issueCoverageEnd};
 })();
