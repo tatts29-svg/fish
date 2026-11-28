@@ -92,6 +92,41 @@ assert.ok(!target.innerHTML.includes('--w:')&&target.innerHTML.includes('all sto
 assert.equal(catalogueQuantity({n:0,unknown:1},'units'),'Quantity unknown · 1 line pending');
 """)
 
+    def test_tooling_stock_card_shows_each_quantity_once_on_one_scale(self):
+        catalogue = Path(__file__).resolve().parents[1] / "tooling_catalogue.js"
+        self.run_js("const window={matchMedia:()=>({matches:false,addEventListener(){}})};" +
+                    catalogue.read_text(encoding="utf-8") + r"""
+const fields = new Map();
+function field(name) {
+  if (!fields.has(name)) fields.set(name, {
+    value:'', innerHTML:'', querySelector:field, addEventListener(){}, setAttribute(){}
+  });
+  return fields.get(name);
+}
+const stock = {fleet:14, available:14, on:0};
+const owners = {Coates:stock};
+function card(peak) {
+  const variant = {name:'Harness', variant:'HARN', history_key:'h', assets:[],
+    demand_peak:{all:peak, owners:{}}};
+  const data = {utilisation:{variants:[variant], insights:{owners, variants:{h:{total:stock, owners}}}},
+    stock_categories:{tooling:{categories:[]}}};
+  assert.ok(window.MMGToolingCatalogue.mount(field('root'), data));
+  return field('#tool-stock-results').innerHTML;
+}
+function measures(html) {
+  return [...html.matchAll(/data-measure="([^"]+)"/g)].map(match=>match[1]);
+}
+const html = card({count:8});
+assert.deepEqual(measures(html), ['fleet','available','on','peak']);
+assert.equal((html.match(/>On hire(?: now)?</gi) || []).length, 1);
+assert.deepEqual(fills(html).map(([, value])=>Math.round(value*100)/100), [100,100,0,57.14]);
+const owner = field('.catalogue-owners').innerHTML;
+assert.deepEqual(measures(owner), ['fleet','available','on']);
+assert.deepEqual(fills(owner), [['fl',100],['fl',100],['fl',0]]);
+assert.deepEqual(fills(card({count:0})).map(([, value])=>value),[100,100,0,0]);
+assert.deepEqual(fills(card(null)).map(([, value])=>value),[100,100,0]);
+""")
+
     def test_main_report_routes_use_the_measured_series(self):
         for entry in [
             "companyBars($('#cos'),C,K.on)",

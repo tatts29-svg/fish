@@ -12,8 +12,25 @@ window.MMGToolingCatalogue = (() => {
   const options = choices => choices.map(([value,label]) => `<option value="${text(value)}">${text(label)}</option>`).join('');
   const quantity = (n,unit) => display(n)+' '+(n===1?unit:unit+'s');
   const familyName = g => g.category || 'Other tooling';
-  const metrics = record => counts.map(([key,label]) =>
-    `<span data-measure="${key}"><b>${display(record[key])}</b><small>${label}</small></span>`).join('');
+  function stockPills(record, peak, ownerCard=false) {
+    const measures=ownerCard?counts:[...counts,['peak','Recorded peak']];
+    const values={...record,peak:peak?.count};
+    const max=Math.max(0,...measures.map(([key])=>known(values[key])?values[key]:0));
+    const scale=Math.max(max,1);
+    const scaleLabel=max?'Shared scale from zero to '+quantity(max,'asset')+'.':'All recorded counts are zero.';
+    const pills=measures.map(([key,label])=>{
+      const value=values[key], reading=known(value);
+      const width=reading?horizontalPercent(value,scale):null;
+      const name=reading?'':` role="group" aria-label="${key==='peak'?'No recorded peak':label+' unavailable'}"`;
+      return `<div class="catalogue-pill" data-measure="${key}"${name}>
+        <div class="tr${reading?'':' no-reading'}" aria-hidden="true">${reading?'<div class="fl" style="--w:'+width+'%"></div>':''}</div>
+        <span>${label}</span><b${reading?' data-motion-value="'+value+'"':''}>${display(value)}</b>
+      </div>`;
+    }).join('');
+    const basis=[peak?.basis,peak?.scope].filter(Boolean).join(' · ');
+    const source=basis?`<details class="catalogue-peak-source"><summary>Peak source</summary><small>${text(basis)}. ${text(scaleLabel)}</small></details>`:'';
+    return `<div class="catalogue-readings ${ownerCard?'catalogue-owner-counts':'catalogue-demand'}" data-scale="${scale}" data-current="${record.on}"${known(values.peak)?' data-peak="'+values.peak+'"':''} data-motion-gauge role="group" aria-label="${text(scaleLabel)}">${pills}${source}</div>`;
+  }
 
   function mount(host, data, openAssets, setAnnualScope) {
     const model = data.utilisation, evidence = model?.insights, catalogue = data.stock_categories?.tooling;
@@ -71,24 +88,11 @@ window.MMGToolingCatalogue = (() => {
       get('.catalogue-owners').innerHTML=shown.map(name=>{
         const r=owners[name] || {fleet:0,on:0,available:0,other:0};
         return `<div class="catalogue-owner"><strong>${text(name)}</strong>${family.value?`<small class="catalogue-owner-scope">${text(family.value)}</small>`:''}
-          <div class="catalogue-owner-counts catalogue-metrics">${metrics(r)}</div>
+          ${stockPills(r,null,true)}
           ${r.other>0?`<small class="catalogue-other">${quantity(r.other,'asset')} in another status</small>`:''}</div>`;
       }).join('');
     }
 
-    function demand(stock,peak){
-      const count=known(peak?.count)?peak.count:null;
-      const scale=Math.max(stock.fleet||0,stock.on||0,count||0,1);
-      const row=(label,n,kind)=>`<div class="catalogue-demand-row ${kind}"><span>${label}</span>${markedGauge(n,null,scale)}<b>${display(n)}</b></div>`;
-      const basis=[peak?.basis,peak?.scope].filter(Boolean).join(' · ');
-      const scaleNote=count>stock.fleet?'Historical peak exceeds the current fleet.':'';
-      return `<div class="catalogue-demand" data-current="${stock.on}" data-scale="${scale}" ${count===null?'':'data-peak="'+count+'"'} data-motion-gauge>
-        ${row('On hire now',stock.on,'current')}
-        ${count===null?'':row('Recorded peak',count,'peak')}
-        <div class="catalogue-demand-foot"><small>${count===null?'Current stock pull':'Scale 0–'+quantity(scale,'asset')}${scaleNote?' · '+scaleNote:''}</small>
-        ${basis?'<details class="catalogue-peak-source"><summary>Peak source</summary><small>'+text(basis)+'</small></details>':''}</div>
-      </div>`;
-    }
     function product({group,stock,record,peak}) {
       const label = group.name || group.variant || 'Unnamed tool';
       const photo = group.pic != null && data.pics?.[group.pic];
@@ -96,16 +100,14 @@ window.MMGToolingCatalogue = (() => {
       const photoHTML = photo ? `<button type="button" class="catalogue-product-photo" data-photo-set="tools" data-photo-index="${group.pic}" aria-haspopup="dialog" aria-label="${text('Enlarge photo · '+photoLabel)}"><img src="${text(photo)}" loading="lazy" decoding="async" alt="${text(photoLabel)}"></button>` : '';
       const displayOwner = owner.value || Object.keys(record.owners).sort(order.compare).join(' / ') || 'Owner unrecorded';
       const used = model.period && stock.used>0 ? quantity(stock.used,'asset')+' with recorded use' : '';
-      const availability = stock.fleet>0 && stock.available===0 ? (stock.on===stock.fleet?'Fully on hire':'None available') : '';
       const other = stock.other>0 ? display(stock.other)+' in another status' : '';
       const sizeKeys=new Set(group.assets.map(a=>sizeRecords.get(assetDescriptions.get(a.id))));
       const sizeRef=sizeKeys.size===1?[...sizeKeys][0]:null;
-      const notes = [availability,used,other].filter(Boolean).map(text).join(' · ');
+      const notes = [used,other].filter(Boolean).map(text).join(' · ');
       return `<article class="catalogue-product" data-variant="${text(group.history_key)}">${photoHTML}
         <div class="catalogue-product-copy"><h4><button type="button" class="catalogue-product-title" data-assets="${text(group.history_key)}" aria-label="${text('View assets for '+label+' · '+displayOwner)}">${text(label)} <span aria-hidden="true" class="catalogue-product-arrow">›</span></button></h4>
         <small>${text([sort.value&&familyName(group),displayOwner,group.variant].filter(Boolean).join(' · '))}</small>${group.picture_reference?'<small class="catalogue-photo-reference">'+text(group.picture_reference)+'</small>':''}</div>
-        <div class="catalogue-product-counts catalogue-metrics">${metrics(stock)}</div>
-        ${demand(stock,peak)}
+        ${stockPills(stock,peak)}
         ${notes||sizeRef?`<small class="catalogue-product-note">${notes}${notes&&sizeRef?' · ':''}${sizeRef?`<button type="button" class="lk catalogue-report-link" data-open="${text(sizeRef)}">Sizes and stock</button>`:''}</small>`:''}
       </article>`;
     }
