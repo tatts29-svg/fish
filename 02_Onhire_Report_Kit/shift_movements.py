@@ -125,7 +125,7 @@ def _coverage(start, end, windows):
 
 
 def report(history, arrival, departure, as_of, reason=''):
-    result = {'as_at': history.get('as_at', ''), 'start':'', 'end':'', 'reason': reason,
+    result = {'as_at': history.get('as_at', ''), 'report_at': iso(as_of), 'start':'', 'end':'', 'reason': reason,
               'excluded': history.get('excluded', 0), 'shifts': []}
     if not history or not arrival or not as_of:
         return result

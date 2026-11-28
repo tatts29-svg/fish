@@ -1333,6 +1333,8 @@ html[data-theme=light] .upright-ink .up-rim{stop-color:var(--up-ink)}
  .feat-image{max-width:470px}
 }
 .site-overview .overview-activity{margin-top:1rem}
+.overview-activity>#overview-shift-trend{margin:0}
+#overview-stock-hours[hidden],#overview-shift-trend[hidden]{display:none!important}
 .site-overview .days{position:relative;flex-wrap:nowrap;overflow-x:auto;gap:5px;margin-top:.7rem;scrollbar-width:thin}
 .site-overview .day{min-width:75px;max-width:none;border-radius:7px}
 @media screen and (max-width:800px){
@@ -1752,9 +1754,10 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
 <div class="overview-snapshot"><div class="days" id="days" role="region" aria-label="Shutdown days" tabindex="0"></div>
 <div class="grid c4" id="kpis" style="margin-top:22px"></div></div></div>
 <div class="grid c21 overview-activity">
-<div class="card"><h3>Gear issued by hour</h3><div class="sub" id="hoursub"></div>
+<div id="overview-shift-trend" hidden></div>
+<div class="card" id="overview-stock-hours"><h3>Gear issued by hour</h3><div class="sub" id="hoursub"></div>
 <div class="legend hourly-legend"><span><i class="la"></i>Still out with crews</span><span><i class="lb"></i>No longer on hire</span></div>
-<div id="hourly"></div><button type="button" class="more noprint" id="movement-link" data-go="rhythm" hidden>Compare issues and returns by shift</button></div>
+<div id="hourly"></div><button type="button" class="more noprint" id="movement-link" data-go="rhythm" hidden>Compare shifts and days</button></div>
 <div class="card"><h3>Who has the gear now</h3><div class="sub" id="cosub"></div><div id="cos"></div></div>
 </div>
 <div class="sect">Shift highlights</div>
@@ -2087,7 +2090,6 @@ if(STATIC)root.classList.add('static');
 const mmgDugaldRiver=/^MMG\b/i.test(D.job.schedule||'') && D.job.title==='MMG Dugald River';
 $('#hire-checks').hidden=!mmgDugaldRiver;
 $('#hire-checks-link').hidden=!mmgDugaldRiver||STATIC;
-$('#movement-link').hidden=!D.shift_movements||STATIC;
 if(!STATIC && location.protocol.startsWith('http') && mmgDugaldRiver){
   $('#mobile-install').hidden=false;
   if(!document.querySelector('link[rel="manifest"]')) document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="/manifest.webmanifest?v=hq-mmg-1"><link rel="icon" type="image/png" sizes="32x32" href="/mobile/mygear-mmg-32.png?v=hq-mmg-1"><link rel="apple-touch-icon" sizes="180x180" href="/mobile/mygear-mmg-180.png?v=hq-mmg-1"><meta name="apple-mobile-web-app-title" content="MyGear HQ MMG"><meta name="theme-color" content="#101419"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">');
@@ -2555,7 +2557,7 @@ const H=D.history||[],prev=H.length>1?H[H.length-2]:null,sameDay=prev&&prev.asat
 const dl=(now,was)=>prev&&now>was?`<span class="delta">+${fmt(now-was)} since ${prev.asat.slice(11)}</span>`:'';
 const kp=[
 {n:K.on,l:'On hire now',s:`${plural(K.companies,'company','companies')} · ${plural(K.people,'person','people')}`,go:'onhire',hot:1,d:prev?dl(K.on,prev.on_hire):''},
-{n:K.issued_today,l:'Issued today',s:`${fmt(K.still_out_today)} still out · ${fmt(K.back_today)} already back`,go:'onhire',d:sameDay?dl(K.issued_today,prev.issued_today):''},
+{n:K.issued_today,l:mmgDugaldRiver?'Assets last issued today':'Issued today',s:`${fmt(K.still_out_today)} still out · ${fmt(K.back_today)} already back`,go:'onhire',d:sameDay?dl(K.issued_today,prev.issued_today):''},
 {n:readyCoates??'—',l:'Coates tools available for hire',s:readyCoates==null?'Availability is unavailable for this pull':`of ${fmt(K.coates)} Coates assets on site`,go:'tooling',m:readyCoates!=null&&K.coates>0?readyCoates/K.coates:null},
 {n:measuredShelf,l:shelfMissing?'Confirmed consumable units':'Consumable units on the shelf',s:`${shelfCaption}${D.below.length?` · ${D.below.length} to top up`:''}`,go:'consumables'}];
 $('#kpis').innerHTML=kp.map(k=>`<button class="kpi${k.hot?' hot':''}" data-go="${k.go}"><span class="go">→</span><div class="l">${esc(k.l)}</div><div class="n">${Number.isFinite(k.n)?`<span data-n="${k.n}">${fmt(k.n)}</span>`:'—'}${k.d||''}</div><div class="s">${esc(k.s)}</div></button>`).join('');
@@ -2565,7 +2567,16 @@ ppl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
 ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'};
 const kn=[];const mh=Math.max(...D.hour_out),hi=D.hour_out.indexOf(mh);
-if(mh>0)kn.push({c:'',i:ic.clock,t:`Busiest at ${D.hours[hi]}`,d:`${plural(mh,'item')} went out in that hour.`,go:'rhythm'});
+if(mmgDugaldRiver){
+  const shift=window.MMGShiftTrends?.shiftAtReport?.(D.shift_movements);
+  const movements=bin=>(bin?.issued||0)+(bin?.returned||0);
+  const peak=shift?.bins.reduce((best,bin)=>movements(bin)>movements(best)?bin:best,null);
+  if(peak){
+    const quantities=[['issued',peak.issued],['returned',peak.returned]].filter(([,n])=>Number.isFinite(n));
+    kn.push({c:'',i:ic.clock,t:`Peak recorded movements · ${peak.start.slice(11,16)}–${peak.end.slice(11,16)}`,
+      d:`${shift.shift} shift · ${quantities.map(([label,n])=>fmt(n)+' '+label).join(' · ')}.`,go:'rhythm'});
+  }
+}else if(mh>0)kn.push({c:'',i:ic.clock,t:`Busiest at ${D.hours[hi]}`,d:`${plural(mh,'item')} went out in that hour.`,go:'rhythm'});
 const C=D.companies;if(C.length>1)kn.push({c:'',i:ic.ppl,t:`${C[0].name} and ${C[1].name} hold ${fmt(C[0].n+C[1].n)} of the ${fmt(K.on)} items out`,d:`View the items currently listed against each company.`,go:'onhire'});
 else if(C.length)kn.push({c:'',i:ic.ppl,t:`${C[0].name} holds all ${fmt(K.on)} items out`,d:'View the items currently listed against this company.',go:'onhire'});
 if(D.below.length){const z=D.below.filter(b=>b.have==0).length;kn.push({c:'w',i:ic.box,t:`${plural(D.below.length,'consumable line')} to top up`,d:z?`${plural(z,'line')} at zero. The list is on the Consumables tab.`:'Each is below its minimum. The list is on the Consumables tab.',go:'consumables'})}
@@ -2579,13 +2590,26 @@ const st=[['<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>','Iss
 ['<path d="M5 13l4 4L19 7"/>','Ready for the next person','Damaged gear is held back from the next hire.',(readyCoates==null?'':fmt(readyCoates)+' Coates items available now'),'']];
 $('#loop').innerHTML=st.map(x=>`<div class="lstep ${x[4]}"><div class="ic">${I(x[0])}</div><b>${x[1]}</b><span>${x[2]}</span>${x[3]?`<em>${x[3]}</em>`:''}</div>`).join('')}
 $('#know').innerHTML=kn.map(k=>`<button class="know ${k.c}" data-go="${k.go}"><span class="ic">${k.i}</span><span><b>${esc(k.t)}</b><span>${esc(k.d)}</span></span></button>`).join('');
-// today, hour by hour: each column is the items issued in that hour
-const nh=D.hours.filter(h=>Number(h.slice(0,2))<=asatH).length;
-const out=D.hour_out.slice(0,nh),back=D.hour_back.slice(0,nh),still=out.map((v,i)=>v-back[i]);
-const untimed=D.issue_hour_unknown??Math.max(0,K.issued_today-out.reduce((a,b)=>a+b,0));
-$('#hoursub').textContent=`${fmt(K.issued_today)} assets have a latest issue dated ${D.asat_day} at the ${asatT} stock pull. Bars group those assets by issue hour and show their status at the pull.${untimed?' '+fmt(untimed)+' outside the displayed hour bins.':''}`;
-columns($('#hourly'),D.hours.slice(0,nh),[{v:still,cls:'ca'},{v:back,cls:'cb'}],{label:'Assets by latest issue hour and current status',glass:mmgDugaldRiver,bw:mmgDugaldRiver?42:34,short:l=>l.slice(0,2),peak:(i,m)=>({number:m,suffix:' at '+D.hours[i]}),
-tip:i=>`<b>${D.hours[i]}</b><br>Latest issues: ${out[i]}<br>Still on hire: ${still[i]}<br>No longer on hire: ${back[i]}`});
+if(mmgDugaldRiver){
+  const host=$('#overview-shift-trend'), link=$('#movement-link');
+  $('#overview-stock-hours').hidden=true;
+  host.hidden=false;
+  if(window.MMGShiftTrends?.mountOverview){
+    window.MMGShiftTrends.mountOverview(host,D.shift_movements);
+  }else{
+    host.classList.add('card');
+    host.innerHTML='<h3>Gear issued and returned</h3><p class="sub">Shift movement data is unavailable for this report.</p>';
+  }
+  if(!STATIC && D.shift_movements){host.append(link);link.hidden=false;}
+}else{
+  // Latest issue hour and stock status for other job reports.
+  const nh=D.hours.filter(h=>Number(h.slice(0,2))<=asatH).length;
+  const out=D.hour_out.slice(0,nh),back=D.hour_back.slice(0,nh),still=out.map((v,i)=>v-back[i]);
+  const untimed=D.issue_hour_unknown??Math.max(0,K.issued_today-out.reduce((a,b)=>a+b,0));
+  $('#hoursub').textContent=`${fmt(K.issued_today)} assets have a latest issue dated ${D.asat_day} at the ${asatT} stock pull. Bars group those assets by issue hour and show their status at the pull.${untimed?' '+fmt(untimed)+' outside the displayed hour bins.':''}`;
+  columns($('#hourly'),D.hours.slice(0,nh),[{v:still,cls:'ca'},{v:back,cls:'cb'}],{label:'Assets by latest issue hour and current status',bw:34,short:l=>l.slice(0,2),peak:(i,m)=>({number:m,suffix:' at '+D.hours[i]}),
+    tip:i=>`<b>${D.hours[i]}</b><br>Latest issues: ${out[i]}<br>Still on hire: ${still[i]}<br>No longer on hire: ${back[i]}`});
+}
 $('#cosub').textContent=`${fmt(K.on)} items out with ${plural(K.companies,'company','companies')}. Each gauge shows one company’s share.`;
 companyBars($('#cos'),C,K.on);
 const dlh=`<button class="btn" data-ohreport="1">Build the report: filter, print, email</button><a class="btn ghost" href="onhire.pdf" download="${CLIENT} On-Hire Report.pdf">Full PDF</a><a class="btn ghost" href="onhire.xlsx" download="${CLIENT} On-Hire Report.xlsx">Excel</a>`;

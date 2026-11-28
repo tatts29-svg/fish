@@ -133,3 +133,31 @@
   .shift-trend.is-count .stx-field:last-child {grid-column:2;grid-row:1}
   .shift-trend.is-count .stx-shift {grid-column:1/-1;justify-self:start}
 }
+
+.shift-trend.stx-overview {container-type:inline-size;margin:0;padding:clamp(.85rem,1.3vw,1.55rem)}
+.stx-overview .sth-title {align-items:flex-start}
+.stx-overview .stx-schedule {display:inline-block;margin-inline-end:.6rem}
+.stx-overview .stx-schedule::after {content:"·";margin-inline-start:.6rem}
+.stx-overview .stx-metrics {margin:.9rem 0 .75rem}
+.stx-overview .stx-metric {min-width:5.75rem;padding-inline:1.1rem}
+.stx-overview .stx-metric:first-child {padding-inline-start:0}
+.stx-overview .stx-metric strong {font-size:clamp(1.65rem,2.25vw,2.7rem)}
+.stx-overview .stx-chart {padding:.7rem .75rem .55rem}
+.stx-overview .stx-charthead {align-items:center}
+.stx-overview .stx-legend {margin:.25rem 0 .5rem;flex-wrap:wrap}
+.stx-overview .stx-plot,.stx-overview .stx-y {height:clamp(7.8rem,11vw,14.5rem)}
+.stx-overview .stx-inspector {padding-top:.4rem}
+.stx-overview .stx-detail {margin-top:.35rem;padding-top:.4rem}
+.stx-overview .stx-evidence {margin-top:.27rem;margin-bottom:0}
+@container (max-width:36rem) {
+  .stx-overview .stx-schedule {display:block;margin:0}
+  .stx-overview .stx-schedule::after {content:none}
+  .stx-overview .stx-timing {display:none}
+  .stx-overview .stx-coordinate {grid-template-columns:1.35rem minmax(0,1fr);gap:.3rem}
+  .stx-overview .stx-selected,.stx-overview .stx-slider {flex-basis:100%;max-width:none}
+}
+@media print {
+  .shift-trend.stx-overview {container-type:normal}
+  .stx-overview .stx-plot,.stx-overview .stx-y {height:3.2cm}
+  .stx-overview .stx-legend button {appearance:none;border:none}
+}

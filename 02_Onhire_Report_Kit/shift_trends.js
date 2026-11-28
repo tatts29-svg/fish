@@ -114,40 +114,71 @@
     return best;
   }
 
-  function mount(host, mode, data) {
+  function shiftAtReport(data) {
+    const at = millis(data?.report_at || data?.as_at);
+    return (data?.shifts || []).find(shift => millis(shift.start) <= at && at < millis(shift.end)) || null;
+  }
+
+  function mount(host, mode, data, overview = false) {
     if (!host || !controls[mode]) return;
     host.hidden=false;
     const old = mounts.get(host);
     old?.observer?.disconnect();
     const model = controls[mode], isCount = mode === 'stocktake';
-    const days = (isCount ? data?.days || [] : movementDays(data || {})).slice().sort((a,b) => b.date.localeCompare(a.date));
-    const asat = data?.asat || data?.as_at || '';
+    const locked = overview ? shiftAtReport(data) : null;
+    const reportAt = data?.report_at || data?.as_at;
+    const sourceAt = data?.asat || data?.as_at || '';
+    const asat = overview && millis(reportAt) < millis(sourceAt) ? reportAt : sourceAt;
+    const days = overview ? (locked ? [{date:locked.day, shifts:[locked]}] : [])
+      : (isCount ? data?.days || [] : movementDays(data || {})).slice().sort((a,b) => b.date.localeCompare(a.date));
     const uid = 'mmg-trend-' + (++nextId);
     const series = model.series;
     const names = series.map(([field]) => field);
     const state = {day:old?.day, shift:old?.shift || '', person:old?.person || '', paused:old?.paused || false, activeBin:old?.activeBin ?? null};
+    if (overview) {
+      state.day = locked?.day;
+      state.shift = locked?.shift || '';
+      state.person = '';
+      if (state.day !== old?.day || state.shift !== old?.shift) state.activeBin = null;
+    }
     mounts.set(host,state);
     host.classList.add('shift-trend');
     host.classList.toggle('is-count', isCount);
+    host.classList.toggle('stx-overview', overview);
     host.classList.toggle('is-paused', state.paused);
     host.setAttribute('aria-labelledby',uid+'-title');
-    host.innerHTML = '<header class="sth"><div class="sth-title"><span class="sth-icon">'+svgLine+'</span><div><h3 id="'+uid+'-title">'+model.title+'</h3>'+
-      '<p>'+model.source+(asat?' · Data to '+esc(stamp(asat))+' AEST':'')+'</p></div></div></header>';
-    if (!days.length) {
-      host.insertAdjacentHTML('beforeend','<p class="stx-unavailable">'+esc(data?.reason || 'Recorded shift data is unavailable for this report.')+'</p>');
+    const heading = locked ? locked.shift+' shift · '+model.title : model.title;
+    let schedule = '';
+    if (locked) {
+      const end = locked.start.slice(0,10) === locked.end.slice(0,10) ? time(locked.end) : stamp(locked.end);
+      schedule = stamp(locked.start)+' – '+end+' AEST';
+    } else if (overview && numeric(millis(reportAt))) {
+      schedule = 'Report at '+stamp(reportAt)+' AEST';
+    }
+    const source = overview ? (asat ? 'Transactions to '+stamp(asat)+' AEST' : 'Transaction cutoff unavailable')
+      : model.source+(asat?' · Data to '+stamp(asat)+' AEST':'');
+    host.innerHTML = '<header class="sth"><div class="sth-title"><span class="sth-icon">'+svgLine+'</span><div><h3 id="'+uid+'-title">'+esc(heading)+'</h3>'+
+      '<p>'+(schedule?'<span class="stx-schedule">'+esc(schedule)+'</span>':'')+esc(source)+'</p></div></div></header>';
+    const missingOverview = overview && (!asat || !locked?.bins?.some(b => numeric(b.issued) || numeric(b.returned)));
+    if (!days.length || missingOverview) {
+      const message = overview ? 'No transaction coverage is available for the shift at this report time.' : 'Recorded shift data is unavailable for this report.';
+      host.insertAdjacentHTML('beforeend','<p class="stx-unavailable">'+esc(overview ? message : data?.reason || message)+'</p>');
       return;
     }
     const hasEntries = d => isCount ? d.profiles?.some(p => p.count_events > 0) : d.shifts.some(s => s.issued > 0 || s.returned > 0);
     if (state.day!=='all' && !days.some(d => d.date === state.day)) state.day = (days.find(hasEntries) || days[0]).date;
-    host.insertAdjacentHTML('beforeend','<div class="stx-filters">'+
+    if (!overview) host.insertAdjacentHTML('beforeend','<div class="stx-filters">'+
       '<label class="stx-field"><span>Operating day</span><select data-day><option value="all">All dates · daily totals</option>'+days.map(d => '<option value="'+esc(d.date)+'">'+esc(date(d.date))+'</option>').join('')+'</select></label>'+
       '<fieldset class="stx-shift"><legend>Shift</legend><div>'+[['','Full day'],['Day','Day'],['Night','Night']].map(([v,t])=>'<button type="button" aria-pressed="false" data-shift="'+v+'">'+t+'</button>').join('')+'</div></fieldset>'+
       (isCount?'<label class="stx-field"><span>Stocktaker</span><select data-person></select></label>':'')+
-      '</div><div data-content></div>');
+      '</div>');
+    host.insertAdjacentHTML('beforeend','<div data-content></div>');
     const find = s => host.querySelector(s);
     const weekdays = find('[data-day]'), people = find('[data-person]'), content = find('[data-content]');
-    weekdays.value = state.day;
-    weekdays.onchange = () => {state.day = weekdays.value; state.activeBin = null; render();};
+    if (weekdays) {
+      weekdays.value = state.day;
+      weekdays.onchange = () => {state.day = weekdays.value; state.activeBin = null; render();};
+    }
     for (const btn of host.querySelectorAll('[data-shift]')) btn.onclick = () => {state.shift = btn.dataset.shift; state.activeBin = null; render();};
     if (people) people.onchange = () => {state.person = people.value; state.activeBin = null; render();};
     if ('IntersectionObserver' in window) {
@@ -186,27 +217,27 @@
         ['Returned',fmt(profile.returned),'Rental gear','return']
       ];
       const firstLast = profile.first && profile.last ? [profile.first,profile.last] : [];
-      content.innerHTML = '<div class="stx-metrics">'+metrics.map(([label,value,sub,tone])=>'<div class="stx-metric tone-'+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(sub)+'</small></div>').join('')+
+      content.innerHTML = '<div class="stx-metrics">'+metrics.map(([label,value,sub,tone])=>'<div class="stx-metric tone-'+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(overview?'':'<small>'+esc(sub)+'</small>')+'</div>').join('')+
         '<div class="stx-timing">'+(firstLast.length ?
           firstLast.map((at,i)=>'<span><i class="stx-signal"></i>'+(i?'Last':'First')+(isCount?' count':' movement')+' <b title="'+esc(stamp(at))+' AEST">'+esc(at.slice(0,10)!==state.day?at.slice(8,10)+' '+new Intl.DateTimeFormat('en-AU',{month:'short',timeZone:'UTC'}).format(new Date(millis(at)))+' · ':'')+esc(time(at))+'</b></span>').join('')
           : '<span>'+(covered?'No timed '+(isCount?'counts':'movements')+' recorded':'No timed records available')+'</span>')+'</div></div>'+
         '<div class="stx-chart"><div class="stx-charthead"><div><h4>'+(isCount?'Count entries':'Rental movements')+(daily?' by operating day':' per half hour')+'</h4>'+
-        '<p>'+esc(state.shift ? state.shift+' shift' : daily?'All shifts':'Full operating day')+' · '+esc(daily?date(bins[0].day)+' – '+date(bins.at(-1).day):time(profile.start)+'–'+time(profile.end)+' AEST')+(isCount && state.person?' · '+esc(state.person):'')+'</p></div>'+
+        (overview?'':'<p>'+esc(state.shift ? state.shift+' shift' : daily?'All shifts':'Full operating day')+' · '+esc(daily?date(bins[0].day)+' – '+date(bins.at(-1).day):time(profile.start)+'–'+time(profile.end)+' AEST')+(isCount && state.person?' · '+esc(state.person):'')+'</p>')+'</div>'+
         '<button type="button" class="stx-motion" data-motion></button></div>'+
         '<div class="stx-legend">'+series.map(([,label,tone])=>'<span class="tone-'+tone+'"><i></i>'+label+'</span>').join('')+'</div>'+
         '<div class="stx-coordinate"><div class="stx-y" aria-hidden="true"></div><div><div class="stx-plot"></div><div class="stx-x" aria-hidden="true"></div></div></div>'+
         '<div class="stx-inspector"><div class="stx-selected" data-bucket></div><label class="stx-slider"><span>'+(daily?'Explore dates':'Explore time')+'</span><input type="range" min="0" max="'+(bins.length-1)+'" step="1"></label></div>'+
         '<p class="stx-evidence" data-notes></p><details class="stx-detail"><summary>'+(daily?'Selected day details':'Half-hour detail')+'</summary><div data-detail></div></details></div>';
       const notes = [];
-      if(!isCount) notes.push('SiteIQ selects hires by issue date. Their returns appear at the recorded return time.');
+      if(!isCount && !overview) notes.push('SiteIQ selects hires by issue date. Their returns appear at the recorded return time.');
       if (isCount && profile.unattributed_counts) notes.push(fmt(profile.unattributed_counts)+' additional '+(profile.unattributed_counts===1?'check has':'checks have')+' no recorded operator.');
       if(isCount && profile.unconfirmed_counts) notes.push(fmt(profile.unconfirmed_counts)+' additional records have an unconfirmed quantity.');
       if(!isCount && data.reason) notes.push(data.reason);
-      if(!isCount && data.excluded) notes.push(fmt(data.excluded)+' rental records excluded due to incomplete or conflicting evidence.');
+      if(!isCount && !overview && data.excluded) notes.push(fmt(data.excluded)+' rental records excluded due to incomplete or conflicting evidence.');
       if (bins.some(b=>b.coverage==='unknown' || b.coverage==='partial')) notes.push(daily?'Hatched days have partial or unavailable source coverage.':'Hatching marks gaps in source coverage.');
       if (bins.some(b=>b.coverage==='future')) notes.push('Shading marks time after the data cutoff.');
       const quiet = quietPeriod(bins,names);
-      if (!daily && quiet) notes.push('Longest covered run of half hours with no recorded '+(isCount?'counts':'movements')+' · '+interval(quiet)+' AEST.');
+      if (!overview && !daily && quiet) notes.push('Longest covered run of half hours with no recorded '+(isCount?'counts':'movements')+' · '+interval(quiet)+' AEST.');
       find('[data-notes]').textContent = notes.join(' ');
       draw(profile);
     }
@@ -358,7 +389,8 @@
     host.replaceChildren();
     host.hidden=true;
     host.removeAttribute('aria-labelledby');
-    host.classList.remove('shift-trend','is-count','stx-visible','is-paused');
+    host.classList.remove('shift-trend','is-count','stx-visible','is-paused','stx-overview');
   }
-  window.MMGShiftTrends={mount,unmount};
+  const mountOverview = (host, movements) => mount(host, 'movement', movements, true);
+  window.MMGShiftTrends={mount,unmount,mountOverview,shiftAtReport};
 })();
