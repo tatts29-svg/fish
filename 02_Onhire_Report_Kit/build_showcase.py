@@ -36,6 +36,7 @@ import rental_return_patterns
 from onhire_record import age_fields, display_name_order
 import shift_movements
 import stock_categories
+from stock_palette import STOCK_PALETTE_CSS
 import tooling_photos
 import stocktake  # noqa: E402
 import sds_register  # noqa: E402
@@ -933,6 +934,7 @@ def render(data, fonts, logo=None, client="MMG"):
     blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
     with open(PAGE_FILE, encoding="utf-8") as f:
         page = f.read()
+    page = page.replace("/*__STOCK_PALETTE_CSS__*/", STOCK_PALETTE_CSS)
     feature_assets = {
         "shift_trends": data.get("shift_movements") or (data.get("stocktake") or {}).get("schedule") == shut_costs.MMG_SCHEDULE,
         "historical_charts": data.get("historical_cards"),

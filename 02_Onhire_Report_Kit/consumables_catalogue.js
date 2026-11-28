@@ -8,6 +8,30 @@ window.MMGConsumablesCatalogue = (() => {
   const pageSize = 12;
   const measures = [['available','MMG shelf'],['issued','Issued'],['credited','Credited back'],['net','Net used']];
 
+  function stockReadings(record) {
+    const known = measures.map(([key])=>record[key]).filter(Number.isFinite);
+    const max = Math.max(0,...known.map(Math.abs));
+    const scale = max || 1;
+    const unit = record.unit || 'units';
+    const scaleLabel = max ? 'Shared scale from zero to '+amount(max)+' '+unit :
+      known.length ? 'All known quantities are zero' : 'Quantities unavailable';
+    const rows = measures.map(([key,label])=>{
+      const value=record[key], measured=Number.isFinite(value), gaps=record.unknown?.[key] || 0;
+      const coverage=gaps ? '<small class="catalogue-reading-coverage">'+
+        (measured?'Confirmed subtotal · ':'')+amount(gaps)+(gaps===1?' product unknown':' products unknown')+'</small>' : '';
+      return `<div class="catalogue-reading" data-measure="${key}"${measured && value<0?' data-negative':''}><span>${label}</span>${markedGauge(measured?Math.abs(value):null,null,scale)}<b>${gaugeDigits(value,amount(value))}</b>${coverage}</div>`;
+    }).join('');
+    let note='';
+    if(known.some(v=>v<0)) {
+      const netCredit=!['issued','credited','net'].some(key=>record.unknown?.[key]>0) &&
+        Number.isFinite(record.net) && record.net<0 && Number.isFinite(record.issued) &&
+        Number.isFinite(record.credited) && record.credited>record.issued;
+      note='<small class="catalogue-reading-note">'+(netCredit?'Credits exceed issues. ':'')+
+        'Negative quantities fill from right to left.</small>';
+    }
+    return `<div class="catalogue-readings catalogue-demand catalogue-consumable-readings" data-scale="${scale}" data-motion-gauge role="group" aria-label="${esc(scaleLabel)}">${rows}${note}</div>`;
+  }
+
   function schedulePeriods(archive, data, activeYear) {
     const periods=archive.map(period=>({...period}));
     const byPeriod=new Map(periods.map(period=>[period.id,period]));
@@ -227,15 +251,13 @@ window.MMGConsumablesCatalogue = (() => {
     function card(p) {
       const title = p.lines.length===1 ? `<button class="catalogue-product-title" type="button" data-open="stockline:${p.lines[0]}">${esc(p.name)}</button>` : esc(p.name);
       const identifiers = [p.sku && 'SKU '+p.sku,p.codes.length && 'MMG '+p.codes.join(', '),p.unit].filter(Boolean).join(' · ');
-      const stockStatus = p.low ? `<span class="pill w catalogue-stock-flag">Top up ${amount(p.min-p.available)} · minimum ${amount(p.min)}</span>` :
-        p.available===0 ? '<span class="catalogue-stock-flag">No stock on shelf</span>' : '';
-      const metrics = measures.map(([k,label])=>`<div data-metric="${k}"><dt>${label}</dt><dd>${amount(p[k])}</dd></div>`).join('');
+      const stockStatus = p.low ? `<span class="pill w catalogue-stock-flag">Top up ${amount(p.min-p.available)} · minimum ${amount(p.min)}</span>` : '';
       const bins = p.lines.length>1 ? `<details class="catalogue-product-lines"><summary>View ${p.lines.length} stock lines</summary>${p.lines.map(i=>{
         const l=data.clines[i];
         return `<button class="btn ghost" type="button" data-open="stockline:${i}">${esc(l.bin || l.storage_location || l.name || 'Stock line')} · ${amount(l.have)} on shelf</button>`;
       }).join('')}</details>` : '';
       const sds = p.sds ? `<a class="catalogue-sds" href="${esc(p.sds.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open safety data sheet for ${esc(p.name)}">Safety data sheet ↗</a>` : '';
-      return `<article class="catalogue-product" data-sku="${esc(p.sku || '')}">${p.photo ? `<div class="catalogue-product-photo"><img src="${esc(p.photo)}" alt="" loading="lazy" decoding="async" width="72" height="72"></div>` : ''}<div class="catalogue-product-copy"><strong>${title}</strong>${identifiers?`<small>${esc(identifiers)}</small>`:''}${stockStatus}${bins}${sds}</div><dl class="catalogue-product-counts">${metrics}</dl>${productHistory(p)}</article>`;
+      return `<article class="catalogue-product" data-sku="${esc(p.sku || '')}">${p.photo ? `<div class="catalogue-product-photo"><img src="${esc(p.photo)}" alt="" loading="lazy" decoding="async" width="72" height="72"></div>` : ''}<div class="catalogue-product-copy"><strong>${title}</strong>${identifiers?`<small>${esc(identifiers)}</small>`:''}${stockStatus}${bins}${sds}</div>${stockReadings(p)}${productHistory(p)}</article>`;
     }
     function group(name, rows) {
       const family=byCategory.get(name);
@@ -246,14 +268,10 @@ window.MMGConsumablesCatalogue = (() => {
           amount(family.available)+(missing?' confirmed on shelf · '+missing+' unknown':' on shelf') : '';
       }
       const count=categoryCounts.get(name);
-      const totals=family ? (family.mixed_units ? family.by_unit : [family]).map(u=>{
-        const items=measures.filter(([key])=>family.mixed_units || key!=='available').map(([key,label])=>{
-          const gaps=u.unknown?.[key] || 0;
-          return amount(u[key])+' '+label.toLowerCase()+(gaps?' ('+gaps+' unknown)':'');
-        });
-        return '<p>'+(family.mixed_units?esc(u.unit || 'Unspecified unit')+' · ':'')+items.join(' · ')+'</p>';
-      }).join('') : '';
-      const subtitle='Whole category · '+count+(count===1?' product':' products')+(shelf?' · '+shelf:'');
+      const totals=family ? (family.by_unit || [family]).map(u=>
+        (family.mixed_units?'<strong>'+esc(u.unit || 'Unspecified unit')+'</strong>':'')+stockReadings(u)
+      ).join('') : '';
+      const subtitle='Whole category · '+count+(count===1?' product':' products')+(shelf?'<span class="catalogue-shelf-preview"> · '+esc(shelf)+'</span>':'');
       return `<section class="catalogue-section"><header class="catalogue-family-head"><h3>${esc(name)}</h3>${totals?'<details class="catalogue-family-totals"><summary title="View category usage totals">'+subtitle+'</summary>'+totals+'</details>':'<small>'+subtitle+'</small>'}</header><div class="catalogue-product-grid">${rows.map(card).join('')}</div></section>`;
     }
     function compare(a,b) {

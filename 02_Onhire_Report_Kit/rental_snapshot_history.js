@@ -52,10 +52,11 @@ window.MMGRentalSnapshotHistory = (() => {
     schedule.replaceChildren(...periods.map((p,i)=>new Option(p.label||p.schedule||'Unnamed shutdown',String(i))));
     measure.replaceChildren(...Object.entries(measures).map(([value,label])=>new Option(label,value)));
     let selected=0;
+    const metric=(o,key,tag)=>`<${tag}${known(o[key])?' data-rsh-metric="'+key+'"':''}>${number(o[key])}</${tag}>`;
     function pointRow(o){
       const sourceCounts=(o.kinds||[]).map(k=>(sources[k]||k)+' '+number(o.source_on?.[k])).join(', ');
       const note=o.agreement==='disagrees'?' · On-hire counts differ ('+sourceCounts+')':o.empty_rental?' · Rental export has no asset rows':'';
-      return `<tr data-observed-at="${esc(o.as_at)}"><th scope="row">${esc(clock.format(o.time))}</th><td>${number(o.fleet)}</td><td>${number(o.on)}</td><td>${number(o.available)}</td><td>${esc(sourceLabel(o)+note)}</td></tr>`;
+      return `<tr data-observed-at="${esc(o.as_at)}"><th scope="row">${esc(clock.format(o.time))}</th>${['fleet','on','available'].map(key=>metric(o,key,'td')).join('')}<td>${esc(sourceLabel(o)+note)}</td></tr>`;
     }
     function select(index){
       const rows=periods[Number(schedule.value)].rows, o=rows[index];
@@ -66,7 +67,7 @@ window.MMGRentalSnapshotHistory = (() => {
         dot.classList.toggle('selected',active);dot.setAttribute('aria-pressed',String(active));
       }
       get('.rsh-readout').innerHTML=`<div><small>Selected stock pull · AEST</small><b>${esc(clock.format(o.time))}</b><small>${esc(sourceLabel(o))}${o.agreement==='disagrees'?' · On-hire counts differ':o.empty_rental?' · Rental export has no asset rows':''}</small></div>`+
-        ['fleet','on','available'].map(k=>`<div><small>${measures[k]}</small><b>${number(o[k])}</b></div>`).join('');
+        ['fleet','on','available'].map(k=>`<div><small>${measures[k]}</small>${metric(o,k,'b')}</div>`).join('');
     }
     function drawPlot(){
       const rows=periods[Number(schedule.value)].rows;

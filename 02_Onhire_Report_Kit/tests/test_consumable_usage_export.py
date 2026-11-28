@@ -3,14 +3,18 @@
 import tempfile
 import sys
 import unittest
+import re
 from pathlib import Path
 from unittest.mock import patch
 
 from openpyxl import load_workbook
 from reportlab import rl_config
+from reportlab.lib.colors import HexColor
+from reportlab.lib.rl_accel import fp_str
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from consumable_usage_export import write_excel, write_exports
+from consumable_usage_export import INK, write_excel, write_exports
+from stock_palette import PRINT_INKS
 
 
 class ConsumableExportTests(unittest.TestCase):
@@ -76,7 +80,19 @@ class ConsumableExportTests(unittest.TestCase):
             )
             self.assertEqual(list(w["Historical issues"].values)[4][5:7], (3, "No"))
             self.assertEqual(list(w["Additional observations"].values)[4][7], 1)
+            for cell, role in [("D8", "available"), ("E8", "issued"), ("F8", "returned"), ("G8", "net")]:
+                self.assertEqual(w.active[cell].font.color.rgb[-6:], PRINT_INKS[role][1:])
+            for cell in ("D9", "H8", "I8"):
+                self.assertEqual(w.active[cell].font.color.rgb[-6:], INK)
+            self.assertEqual(w["Historical issues"]["F5"].font.color.rgb[-6:], PRINT_INKS["issued"][1:])
+            self.assertEqual(w["Additional observations"]["H5"].font.color.rgb[-6:], PRINT_INKS["issued"][1:])
             pdf = (root / "consumables-usage.pdf").read_bytes()
+            # Match the PDF fill and text within the same emitted paragraph.
+            for amount, role in [(b"8", "available"), (b"6.125", "issued"), (b"0", "returned"),
+                                 (b"4.125", "net"), (rb"\227", None)]:
+                ink = HexColor(PRINT_INKS[role] if role else "#" + INK)
+                rgb = fp_str(*ink.rgb()).encode("ascii")
+                self.assertRegex(pdf, re.escape(rgb) + rb" rg\s+BT[^\n]*\(" + re.escape(amount) + rb"\) Tj")
             for phrase in (
                 b"Provisional",
                 b"00123",
@@ -124,6 +140,9 @@ class ConsumableExportTests(unittest.TestCase):
                 self.assertEqual(records[0][4:9], (4, 1, 3, 2, "SiteIQ SALES_STOCK"))
                 self.assertEqual(records[1][4:9], (0, 0, 0, 0, "SiteIQ SALES_STOCK"))
                 self.assertEqual(records[2][3:9], (None, 4, None, None, 2, "SiteIQ TRANSACTIONS"))
+                for cell, role in [("E5", "issued"), ("F5", "returned"), ("G5", "net")]:
+                    self.assertEqual(tab[cell].font.color.rgb[-6:], PRINT_INKS[role][1:])
+                self.assertEqual(tab["F7"].font.color.rgb[-6:], INK)
                 self.assertEqual(records[0][9:], ("2025-04-27 to 2025-05-07", "29 Nov 2026 00:13 AEST"))
                 self.assertEqual(tab["C5"].data_type, "s")
                 self.assertEqual(tab.auto_filter.ref, "A4:K7")

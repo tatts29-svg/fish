@@ -1,5 +1,7 @@
 """Execute the gauge builders in actual generated client-report HTML."""
 from pathlib import Path
+import colorsys
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +26,26 @@ const assert=require('node:assert/strict');
 const fmt=n=>n.toLocaleString('en-AU'), f1=fmt, esc=String, STATIC=false;
 const target={innerHTML:'',classList:{add(){}}};
 const fills=html=>[...html.matchAll(/class="(fb|fl)" style="--w:([0-9.e+-]+)%"/g)].map(x=>[x[1],Number(x[2])]);
+"""
+
+    stock_row_checks = r"""
+// Mark only the output returned by the report's real glass renderer. This lets
+// us verify each row's visible caption independently from its instrument.
+const originalGauge = markedGauge;
+markedGauge = (...args) => '<!--glass-->'+originalGauge(...args)+'<!--/glass-->';
+function checkRows(html, expected) {
+  const rows = html.split(/(?=data-measure=")/).slice(1);
+  assert.equal(rows.length, expected.length);
+  rows.forEach((row, index) => {
+    const [label, reading] = expected[index];
+    const glasses = [...row.matchAll(/<!--glass-->([\s\S]*?)<!--\/glass-->/g)];
+    assert.equal(glasses.length, 1, label+' must use one shared glass gauge');
+    assert.equal(glasses[0][1].replace(/<[^>]+>/g,'').trim(), '', label+' inside the glass');
+    const caption = row.replace(glasses[0][0], '');
+    assert.equal(caption.split('>'+label+'<').length - 1, 1, label+' must appear once outside the glass');
+    assert.equal(caption.split('>'+reading+'<').length - 1, 1, label+' needs one external reading');
+  });
+}
 """
 
     def run_js(self, body):
@@ -94,7 +116,7 @@ assert.equal(catalogueQuantity({n:0,unknown:1},'units'),'Quantity unknown · 1 l
 
     def test_tooling_stock_uses_one_shared_gauge_and_external_reading_per_measure(self):
         catalogue = Path(__file__).resolve().parents[1] / "tooling_catalogue.js"
-        self.run_js("const window={matchMedia:()=>({matches:false,addEventListener(){}})};" +
+        self.run_js(self.stock_row_checks + "const window={matchMedia:()=>({matches:false,addEventListener(){}})};" +
                     catalogue.read_text(encoding="utf-8") + r"""
 const fields = new Map();
 function field(name) {
@@ -116,23 +138,6 @@ function card(peak) {
 function measures(html) {
   return [...html.matchAll(/data-measure="([^"]+)"/g)].map(match=>match[1]);
 }
-// Mark only the output returned by the report's real glass renderer. This lets
-// us verify each row's visible caption independently from its instrument.
-const originalGauge = markedGauge;
-markedGauge = (...args) => '<!--glass-->'+originalGauge(...args)+'<!--/glass-->';
-function checkRows(html, expected) {
-  const rows = html.split(/(?=data-measure=")/).slice(1);
-  assert.equal(rows.length, expected.length);
-  rows.forEach((row, index) => {
-    const [label, reading] = expected[index];
-    const glasses = [...row.matchAll(/<!--glass-->([\s\S]*?)<!--\/glass-->/g)];
-    assert.equal(glasses.length, 1, label+' must use one shared glass gauge');
-    assert.equal(glasses[0][1].replace(/<[^>]+>/g,'').trim(), '', label+' inside the glass');
-    const caption = row.replace(glasses[0][0], '');
-    assert.equal(caption.split('>'+label+'<').length - 1, 1, label+' must appear once outside the glass');
-    assert.equal(caption.split('>'+reading+'<').length - 1, 1, label+' needs one external reading');
-  });
-}
 const html = card({count:8});
 assert.deepEqual(measures(html), ['fleet','available','on','peak']);
 const current = [['Fleet',14],['Available',14],['On hire',0]];
@@ -150,6 +155,72 @@ assert.deepEqual(fills(zero).map(([, value])=>value),[100,100,0,0]);
 assert.deepEqual(fills(missing).map(([, value])=>value),[100,100,0]);
 assert.ok(!zero.includes('no-reading') && missing.includes('no-reading'));
 """)
+
+    def test_consumable_stock_gauges_keep_signed_unknown_and_zero_readings(self):
+        catalogue = Path(__file__).resolve().parents[1] / "consumables_catalogue.js"
+        self.run_js(self.stock_row_checks + r"""
+const window={matchMedia:()=>({matches:false,addEventListener(){}})};
+const Option=class {};
+""" + catalogue.read_text(encoding="utf-8") + r"""
+const fields=new Map();
+function field(id) {
+  if (!fields.has(id)) fields.set(id,{
+    value:'', add(){}, addEventListener(){}, focus(){}, scrollIntoView(){}
+  });
+  return fields.get(id);
+}
+const host={querySelector:field,ownerDocument:{querySelector:()=>null}};
+const item={sku:'QA',name:'Wire brush',category:'Brushes',unit:'units',lines:[0],usage_index:0,
+  available:null,issued:0,credited:2.5,net:-2.5};
+const history={id:'previous',issued:3,credited:1,net:2,qualified:true};
+const data={clines:[{name:item.name}],consumable_usage:{rows:[{history:[history],average_net:2,net_shuts:1}]}};
+const stock={products:[item],annual:{periods:[{id:'previous',label:'Last shutdown',year:2025,complete:true}]}};
+assert.ok(window.MMGConsumablesCatalogue.mount(host,stock,data,[]));
+function metricSection() {
+  const html=field('#cn-catalogue-list').innerHTML;
+  assert.match(html,/data-open="stockline:0"/);
+  assert.match(html,/data-period="previous"/);
+  return html.slice(html.indexOf('<article'),html.indexOf('catalogue-product-history'));
+}
+let html=metricSection();
+checkRows(html,[['MMG shelf','Unknown'],['Issued',0],['Credited back',2.5],['Net used',-2.5]]);
+assert.deepEqual(fills(html),[['fl',0],['fl',100],['fl',100]]);
+assert.match(html,/data-measure="net"[^>]*data-negative|data-negative[^>]*data-measure="net"/);
+assert.ok(html.includes('no-reading'));
+assert.ok(html.includes('Credits exceed issues'));
+Object.assign(item,{available:.125,issued:2,credited:0,net:2});
+stock.categories=[{name:item.category,mixed_units:true,by_unit:[
+  {unit:'units',available:2,issued:1,credited:0,net:1,unknown:{available:1}},
+  {unit:'litres',available:null,issued:0,credited:0,net:0,unknown:{available:2}}
+]}];
+assert.ok(window.MMGConsumablesCatalogue.mount(host,stock,data,[]));
+html=metricSection();
+checkRows(html,[['MMG shelf','0.125'],['Issued',2],['Credited back',0],['Net used',2]]);
+assert.deepEqual(fills(html),[['fl',6.25],['fl',100],['fl',0],['fl',100]]);
+assert.ok(!html.includes('data-negative') && !html.includes('no-reading'));
+const family=field('#cn-catalogue-list').innerHTML.split('<article')[0];
+assert.ok(family.includes('units') && family.includes('litres'));
+assert.deepEqual(fills(family),[['fl',100],['fl',50],['fl',0],['fl',50],['fl',0],['fl',0],['fl',0]]);
+assert.ok(family.includes('1 product unknown') && family.includes('2 products unknown'));
+""")
+
+    def test_stock_palette_keeps_each_measure_distinct_in_both_themes(self):
+        palette = (Path(__file__).resolve().parents[1] / "stock_palette.css").read_text(encoding="utf-8")
+        self.assertIn(palette.strip(), self.page)
+        hue_ranges = {
+            "fleet": (195, 235), "available": (75, 145), "issued": (5, 35),
+            "returned": (155, 190), "peak": (245, 295), "net": (305, 350),
+        }
+        for theme in (":root", "html[data-theme=light]"):
+            with self.subTest(theme=theme):
+                rule = re.search(re.escape(theme) + r"\s*\{([^}]+)\}", palette)
+                self.assertIsNotNone(rule)
+                for measure, (low, high) in hue_ranges.items():
+                    value = re.search(r"--stock-" + measure + r":\s*#([0-9a-fA-F]{6});", rule[1])
+                    self.assertIsNotNone(value, measure)
+                    rgb = [int(value[1][i:i + 2], 16) / 255 for i in (0, 2, 4)]
+                    hue = colorsys.rgb_to_hls(*rgb)[0] * 360
+                    self.assertTrue(low <= hue <= high, f"{measure}: {value[1]}")
 
     def test_main_report_routes_use_the_measured_series(self):
         for entry in [

@@ -3,8 +3,8 @@
 }
 .annual-usage {
   --annual-edge:color-mix(in srgb,var(--line) 73%,var(--mu));
-  --annual-ink:var(--issued);
-  background: linear-gradient(125deg,color-mix(in srgb,var(--issued) 4%,var(--panel)),var(--panel) 50%);
+  --annual-ink:var(--stock-issued,var(--issued));
+  background: linear-gradient(125deg,color-mix(in srgb,var(--annual-ink) 4%,var(--panel)),var(--panel) 50%);
   border:1px solid var(--annual-edge); border-radius:.85rem;
   padding:clamp(.75rem,1.3vw,1.25rem); color:var(--tx); min-width:0; font-variant-numeric:tabular-nums;
 }

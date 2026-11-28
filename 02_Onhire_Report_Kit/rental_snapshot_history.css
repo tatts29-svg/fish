@@ -8,10 +8,10 @@
 .rsh-choices select{min-height:2.4rem;background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:.4rem;padding:.25rem .5rem;font-size:.87rem;max-width:100%}
 .rsh-coverage{margin:.7rem 0}
 .rsh-peak{font-size:.86rem;line-height:1.45;color:var(--mu);margin:.6rem 0}
-.rsh-peak strong{color:var(--ortx);font-size:1.1em}
-#tool-history-plot{--rsh-ink:var(--ortx);background:var(--panel2);border:1px solid var(--line);border-radius:.6rem;padding:.45rem .55rem}
-#tool-history-plot[data-measure=available]{--rsh-ink:var(--returned)}
-#tool-history-plot[data-measure=fleet]{--rsh-ink:var(--neutral-series)}
+.rsh-peak strong{color:var(--stock-peak,var(--ortx));font-size:1.1em}
+#tool-history-plot{--rsh-ink:var(--stock-issued,var(--issued));background:var(--panel2);border:1px solid var(--line);border-radius:.6rem;padding:.45rem .55rem}
+#tool-history-plot[data-measure=available]{--rsh-ink:var(--stock-available,var(--returned))}
+#tool-history-plot[data-measure=fleet]{--rsh-ink:var(--stock-fleet,var(--neutral-series))}
 #tool-history-plot svg{display:block;width:100%;height:auto;max-height:230px}
 .rsh-axis line{stroke:var(--line);stroke-width:1}
 .rsh-axis text{fill:var(--mu);font-size:12px}
@@ -19,9 +19,12 @@
 .rsh-dot circle{fill:var(--rsh-ink);stroke:var(--panel2);stroke-width:1}
 .rsh-dot .rsh-hit{fill:transparent;stroke:none}
 .rsh-dot:is(.selected,:focus-visible) .rsh-hit{stroke:var(--rsh-ink);fill:color-mix(in srgb,var(--rsh-ink) 10%,transparent);stroke-width:1.6}
-.rsh-readout{display:grid;grid-template-columns:minmax(12rem,1.7fr) repeat(3,minmax(0,1fr));gap:.7rem;margin:.7rem 0;padding:.6rem .75rem;border-left:3px solid var(--or);background:var(--panel2)}
+.rsh-readout{display:grid;grid-template-columns:minmax(12rem,1.7fr) repeat(3,minmax(0,1fr));gap:.7rem;margin:.7rem 0;padding:.6rem .75rem;border-left:3px solid var(--line);background:var(--panel2)}
 .rsh-readout div{display:grid;align-content:start}
 .rsh-readout b{font-size:1.12rem}
+#tool-stock-history [data-rsh-metric=fleet]{color:var(--stock-fleet,var(--neutral-series))}
+#tool-stock-history [data-rsh-metric=on]{color:var(--stock-issued,var(--issued))}
+#tool-stock-history [data-rsh-metric=available]{color:var(--stock-available,var(--returned))}
 .rsh-readout small,.rsh-empty{color:var(--mu);font-size:.79rem}
 .rsh-table>summary{cursor:pointer;color:var(--ortx);font-weight:650;padding:.35rem 0}
 #tool-history-table{width:100%;font-size:.82rem}

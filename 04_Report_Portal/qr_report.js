@@ -243,18 +243,21 @@
   }
   function factList(pairs) {
     const list = el("ul","data-list");
-    for (const [title,value] of pairs) {
+    for (const [title,value,role] of pairs) {
       const row = el("li");
-      row.append(el("span","label",title),el("span","metric",value));
+      const metric = el("span","metric",value);
+      if (role && value !== "Unavailable" && value !== "—") metric.dataset.stockRole = role;
+      row.append(el("span","label",title),metric);
       list.append(row);
     }
     return list;
   }
   function stats(parent, pairs) {
     const group = el("div","stats kpis");
-    for (const [title,value] of pairs) {
+    for (const [title,value,role] of pairs) {
       const card = el("div","stat kpi ro");
       const total=el("strong","stat-value kv",value==="Unavailable" ? value : fmt(value));
+      if (role && finite(value)) total.dataset.stockRole = role;
       if (finite(value) && value>=0 && value<=Number.MAX_SAFE_INTEGER) total.dataset.countTo=String(value);
       card.append(total,el("span","stat-label kl",title));
       group.append(card);
@@ -672,7 +675,7 @@
       return;
     }
     const details=group("How your return record is calculated",null);
-    details.append(factList([["Tool issues in the records",fmt(ret.issues)],["Tool returns in the records",fmt(ret.returned)]]));
+    details.append(factList([["Tool issues in the records",fmt(ret.issues),"issued"],["Tool returns in the records",fmt(ret.returned),"returned"]]));
     if(validCount(ret.rating_eligible) && ret.method)details.append(el("p","explain",ret.method));
     panel.append(details);
   }
@@ -681,11 +684,11 @@
     const panel = section(parent,"Your consumable use","Quantities issued to your card in the sales records.");
     panel.id="personal-consumables";
     if (!r.coverage?.sales_asat) {panel.append(el("p","empty","A dated sales export is unavailable."));return;}
-    panel.append(factList([["Units issued",fmt(c.units)],["Units returned",fmt(c.returned_units)],["Dates with a recorded draw",fmt(c.active_days)],["Units per recorded draw date",fmt(c.units_per_draw_day)]]));
+    panel.append(factList([["Units issued",fmt(c.units),"issued"],["Units returned",fmt(c.returned_units),"returned"],["Dates with a recorded draw",fmt(c.active_days)],["Units per recorded draw date",fmt(c.units_per_draw_day),"issued"]]));
     if (finite(c.previous_units_per_draw_day) && finite(c.recent_units_per_draw_day)) {
       const comparison=factList([
-        ["Units per draw date, "+when(c.previous_start)+" to "+when(c.previous_end),fmt(c.previous_units_per_draw_day)],
-        ["Units per draw date, "+when(c.recent_start)+" to "+when(c.recent_end),fmt(c.recent_units_per_draw_day)]
+        ["Units per draw date, "+when(c.previous_start)+" to "+when(c.previous_end),fmt(c.previous_units_per_draw_day),"issued"],
+        ["Units per draw date, "+when(c.recent_start)+" to "+when(c.recent_end),fmt(c.recent_units_per_draw_day),"issued"]
       ]);
       comparison.classList.add("period-comparison");
       panel.append(comparison);
@@ -881,13 +884,13 @@
         ? fmt(ch.same_day)+" of "+fmt(ch.eligible)+" eligible completed hires" : "Unavailable";
       const pairs=[
         ["Recorded activity dates",metric(ch.activity ? days.length : ch.activity_days,tools || gross)],
-        ["Tool issues",metric(ch.issues,tools)],
-        ["Tool returns",metric(ch.returned,tools)],
+        ["Tool issues",metric(ch.issues,tools),"issued"],
+        ["Tool returns",metric(ch.returned,tools),"returned"],
         ...(!ch.return_patterns ? [["Same-day returns",sameDay]] : []),
-        ["Consumable units issued",metric(ch.consumable_units,gross)],
-        ["Consumable units returned",metric(ch.consumable_returns,cov.sales_asat)]
+        ["Consumable units issued",metric(ch.consumable_units,gross),"issued"],
+        ["Consumable units returned",metric(ch.consumable_returns,cov.sales_asat),"returned"]
       ];
-      if(cov.rental_asat) pairs.push(["Assets on hire at "+when(cov.rental_asat)+" AEST",metric(ch.hire_count,cov.rental_asat)]);
+      if(cov.rental_asat) pairs.push(["Assets on hire at "+when(cov.rental_asat)+" AEST",metric(ch.hire_count,cov.rental_asat),"issued"]);
       chapter.append(factList(pairs));
       window.MMGStoreStory.returnTiming(chapter, ch.return_patterns, personal, true);
       if (gross && !cov.sales_asat) chapter.append(el("p","note","Transactions supply gross consumable issues. A dated Sales Stock export is needed to show consumable returns."));
@@ -1070,8 +1073,8 @@
     const days=coveredActivity(chapter?.activity || r.activity || [],cov);
     const pairs=[
       ["Recorded activity dates",r.store_activity?.has_coverage ? r.store_activity.active_days : tools || cov.sales_asat ? days.length : "Unavailable"],
-      ["Tool issues",tools ? (chapter?.issues ?? r.returns?.issues) : "Unavailable"],
-      ["Consumable units issued",cov.sales_asat ? (chapter?.consumable_units ?? r.consumable_summary?.units) : "Unavailable"]
+      ["Tool issues",tools ? (chapter?.issues ?? r.returns?.issues) : "Unavailable","issued"],
+      ["Consumable units issued",cov.sales_asat ? (chapter?.consumable_units ?? r.consumable_summary?.units) : "Unavailable","issued"]
     ];
     stats(body,pairs);
     if(personal){consumablesPanel(body,r);historyPanel(body,r);}

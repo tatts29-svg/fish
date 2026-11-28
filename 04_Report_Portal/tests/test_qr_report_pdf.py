@@ -22,6 +22,16 @@ def projection(count):
 
 
 class ScopedPdfTests(unittest.TestCase):
+    def test_both_qr_reports_and_pdfs_share_stock_palette(self):
+        from qr_palette import PRINT_INKS, STOCK_PALETTE_CSS
+        from qr_report_pdf import ISSUED, PEAK, RETURNED
+        from qr_views import page
+
+        for scope in ("company", "personal"):
+            self.assertIn(STOCK_PALETTE_CSS, page(scope))
+        for role, ink in (("peak", PEAK), ("issued", ISSUED), ("returned", RETURNED)):
+            self.assertEqual(ink.hexval()[2:].lower(), PRINT_INKS[role][1:].lower())
+
     def test_earned_stars_use_coates_orange_including_half_stars(self):
         from io import BytesIO
         from reportlab.pdfgen.canvas import Canvas

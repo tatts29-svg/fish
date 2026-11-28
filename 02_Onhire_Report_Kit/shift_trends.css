@@ -1,12 +1,12 @@
 .shift-trend {
-  --stx-ice:var(--returned,#8bd8a7);
   position:relative; isolation:isolate; min-width:0; width:100%; margin:.8rem 0 1.15rem;
   background:linear-gradient(114deg,color-mix(in srgb,var(--or) 3%,var(--panel)),var(--panel) 35%,color-mix(in srgb,var(--past) 3%,var(--panel)));
   border:1px solid var(--line); border-radius:16px; padding:clamp(.85rem,1.55vw,1.85rem); color:var(--tx);
 }
 .shift-trend[hidden] {display:none!important}
-.shift-trend .tone-count,.shift-trend .tone-issue {--signal:var(--issued);color:var(--signal)}
-.shift-trend .tone-return {--signal:var(--stx-ice);color:var(--signal)}
+.shift-trend .tone-count {--signal:var(--issued);color:var(--signal)}
+.shift-trend .tone-issue,.shift-trend .tone-sale {--signal:var(--stock-issued,var(--issued));color:var(--signal)}
+.shift-trend .tone-return {--signal:var(--stock-returned,var(--returned));color:var(--signal)}
 .shift-trend .tone-neutral {--signal:var(--past);color:var(--signal)}
 .shift-trend .sth,.shift-trend .sth-title,.shift-trend .stx-charthead,.shift-trend .stx-legend,.shift-trend .stx-bucket-values {display:flex; align-items:center;gap:.65rem}
 .shift-trend .sth {justify-content:space-between}
@@ -162,11 +162,10 @@
   .stx-overview .stx-legend button {appearance:none;border:none}
 }
 
-.shift-trend .tone-sale {--signal:var(--warn,#f2c16d);color:var(--signal)}
 .shift-trend .stx-legend {flex-wrap:wrap;row-gap:.2rem}
 .shift-trend .stx-legend .tone-sale i,.shift-trend .stx-bucket-values .tone-sale i,.shift-trend .stx-dot.tone-sale {width:7px;height:7px;flex:none;border-radius:0;background:var(--signal);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .shift-trend .stx-peak.tone-sale {border:0;background:var(--signal);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-.shift-trend .stx-line.tone-sale {stroke-width:1.9}
+.shift-trend .stx-line.tone-sale {stroke-width:1.9;stroke-dasharray:4 4}
 .shift-trend .stx-wash.tone-sale {opacity:.6}
 .shift-trend .stx-workload {color:var(--mu);font-size:.77rem;margin:-.25rem 0 .8rem;line-height:1.5}
 .shift-trend .stx-workload strong {color:var(--tx);font-weight:650}
@@ -183,7 +182,6 @@
  .stx-overview .stx-metric:first-child {padding-inline-start:0}
 }
 @media print {
- .shift-trend .tone-sale {--signal:#855308}
  .shift-trend .stx-plot,.shift-trend .stx-legend i {print-color-adjust:exact}
 }
 @media(max-width:480px) {

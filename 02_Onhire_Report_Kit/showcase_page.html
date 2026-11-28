@@ -8,13 +8,14 @@
 <title>__CLIENT__ Tool Store Report</title>
 <style>
 __FONTS__
+/*__STOCK_PALETTE_CSS__*/
 :root{--bg:#0D1116;--panel:#161B22;--panel2:#1C222B;--line:#262E39;--tx:#E6EBF2;--mu:#97A3B3;--dim:#66717F;--track:#242B35;
---neu:#7F8B9B;--or:#F26222;--ortx:#FF8A50;--issued:#F97840;--returned:#8BD8A7;--past:#91A6BA;--exception:#F18D80;--neutral-series:#96A9BA;
+--neu:#7F8B9B;--or:#F26222;--ortx:#FF8A50;--issued:var(--stock-issued);--returned:var(--stock-returned);--past:#91A6BA;--exception:#F18D80;--neutral-series:#96A9BA;
 --spend-tooling:#F7B58F;--spend-services:#A4B7C8;--spend-flights:#668098;--night-series:#60778C;
---ok:var(--returned);--warn:#F2C16D;--warnbg:rgba(242,193,109,.12);--okbg:rgba(139,216,167,.11);--orbg:rgba(242,98,34,.13);
+--ok:var(--stock-available);--warn:#F2C16D;--warnbg:rgba(242,193,109,.12);--okbg:rgba(139,216,167,.11);--orbg:rgba(242,98,34,.13);
 --head:#2A313C;--shadow:0 1px 2px rgba(0,0,0,.25);--hover:rgba(255,255,255,.045);--scrim:rgba(5,8,11,.6)}
 html[data-theme=light]{--bg:#F2F4F7;--panel:#FFFFFF;--panel2:#F6F7F9;--line:#E0E4EA;--tx:#1B2028;--mu:#5A6472;--dim:#8B94A1;--track:#E8EBF0;
---neu:#9AA4B2;--ortx:#C2440D;--issued:#B94F1D;--returned:#34754E;--past:#52697F;--exception:#AC473D;--neutral-series:#5C7388;--ok:var(--returned);--warn:#906013;--warnbg:#FCF1DA;--okbg:#E8F3EC;
+--neu:#9AA4B2;--ortx:#C2440D;--past:#52697F;--exception:#AC473D;--neutral-series:#5C7388;--warn:#906013;--warnbg:#FCF1DA;--okbg:#E8F3EC;
 --spend-tooling:#D89972;--spend-services:#7C95AA;--spend-flights:#40576A;--night-series:#8A9DAD;--orbg:#FDE9DF;
 --shadow:0 1px 2px rgba(27,32,40,.06),0 4px 14px rgba(27,32,40,.05);--hover:rgba(27,32,40,.04);--scrim:rgba(27,32,40,.38)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -1064,20 +1065,22 @@ html.ohprint .paper{page:oh;width:auto;max-width:none;min-height:0;margin:0;padd
 
 /* Colour follows the measure. The same fill means the same thing on every tab. */
 #cos,#oh-cos,#oh-rest,#tl-tools,#cn-draws,#cs-people,#up-bar{--series:var(--issued)}
-.drawer .now.bar-series{--series:var(--past)}
-#op-lines,#op-types,#peaks{--series:var(--past)}
+.drawer .now.bar-series,#op-lines,#op-types{--series:var(--stock-issued)}
+#peaks{--series:var(--stock-peak)}
+#below,#cn-rest,#cb-cons{--series:var(--stock-available)}
+#below .tick{background:var(--warn)}
 #oh-kinds,#ut-gauge,#cs-cyls{--vessel-colour:var(--issued)}
 #ut-gauge[data-period=past]{--vessel-colour:var(--past)}
-#cn-types{--vessel-colour:var(--neutral-series)}
+#cn-types{--vessel-colour:var(--stock-available)}
 #range{--vessel-colour:var(--past)}
 #tl-util .curved-gauge,#cs-ring .curved-gauge,.st-measure .curved-gauge{--fluid:var(--issued)}
 .st-category-tile{--series:var(--issued)}
-.st-measure .curved-gauge:has([data-fraction="1"]){--fluid:var(--returned)}
-.st-category-tile[data-progress=complete]{--series:var(--returned)}
+.st-measure .curved-gauge:has([data-fraction="1"]){--fluid:var(--ok)}
+.st-category-tile[data-progress=complete]{--series:var(--ok)}
 #util-card{--liquid:var(--issued)}
 #ut-gauge[data-period=past]{--liquid:var(--past)}
-#cb-tools,#cb-cons{--series:var(--neutral-series)}
-#tl-tools .fb{background-color:var(--past)}
+#cb-tools{--series:var(--stock-fleet)}
+#tl-tools .fb{background-color:var(--stock-peak)}
 #cos .fl,#oh-cos .fl,#oh-rest .fl,#tl-tools .fl,#cn-draws .fl{background-color:var(--issued)}
 #st-scan-review .st-follow li>div>strong{color:var(--warn)}
 html[data-theme=dark] .card{transition:border-color .15s}
@@ -1139,7 +1142,7 @@ html[data-theme=light] .vessel-chart .shell{fill-opacity:.34;stroke-opacity:.6}
 .unknown-reading .shell,.curved-glass[data-unavailable] .curve-shell{fill:url(#unmeasured-glass);fill-opacity:1;stroke:var(--neu);stroke-dasharray:3 3}
 .hourly-legend .la,.legend:has(+ #tl-tools) .la{background:var(--issued)}
 .hourly-legend .lb{background:var(--returned)}
-.legend:has(+ #tl-tools) .lb{background:var(--past);opacity:1!important}
+.legend:has(+ #tl-tools) .lb{background:var(--stock-peak);opacity:1!important}
 .vessel-chart .footlight{opacity:.16}
 /* SVG gradient stops resolve palette tokens in the current light or dark theme. */
 .glass-ink{--ink:var(--neutral-series)}
@@ -1157,7 +1160,7 @@ html[data-theme=light] .vessel-chart .shell{fill-opacity:.34;stroke-opacity:.6}
 /* The upright shell is a clear vessel. The body, suspended core and top face
    share the same semantic ink, including the separate bands of a stacked bill. */
 .upright-ink{--up-ink:var(--vessel-colour,var(--neutral-series));--up-edge:color-mix(in srgb,var(--up-ink) 86%,white);--up-pale:color-mix(in srgb,var(--up-ink) 48%,white);--up-cap:color-mix(in srgb,var(--up-ink) 10%,white);--up-rim:color-mix(in srgb,var(--up-ink) 28%,white)}
-.upright-ink.ca,.upright-ink.kl,#oh-kinds .upright-ink,#cs-cyls .upright-ink,#ut-gauge:not([data-period=past]) .upright-ink{--up-ink:#f26222;--up-edge:#ff7a3d;--up-pale:#ffc3a0;--up-cap:#fff4ec;--up-rim:#ffd9c2}
+.upright-ink.ca,.upright-ink.kl,#oh-kinds .upright-ink,#cs-cyls .upright-ink,#ut-gauge:not([data-period=past]) .upright-ink{--up-ink:var(--stock-issued);--up-edge:#ff7a3d;--up-pale:#ffc3a0;--up-cap:#fff4ec;--up-rim:#ffd9c2}
 .upright-ink.cb{--up-ink:var(--returned)}.upright-ink.day-glass{--up-ink:var(--past)}.upright-ink.night-glass{--up-ink:var(--night-series)}
 .upright-ink.kt{--up-ink:var(--spend-tooling)}.upright-ink.ks{--up-ink:var(--spend-services)}.upright-ink.kf{--up-ink:var(--spend-flights)}
 html[data-theme=light] :is(.upright-ink.ca,.upright-ink.kl,#oh-kinds .upright-ink,#cs-cyls .upright-ink,#ut-gauge:not([data-period=past]) .upright-ink){--up-ink:var(--issued);--up-edge:#ba5423;--up-pale:#ebad88}
@@ -1215,11 +1218,11 @@ html[data-theme=light] .upright-ink .up-rim{stop-color:var(--up-ink)}
   & :is(.tr,.meter,.cbi .m)::after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;border-radius:inherit;
     box-shadow:inset 0 0 0 1px var(--tube-rim);background:linear-gradient(180deg,transparent 10%,#e9f8ff48 13%,transparent 20% 81%,#deefff20 88%,transparent 94%)}
   & :is(.cbi .m,.meter){--tube-h:clamp(12px,.64vw,20px)}
-  & .neu .tr,& .tr.neu{--tube-fill:var(--neutral-series)}
+  & .neu .tr,& .tr.neu{--tube-fill:var(--series,var(--neutral-series))}
   & .warnb .tr,& .tr.warnb{--tube-fill:var(--warn)}
   & .row .tr:has(>.fb){--tube-h:clamp(25px,1.23vw,36px)}
   & .row .tr:has(>.fb)>.fl{height:57%;bottom:auto;--water-depth:calc(var(--tube-h)*.57)}
-  & .row .tr>.fb{top:auto;height:40%;bottom:0;--tube-fill:var(--past);--water-depth:calc(var(--tube-h)*.4)}
+  & .row .tr>.fb{top:auto;height:40%;bottom:0;--tube-fill:var(--stock-peak);--water-depth:calc(var(--tube-h)*.4)}
   & :is(.tr>.fl,.tr>.fb,.meter>i,.cbi .m>i,.upbar .tr>i){
     --water-depth:var(--tube-h);--surface:color-mix(in srgb,var(--tube-fill) 71%,white);
     max-width:100%;border-radius:var(--water-depth) min(32%,calc(var(--water-depth)*.25)) min(32%,calc(var(--water-depth)*.25)) var(--water-depth) / 50%;
@@ -1490,7 +1493,7 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
   content:"";position:absolute;inset-inline-start:0;top:9px;bottom:9px;width:3px;border-radius:3px;
   background:var(--edge-feedback,var(--or));pointer-events:none;transform-origin:top
  }
- #up-msg.ok{--edge-feedback:var(--returned)}#up-msg.bad{--edge-feedback:var(--exception)}
+ #up-msg.ok{--edge-feedback:var(--ok)}#up-msg.bad{--edge-feedback:var(--exception)}
 }
 @media screen and (prefers-reduced-motion:no-preference){
  html:not(.static) .view.on.site-overview #overview-hero::before{
@@ -1777,6 +1780,13 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
  #oh-list .oh-asset-record td:nth-child(3) .oh-cell-sub:before{content:" · "}
  #oh-list .oh-asset-record .hire-record-link,#oh-list .oh-holder-button{min-height:32px}
 }
+#dbody .sstats b>.stock-figure,#qrbig .qrn b>.stock-figure{display:inline;font:inherit;margin:0}
+body .stock-figure-fleet{color:var(--stock-fleet)}
+body .stock-figure-available{color:var(--stock-available)}
+body .stock-figure-issued{color:var(--stock-issued)}
+body .stock-figure-returned{color:var(--stock-returned)}
+body .stock-figure-net{color:var(--stock-net)}
+body .stock-figure-peak{color:var(--stock-peak)}
 /*__SHIFT_TRENDS_CSS__*/
 /*__HISTORICAL_CHARTS_CSS__*/
 /*__TOOLING_INSIGHTS_CSS__*/
@@ -2142,11 +2152,15 @@ __CONTACTS__
 <section class="card gauge-key" aria-labelledby="gauge-colours-title">
 <h3 id="gauge-colours-title">Gauge colours</h3>
 <dl>
-<div style="--swatch:var(--issued)"><dt>Orange · Activity</dt><dd>Gear issued or on hire, store activity and spend to date.</dd></div>
-<div style="--swatch:var(--returned)"><dt>Mint · Confirmed</dt><dd>Recorded returns and completed work.</dd></div>
+<div style="--swatch:var(--stock-fleet)"><dt>Blue · Fleet</dt><dd>Total tooling in the selected fleet.</dd></div>
+<div style="--swatch:var(--stock-available)"><dt>Green · Available</dt><dd>Tools available to hire and MMG consumables on the shelf.</dd></div>
+<div style="--swatch:var(--stock-issued)"><dt>Coates orange · Issued or on hire</dt><dd>Gear out with crews and gross consumable issues.</dd></div>
+<div style="--swatch:var(--stock-returned)"><dt>Teal · Returned or credited</dt><dd>Gear returned and consumable units credited back.</dd></div>
+<div style="--swatch:var(--stock-peak)"><dt>Violet · Peak</dt><dd>The highest recorded demand.</dd></div>
+<div style="--swatch:var(--stock-net)"><dt>Rose · Net used</dt><dd>Consumable units issued less units credited back.</dd></div>
 <div style="--swatch:var(--warn)"><dt>Amber · Follow-up</dt><dd>A count, stock level or due item needs checking.</dd></div>
 <div style="--swatch:var(--exception)"><dt>Coral · Exception</dt><dd>A confirmed difference or breach of a recorded limit.</dd></div>
-<div style="--swatch:var(--neutral-series)"><dt>Steel · Reference</dt><dd>Capacity, an earlier period or a comparison series.</dd></div>
+<div style="--swatch:var(--neutral-series)"><dt>Steel · Reference</dt><dd>An earlier period or a comparison series.</dd></div>
 </dl>
 <p>A measured zero shows 0 and an empty gauge. A dash or an unavailable label means there is no usable reading.</p>
 </section>
@@ -3249,6 +3263,9 @@ $$('#tagged .more').forEach(b=>b.onclick=()=>{open[b.dataset.g]=!open[b.dataset.
 const CL={};D.clines.forEach(l=>CL[l.name]=l);
 const cpic=(n,c,l=CL[n])=>{return l&&l.cp!=null&&D.cpics&&D.cpics[l.cp]?`<img class="tp${c?' '+c:''}" src="${D.cpics[l.cp]}" alt="" loading="lazy" style="background:#fff">`:''};
 /* ---------- consumables ---------- */
+function stockFigure(value,measure,label=fmt(value)){
+  return Number.isFinite(value)?`<span class="stock-figure stock-figure-${measure}">${label}</span>`:'—';
+}
 function salesStockPull(value){
   if(!value)return 'Time unavailable';
   const raw=String(value);
@@ -3265,11 +3282,11 @@ function initConsumableUsage(report){
   const issuedAt=displayDate(report.as_at),source=report.source||'SiteIQ SALES_STOCK';
   const available=rows.filter(r=>Number.isFinite(r.available_for_mmg)&&r.available_for_mmg>0).length;
   const unknown=rows.filter(r=>!Number.isFinite(r.available_for_mmg)).length;
-  const summary=`${plural(available,'product')} with stock available to hand back to MMG. ${plural(rows.length,'product')} on the register.`;
+  const summary=`${stockFigure(available,'available',plural(available,'product'))} with stock available to hand back to MMG. ${plural(rows.length,'product')} on the register.`;
   const notes='All available consumables belong to MMG. The available balance is separate from stock credited back and cannot confirm physical delivery.';
   section.hidden=false;
   $('#cu-asat').textContent=status+' · '+source+' · '+issuedAt;
-  $('#cu-summary').textContent=summary+(unknown?' '+plural(unknown,'product')+' without a recorded balance.':'');
+  $('#cu-summary').innerHTML=summary+(unknown?' '+plural(unknown,'product')+' without a recorded balance.':'');
   $('#cu-status').textContent=(isFinal?'':'Amounts may change with later exports before close-out. ')+notes;
   const emailBody=[report.project||'MMG Dugald River','Consumables usage and MMG handback',status+' · Stock snapshot '+issuedAt,
     $('#cu-summary').textContent,notes,'The product report shows gross issues, recorded credits, net usage and the average gross issues per comparable prior shutdown.'].join('\n\n');
@@ -3287,10 +3304,11 @@ function initConsumableUsage(report){
     return '<details class="cu-links"><summary>Earlier stock codes</summary><ul>'+lines.join('')+'</ul></details>';
   }
   const n=v=>Number.isFinite(v)?v.toLocaleString('en-AU',{maximumFractionDigits:8}):'—';
+  const quantity=(value,measure)=>stockFigure(value,measure,n(value));
   function showRows(){
     const query=$('#cu-q').value.trim().toLowerCase();
     const filtered=rows.filter(r=>[r.name,r.sku,...(r.history||[]).filter(hasEarlierCode).flatMap(h=>[h.source_sku,h.source_name])].join(' ').toLowerCase().includes(query));
-    $('#cu-data').innerHTML=filtered.length?`<table class="t"><thead><tr><th scope="col">Product / stock code</th><th scope="col">Source unit</th><th scope="col">Available to hand back to MMG</th><th scope="col">Gross issued</th><th scope="col">Credited / issued back</th><th scope="col">Net usage</th></tr></thead><tbody>${filtered.map(r=>`<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.sku||'')}</small>${earlierCodes(r)}</td><td>${esc(r.unit||'Not recorded')}</td><td class="cu-balance">${n(r.available_for_mmg)}</td><td>${n(r.issued)}</td><td>${n(r.credited)}</td><td>${n(r.net)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">'+(query?'No matching products.':'No product records available in this snapshot.')+'</p>';
+    $('#cu-data').innerHTML=filtered.length?`<table class="t"><thead><tr><th scope="col">Product / stock code</th><th scope="col">Source unit</th><th scope="col">Available to hand back to MMG</th><th scope="col">Gross issued</th><th scope="col">Credited / issued back</th><th scope="col">Net usage</th></tr></thead><tbody>${filtered.map(r=>`<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.sku||'')}</small>${earlierCodes(r)}</td><td>${esc(r.unit||'Not recorded')}</td><td class="cu-balance">${quantity(r.available_for_mmg,'available')}</td><td>${quantity(r.issued,'issued')}</td><td>${quantity(r.credited,'returned')}</td><td>${quantity(r.net,'net')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">'+(query?'No matching products.':'No product records available in this snapshot.')+'</p>';
   }
   const pastIssues=report.product_sources||[];
   if(pastIssues.length){
@@ -3320,8 +3338,8 @@ function initConsumableUsage(report){
         (isSales?'Net issued is gross issued less recorded credits.':'Transactions show gross issues by original stock code.')+
         (sources.length>1?' The two sources overlap. Select one to view its figures.':'');
       const headings=['Product','Original stock code','Gross issued',...(isSales?['Recorded credits','Net issued']:[]),'Source unit','Issue entries'];
-      const tableRows=products.map(row=>'<tr><th scope="row">'+esc(row.name)+'</th><td>'+esc(row.sku)+'</td><td>'+n(row.issued)+'</td>'+
-        (isSales?'<td>'+n(row.credited)+'</td><td>'+n(row.net)+'</td>':'')+
+      const tableRows=products.map(row=>'<tr><th scope="row">'+esc(row.name)+'</th><td>'+esc(row.sku)+'</td><td>'+quantity(row.issued,'issued')+'</td>'+
+        (isSales?'<td>'+quantity(row.credited,'returned')+'</td><td>'+quantity(row.net,'net')+'</td>':'')+
         '<td>'+esc(row.unit||'Not recorded')+'</td><td>'+n(row.issue_entries)+'</td></tr>');
       $('#cu-past-rows').innerHTML=products.length?'<table class="t"><thead><tr>'+headings.map(h=>'<th scope="col">'+h+'</th>').join('')+
         '</tr></thead><tbody>'+tableRows.join('')+'</tbody></table>':'<p class="empty">No matching products.</p>';
@@ -3385,15 +3403,15 @@ if(register && !$('#cu-report').hidden){
   jump.onclick=()=>{const target=$('#cu-title');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'instant'})};
   $('#cn-lead').append(' · ',jump);
 }
-stats($('#cn-stats'),[[K.cons_lines,'Lines on the shelf'],[measuredShelf,shelfMissing?'Confirmed shelf units':'Units on the shelf'],[dr.units,'Units drawn this shut'],[minCoverage?B.length:null,B.length==1?'Assessed line below minimum':'Assessed lines below minimum',B.length?'w':'']]);
+stats($('#cn-stats'),[[K.cons_lines,'Lines on the shelf'],[measuredShelf,shelfMissing?'Confirmed shelf units':'Units on the shelf',Number.isFinite(measuredShelf)?'stock-figure-available':''],[dr.units,'Units drawn this shut',Number.isFinite(dr.units)?'stock-figure-issued':''],[minCoverage?B.length:null,B.length==1?'Assessed line below minimum':'Assessed lines below minimum',B.length?'w':'']]);
 if(B.length){$('#below-h').textContent=`Top up first · ${plural(B.length,'line')} below minimum`;
 $('#below-sub').textContent=minCoverageText;
 const thresholds=`Across ${fmt(maxCoverage)} lines with a usable maximum, ${fmt(D.to_max)} additional units would reach those maximums. Bars compare the shelf quantity with the maximum. The mark shows the minimum.`;
 const rows=B.map(b=>`<tr ${horizontalPercent(b.have,b.max)===null?'':'data-motion-gauge '}data-open="cl:${esc(b.line)}">
   <td><span class="below-line">${cpic(b.line)}<span>${esc(b.line)}</span></span></td>
-  <td class="n">${horizontalPercent(b.have,b.max)===null?b.have:gaugeDigits(b.have,fmt(b.have))}</td><td class="n">${b.min}</td><td class="n">${b.max??'—'}</td>
+  <td class="n">${stockFigure(b.have,'available',horizontalPercent(b.have,b.max)===null?b.have:gaugeDigits(b.have,fmt(b.have)))}</td><td class="n">${b.min}</td><td class="n">${b.max??'—'}</td>
   <td class="n">${b.max==null?'—':`<span class="pill w">+${fmt(b.max-b.have)}</span>`}</td>
-  <td>${markedGauge(b.have,b.min,b.max,'warnb')}</td>
+  <td>${markedGauge(b.have,b.min,b.max)}</td>
   <td class="below-code">${esc((D.clines.find(l=>l.name==b.line)||{}).code||'')}</td><td>${qrb(b.line)}</td></tr>`).join('');
 $('#below').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Line</th><th class="n">On shelf</th><th class="n">Minimum</th><th class="n">Maximum</th><th class="n">To reach maximum</th><th>Shelf against maximum</th><th>${CLIENT} code</th><th>Scan</th></tr>${rows}</table></div><div class="foot">${esc(thresholds)} Daily draws from recent ${esc(CLIENT)} shutdowns set these thresholds. The minimum covers the busiest day seen or two days of use. The maximum covers seven counter days.</div>`}
 else{$('#below-h').textContent=minCoverage?'No assessed stock line is below minimum':'Minimum comparison unavailable';$('#below-sub').textContent=minCoverageText;$('#below').remove()}
@@ -3413,7 +3431,7 @@ else{$('#drawseg').remove();$('#draw-sub').textContent='';$('#cn-draws').innerHT
 {const P=D.clines.filter(l=>l.peak).sort((a,b)=>b.avgpeak-a.avgpeak||b.peak-a.peak);
 if(P.length){const mx=Math.max(...P.map(l=>l.peak));let all=STATIC?0:0;
 $('#peak-sub').textContent=`For each line: what a normal day uses, what its busiest day usually reaches, the single busiest day on record and the most drawn in one shut. The fill shows the usual busiest day. The mark shows the record. Every gauge runs from 0 to ${fmt(mx)} units.`;
-const draw=()=>{const rows=all?P:P.slice(0,12);$('#peaks').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Line</th><th class="n">Average a day</th><th class="n">Usual busiest day</th><th class="n">Busiest day on record</th><th style="width:22%"></th><th class="n">Most in one shut</th><th class="n">On shelf now</th></tr>${rows.map(l=>`<tr data-motion-gauge data-open="cl:${esc(l.name)}"><td><span style="display:flex;align-items:center;gap:10px">${cpic(l.name)}<span>${esc(l.name)}</span></span></td><td class="n" style="font-weight:400;color:var(--mu)">${l.pd??'–'}</td><td class="n">${gaugeDigits(l.avgpeak,fmt(l.avgpeak))}</td><td class="n">${l.peak}</td><td>${markedGauge(l.avgpeak,l.peak,mx)}</td><td class="n">${fmt(l.most)}</td><td class="n">${l.have!=null&&l.have<l.peak?`<span class="pill w" data-tip="Less on the shelf than the busiest day on record">${shelfLabel(l)}</span>`:shelfLabel(l)}</td></tr>`).join('')}</table></div>${P.length>12&&!STATIC?`<button class="more noprint">${all?'Show the top 12':'Show all '+P.length+' lines'}</button>`:''}`;
+const draw=()=>{const rows=all?P:P.slice(0,12);$('#peaks').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Line</th><th class="n">Average a day</th><th class="n">Usual busiest day</th><th class="n">Busiest day on record</th><th style="width:22%"></th><th class="n">Most in one shut</th><th class="n">On shelf now</th></tr>${rows.map(l=>`<tr data-motion-gauge data-open="cl:${esc(l.name)}"><td><span style="display:flex;align-items:center;gap:10px">${cpic(l.name)}<span>${esc(l.name)}</span></span></td><td class="n" style="font-weight:400;color:var(--mu)">${l.pd??'–'}</td><td class="n">${stockFigure(l.avgpeak,'peak',gaugeDigits(l.avgpeak,fmt(l.avgpeak)))}</td><td class="n">${stockFigure(l.peak,'peak')}</td><td>${markedGauge(l.avgpeak,l.peak,mx)}</td><td class="n">${stockFigure(l.most,'peak',fmt(l.most))}</td><td class="n">${l.have!=null&&l.have<l.peak?`<span class="pill w" data-tip="Less on the shelf than the busiest day on record">${stockFigure(l.have,'available',shelfLabel(l))}</span>`:stockFigure(l.have,'available',shelfLabel(l))}</td></tr>`).join('')}</table></div>${P.length>12&&!STATIC?`<button class="more noprint">${all?'Show the top 12':'Show all '+P.length+' lines'}</button>`:''}`;
 const m=$('#peaks .more');if(m)m.onclick=()=>{all=!all;draw();$('#peaks').classList.add('now')}};draw()}
 else $('#peakcard').remove()}
 }
@@ -3434,7 +3452,7 @@ c.kinds.map((k,ki)=>`<div class="krow" style="--i:${Math.min(ki,20)}" data-open=
 $$('.cbi',el).forEach(b=>b.onclick=()=>{open=+b.dataset.i;$$('.cbi',el).forEach(x=>x.classList.toggle('on',x===b));panel()});panel()}
 function initQrGrid(){const L=D.clines.filter(l=>l.qr),g=$('#qrgrid');if(!L.length)$('#qrcard').remove();else{
 const drawQ=()=>{const q=$('#qr-q').value.trim().toUpperCase(),rs=L.filter(l=>!q||(l.name+' '+l.type+' '+(l.code||'')+' '+l.bar).toUpperCase().includes(q));
-g.innerHTML=rs.map(l=>`<button class="qrt" type="button" data-qr-index="${D.clines.indexOf(l)}"><span class="q">${qrsvg(l.qr,62)}</span><span><b>${esc(l.name)}</b><small${l.have!=null&&l.min!=null&&l.have<l.min?' class="w"':''}>${shelfLabel(l)} on the shelf${l.have!=null&&l.min!=null&&l.have<l.min?' · top up':''}</small></span></button>`).join('')||'<div class="empty">No consumable matches that.</div>';
+g.innerHTML=rs.map(l=>`<button class="qrt" type="button" data-qr-index="${D.clines.indexOf(l)}"><span class="q">${qrsvg(l.qr,62)}</span><span><b>${esc(l.name)}</b><small${l.have!=null&&l.min!=null&&l.have<l.min?' class="w"':''}>${stockFigure(l.have,'available',shelfLabel(l))} on the shelf${l.have!=null&&l.min!=null&&l.have<l.min?' · top up':''}</small></span></button>`).join('')||'<div class="empty">No consumable matches that.</div>';
 $('#qr-foot').textContent=`${rs.length} of ${L.length} lines. The code is the line's SiteIQ barcode.`};$('#qr-q').oninput=drawQ;drawQ()}}
 // The printable report and barcode overlay are full-screen dialogs that can
 // also be opened from a detail drawer. Restore the exact previous inert state.
@@ -3477,7 +3495,7 @@ big.onclick=e=>{if(e.target===big||e.target.closest('.x'))modal.close()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-qr],[data-qr-index]');if(!b)return;e.preventDefault();e.stopPropagation();const l=b.dataset.qrIndex!==undefined?D.clines[Number(b.dataset.qrIndex)]:D.clines.find(x=>x.name===b.dataset.qr);if(!l?.qr)return;
 const low=l.have!=null&&l.min!=null&&l.have<l.min,left=l.have!=null&&l.pd>0?Math.floor(l.have/l.pd):null;
 big.innerHTML=`<div class="qrp"><div class="q">${qrsvg(l.qr,340)}</div><h3 id="qr-item-name">${esc(l.name)}</h3><div class="cd">SiteIQ barcode <b>${esc(l.bar)}</b> · SKU ${esc(l.sku)}${l.code?` · ${CLIENT} code ${esc(l.code)}`:''}</div>
-<div class="qrn"><div class="${low?'hot':''}"><b>${shelfLabel(l)}</b><span>On the shelf${low?' · top up':''}</span></div><div><b>${l.min??'–'}</b><span>Minimum</span></div><div><b>${l.max??'–'}</b><span>Maximum</span></div></div>
+<div class="qrn"><div class="${low?'hot':''}"><b>${stockFigure(l.have,'available',shelfLabel(l))}</b><span>On the shelf${low?' · top up':''}</span></div><div><b>${l.min??'–'}</b><span>Minimum</span></div><div><b>${l.max??'–'}</b><span>Maximum</span></div></div>
 ${left!=null?`<div class="qre"><b>Estimate:</b> about ${l.pd} used a day, so roughly ${left} ${left==1?'day':'days'} of stock on the shelf.<small>A guide only, from what past shuts used a day. Stock is as at the SiteIQ sales stock pull of ${esc(salesStockPull(D.sales_asat))}.</small></div>`:`<div class="qre">A stock-days estimate needs a recorded shelf balance and a positive historical daily usage rate.<small>Stock is as at the SiteIQ sales stock pull of ${esc(salesStockPull(D.sales_asat))}.</small></div>`}
 <button class="x" type="button">Close</button></div>`;modal.open(b,big.querySelector('.x'))},true)}
 
@@ -3721,32 +3739,32 @@ p(k){const p=PB[k];if(!p)return '<div class="dh"><h3>No record</h3></div>';const
  const why=p.rating==null?'':p.left>0?`<div class="note w"><b>${plural(p.left,'tool')} not returned</b> by the end of a shut.</div>`:`<div class="note g"><b>Returned everything:</b> ${fmt(p.ret)} of ${fmt(p.iss)} tools. ${pct(p.w12)} were back within the same shift (12 hours).</div>`;
  const flags=p.flags.map(f=>`<div class="note"><b>High ${esc(lc(f.type))} use:</b> ${f.units} units a shut. Most people who draw them take about ${f.typical}.</div>`).join('');
  const cmax=Math.max(0,...p.cons.map(c=>c.units));
- return `<div class="dh"><div><h3>${esc(p.name)}</h3><div class="ssub"><span class="lk" data-open="co:${esc(p.co)}">${esc(p.co)}</span>${p.now?` · <span style="color:var(--ok)">${plural(p.now,'item')} out now</span>`:''}</div></div></div>`+
+ return `<div class="dh"><div><h3>${esc(p.name)}</h3><div class="ssub"><span class="lk" data-open="co:${esc(p.co)}">${esc(p.co)}</span>${p.now?` · <span class="stock-figure-issued">${plural(p.now,'item')} out now</span>`:''}</div></div></div>`+
  rate+why+flags+
- stat([[fmt(p.iss),'Tools issued'],[fmt(p.ret),'Tools returned'],[pct(p.w12),'Back same shift'],[p.hold==null?'–':p.hold+' h','Typical time out']])+
+ stat([[stockFigure(p.iss,'issued'),'Tools issued'],[stockFigure(p.ret,'returned'),'Tools returned'],[pct(p.w12),'Back same shift'],[p.hold==null?'–':p.hold+' h','Typical time out']])+
  (rs.length?`<h5>Has out now</h5>`+tbl(['Item','Item number','Hired · days on hire'],rs.map(r=>ohRow(r,0))):'')+
- (D.draws.by[k]?`<h5>Consumables drawn this shut</h5><div class="chips">${D.draws.by[k].map(l=>`<span class="chip" data-open="cl:${esc(l.name)}"><b>${l.n}</b>${esc(l.name)}</span>`).join('')}</div>`:'')+
- (p.cons.length?`<h5>Consumables a shut, by type</h5><p class="bar-scale">Full scale is ${fmt(cmax)} units per shutdown.</p><div class="now bar-series">${p.cons.map(c=>`<div class="row" data-open="ct:${esc(c.type)}"><div class="nm"><span>${esc(c.type)}<small>most people: ${D.ptyp[c.type]??'–'}</small></span></div><div class="tr" aria-hidden="true">${horizontalFill('fl',c.units,cmax)}</div><div class="v">${c.units}</div></div>`).join('')}</div>`:'')+
- (p.lines.length?`<h5>Draws most</h5><div class="chips">${p.lines.map(l=>`<span class="chip"><b>${l.units}</b>${esc(l.name)}</span>`).join('')}</div>`:'')+
+ (D.draws.by[k]?`<h5>Consumables drawn this shut</h5><div class="chips">${D.draws.by[k].map(l=>`<span class="chip" data-open="cl:${esc(l.name)}"><b>${stockFigure(l.n,'issued')}</b>${esc(l.name)}</span>`).join('')}</div>`:'')+
+ (p.cons.length?`<h5>Consumables a shut, by type</h5><p class="bar-scale">Full scale is ${fmt(cmax)} units per shutdown.</p><div class="now bar-series">${p.cons.map(c=>`<div class="row" data-open="ct:${esc(c.type)}"><div class="nm"><span>${esc(c.type)}<small>most people: ${D.ptyp[c.type]??'–'}</small></span></div><div class="tr" aria-hidden="true">${horizontalFill('fl',c.units,cmax)}</div><div class="v">${stockFigure(c.units,'issued')}</div></div>`).join('')}</div>`:'')+
+ (p.lines.length?`<h5>Draws most</h5><div class="chips">${p.lines.map(l=>`<span class="chip"><b>${stockFigure(l.units,'issued')}</b>${esc(l.name)}</span>`).join('')}</div>`:'')+
  (p.tools.length?`<h5>Tools taken most</h5><div class="chips">${p.tools.map(l=>`<span class="chip"><b>${l.n}</b>${esc(l.name)}</span>`).join('')}</div>`:'')},
 t(k){const t=D.tools[k];if(!t)return '<div class="dh"><h3>No record</h3></div>';const rs=D.onhire.filter(r=>r.dk==k),issuedLabel=CLIENT==='MMG'?'Issued (AEST)':'Issued';
- return `<div class="dh">${detailPhoto('tools',t.pic??t.staff_pic,t.name)}<div><h3>${esc(t.name)}</h3><div class="ssub">${fmt(t.site)} total on site${t.var?` · product variant ${esc(t.var)}`:''}</div>${t.pic==null&&t.staff_pic!=null?`<small>${esc(D.tool_photo_sources?.[t.staff_pic]?.reference||'Product reference')}</small>`:''}${tgc(t.tag)}</div></div>`+
- stat([[t.available,'Available for hire'],[t.on,'Out on hire'],[t.site,'Total on site'],t.site>t.available+t.on?[t.site-t.available-t.on,'Other status']:[t.best||'–','Busiest seen']])+
+ return `<div class="dh">${detailPhoto('tools',t.pic??t.staff_pic,t.name)}<div><h3>${esc(t.name)}</h3><div class="ssub">${stockFigure(t.site,'fleet')} total on site${t.var?` · product variant ${esc(t.var)}`:''}</div>${t.pic==null&&t.staff_pic!=null?`<small>${esc(D.tool_photo_sources?.[t.staff_pic]?.reference||'Product reference')}</small>`:''}${tgc(t.tag)}</div></div>`+
+ stat([[stockFigure(t.available,'available'),'Available for hire'],[stockFigure(t.on,'issued'),'Out on hire'],[stockFigure(t.site,'fleet'),'Total on site'],t.site>t.available+t.on?[t.site-t.available-t.on,'Other status']:[t.best?stockFigure(t.best,'peak'):'–','Busiest seen']])+
  (rs.length?`<h5>Who has them</h5>`+tbl(['Person','Company','Asset number',issuedLabel],rs.map(r=>`<tr data-open="p:${esc(r.pk)}"><td data-label="Person"><button type="button" class="holder-link" data-open="p:${esc(r.pk)}">${esc(r.who)}</button></td><td data-label="Company">${esc(r.co)}</td><td data-label="Asset number">${esc(r.item||'—')}</td><td data-label="${issuedLabel}">${esc([r.date,r.time].filter(Boolean).join(' ')||'—')}<small class="holder-age">${esc(days(r))}</small></td></tr>`),'stock-holders'):'')},
 k(a){const [m,ci,ki]=a.split(':'),k=D.cat[m][+ci].kinds[+ki],rs=D.onhire.filter(r=>k.d&&k.d.includes(r.dk));
  return `<div class="dh">${m==='tools'?detailPhoto('tools',k.pic,k.name):''}<div><h3>${esc(k.name)}</h3><div class="ssub">${esc(D.cat[m][+ci].name)} · ${fmt(k.n)} ${m=='tools'?'items':'units'}</div>${tgc(m=='tools'&&(k.d||[]).some(d=>D.tools[d]&&D.tools[d].tag))}</div></div>`+
- `<h5>Sizes, smallest to largest</h5>`+tbl(['Size',m=='tools'?'<span style="float:right">Total on site</span>':'<span style="float:right">On the shelf</span>'].concat(m=='tools'?['<span style="float:right">Out now</span>']:[]),k.sizes.map(z=>`<tr><td>${esc(z.s||'One size')}</td><td class="n">${fmt(z.n)}</td>${m=='tools'?`<td class="n">${z.o||''}</td>`:''}</tr>`))+
+ `<h5>Sizes, smallest to largest</h5>`+tbl(['Size',m=='tools'?'<span style="float:right">Total on site</span>':'<span style="float:right">On the shelf</span>'].concat(m=='tools'?['<span style="float:right">Out now</span>']:[]),k.sizes.map(z=>`<tr><td>${esc(z.s||'One size')}</td><td class="n">${stockFigure(z.n,m==='tools'?'fleet':'available')}</td>${m=='tools'?`<td class="n">${stockFigure(z.o,'issued',z.o||'')}</td>`:''}</tr>`))+
  (rs.length?`<h5>Who has them</h5>`+tbl(['Person','Item','Item number','Hired · days on hire'],rs.map(r=>ohRow(r,1))):'')},
 ct(n){const ls=D.clines.filter(l=>l.type==n||l.word==n);
  return `<div class="dh"><div><h3>${esc(n)}</h3><div class="ssub">${plural(ls.length,'line')} · ${ls.some(l=>l.have!=null)?fmt(ls.reduce((a,l)=>a+(l.have??0),0))+' confirmed shelf units':'No quantities recorded'}${ls.some(l=>l.have==null)?' · '+fmt(ls.filter(l=>l.have==null).length)+' unknown balances':''}</div></div></div><div style="height:10px"></div>`+
- tbl(['Scan','Line',CLIENT+' code','On shelf','Min','Max','Used a day',''],ls.map(l=>`<tr data-open="cl:${esc(l.name)}"><td>${qrb(l.name)}</td><td>${esc(l.name)}</td><td style="color:var(--mu)">${esc(l.code||'')}</td><td class="n">${shelfLabel(l)}</td><td class="n">${l.min??'–'}</td><td class="n">${l.max??'–'}</td><td class="n">${l.pd??'–'}</td><td>${l.have!=null&&l.min!=null&&l.have<l.min?'<span class="pill w">Top up</span>':''}</td></tr>`))},
+ tbl(['Scan','Line',CLIENT+' code','On shelf','Min','Max','Used a day',''],ls.map(l=>`<tr data-open="cl:${esc(l.name)}"><td>${qrb(l.name)}</td><td>${esc(l.name)}</td><td style="color:var(--mu)">${esc(l.code||'')}</td><td class="n">${stockFigure(l.have,'available',shelfLabel(l))}</td><td class="n">${l.min??'–'}</td><td class="n">${l.max??'–'}</td><td class="n">${l.pd??'–'}</td><td>${l.have!=null&&l.min!=null&&l.have<l.min?'<span class="pill w">Top up</span>':''}</td></tr>`))},
 stockline(i){const l=D.clines[Number(i)];return this.cl(l?.name,l)},
 cl(n,line){const l=line||D.clines.find(x=>x.name==n);if(!l)return '<div class="dh"><h3>No record</h3></div>';const sameName=D.clines.filter(x=>x.name===n);
  const uniqueProduct=sameName.length===1 || (l.sku && sameName.every(x=>x.sku===l.sku));
  const who=uniqueProduct ? Object.entries(D.draws.by).filter(([,a])=>a.some(x=>x.name===n)) : [];
- return `<div class="dh">${detailPhoto('cons',l.cp,l.name)}<div><h3>${esc(l.name)}</h3><div class="ssub"><span class="lk" data-open="ct:${esc(l.type)}">${esc(l.type)}</span>${l.code?` · ${CLIENT} code ${esc(l.code)}`:''}${l.bin?` · ${CLIENT} bin ${esc(l.bin)}`:''}</div></div>${l.qr?`<button class="qrb" type="button" data-qr-index="${D.clines.indexOf(l)}" style="margin-left:auto;padding:5px" data-tip="Tap to make it big">${qrsvg(l.qr,74)}</button>`:''}</div>`+stat([[shelfLabel(l),'On the shelf'],[l.min??'–','Minimum'],[l.max??'–','Maximum'],[l.pd??'–','Used a day']])+(l.peak?stat([[l.avgpeak,'Usual busiest day'],[l.peak,'Busiest day on record'],[fmt(l.most),'Most in one shut'],[l.have==null?'—':l.have<l.peak?'Short':'Covered','Shelf against busiest day']]):'')+
+ return `<div class="dh">${detailPhoto('cons',l.cp,l.name)}<div><h3>${esc(l.name)}</h3><div class="ssub"><span class="lk" data-open="ct:${esc(l.type)}">${esc(l.type)}</span>${l.code?` · ${CLIENT} code ${esc(l.code)}`:''}${l.bin?` · ${CLIENT} bin ${esc(l.bin)}`:''}</div></div>${l.qr?`<button class="qrb" type="button" data-qr-index="${D.clines.indexOf(l)}" style="margin-left:auto;padding:5px" data-tip="Tap to make it big">${qrsvg(l.qr,74)}</button>`:''}</div>`+stat([[stockFigure(l.have,'available',shelfLabel(l)),'On the shelf'],[l.min??'–','Minimum'],[l.max??'–','Maximum'],[l.pd??'–','Used a day']])+(l.peak?stat([[stockFigure(l.avgpeak,'peak'),'Usual busiest day'],[stockFigure(l.peak,'peak'),'Busiest day on record'],[stockFigure(l.most,'peak',fmt(l.most)),'Most in one shut'],[l.have==null?'—':l.have<l.peak?'Short':'Covered','Shelf against busiest day']]):'')+
  (l.have!=null&&l.min!=null&&l.have<l.min?`<div class="note w"><b>Below minimum.</b> ${fmt(l.min-l.have)} more brings it to the minimum.${l.max==null?'':' To reach maximum: '+fmt(l.max-l.have)+'.'}</div>`:l.have!=null&&l.pd>0?`<div class="note g"><b>About ${Math.floor(l.have/l.pd)} days of stock</b> at the usual rate.</div>`:'')+
- (who.length?`<h5>Drawn this shut by</h5><div class="chips">${who.map(([k,a])=>`<span class="chip" data-open="p:${esc(k)}"><b>${a.find(x=>x.name==n).n}</b>${esc((PB[k]||{name:k}).name)}</span>`).join('')}</div>`:'')}};
+ (who.length?`<h5>Drawn this shut by</h5><div class="chips">${who.map(([k,a])=>`<span class="chip" data-open="p:${esc(k)}"><b>${stockFigure(a.find(x=>x.name==n).n,'issued')}</b>${esc((PB[k]||{name:k}).name)}</span>`).join('')}</div>`:'')}};
 {const dr=$('#drawer'),sc=$('#scrim'),body=$('#dbody');let stack=[],opener=null;
 const contextNames={co:'Company holdings',p:'Worker record',t:'Tool stock',k:'Catalogue details',ct:'Consumable category',stockline:'Stock line',cl:'Consumable stock'};
 const paint=()=>{

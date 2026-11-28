@@ -112,10 +112,12 @@
       rows.sort((a,b)=>(valid(b.data[key])?b.data[key]:-1)-(valid(a.data[key])?a.data[key]:-1) || (a.meta.name||'').localeCompare(b.meta.name||'') || a.id.localeCompare(b.id));
       const visible=rows.slice(0,state.limit);
       get('#ti-mix-meta').textContent='Ranked by assets '+detailLabels[key]+(key==='used'&&model.period?' · '+span(model.period):' at the stock pull')+'. Uncoded tools are grouped by description and owner.';
+      const cell=(metric,value)=>'<td'+(valid(value)?' data-ti-metric="'+metric+'"':'')+'>'+num(value)+'</td>';
+      const comparison=key==='fleet'?'on':'fleet';
       get('#ti-variants').innerHTML=visible.length?'<table class="ti-table"><thead><tr><th scope="col">Variant</th><th scope="col">'+headings[key]+'</th><th scope="col">'+(key==='fleet'?'Out now':'Fleet')+'</th></tr></thead><tbody>'+
         visible.map(({id,meta,data})=>'<tr><td><button type="button" data-ti-variant="'+esc(id)+'" aria-pressed="'+String(state.variant===id)+'"><b>'+esc(meta.name||meta.variant||'Unnamed tool')+'</b>'+
           '<small>'+esc([meta.variant||'Description group',state.owner||meta.owner||'Owner unrecorded'].join(' · '))+'</small></button></td>'+
-          '<td>'+num(data[key])+'</td><td>'+num(data[key==='fleet'?'on':'fleet'])+'</td></tr>').join('')+'</tbody></table>':'<p class="ti-empty">No variants match this search.</p>';
+          cell(key,data[key])+cell(comparison,data[comparison])+'</tr>').join('')+'</tbody></table>':'<p class="ti-empty">No variants match this search.</p>';
       get('#ti-list-count').textContent=visible.length+' of '+rows.length+' matching variants';
       get('#ti-more').hidden=visible.length>=rows.length;
       get('#ti-more').textContent='Show '+Math.min(12,rows.length-visible.length)+' more';
@@ -133,7 +135,7 @@
       const intervalText=span(prior);
       const comparable=valid(stats?.average) && valid(stats?.peak);
       const note=prior.reason || (comparable?'':prior.quality==='unavailable'?'Timed hire evidence is unavailable.':'This shutdown has no verified match for this owner or variant.');
-      get('#ti-comparison').innerHTML=(comparable?'<div class="ti-history-values"><span><b>'+esc(average(stats.average))+'</b> average on hire</span><span><b>'+num(stats.peak)+'</b> peak on hire</span></div>':'')+
+      get('#ti-comparison').innerHTML=(comparable?'<div class="ti-history-values"><span><b data-ti-metric="on">'+esc(average(stats.average))+'</b> average on hire</span><span><b data-ti-metric="peak">'+num(stats.peak)+'</b> peak on hire</span></div>':'')+
         '<p class="ti-note">'+esc(intervalText)+(note?' · '+esc(note):'')+'</p>';
     }
     function renderDemand(){

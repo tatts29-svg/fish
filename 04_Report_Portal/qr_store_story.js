@@ -79,7 +79,9 @@
       } else {
         peakTimes = units(peaks.length,"hour") + " shared the peak";
       }
-      figure.append(element("p","store-peak-readout",peakTimes + " · " + units(max,"interaction") + (peaks.length>1 ? " in each hour" : "")));
+      const readout=element("p","store-peak-readout",peakTimes + " · ");
+      readout.append(element("span","store-peak-value",units(max,"interaction") + (peaks.length>1 ? " in each hour" : "")));
+      figure.append(readout);
     }
     return figure;
   }

@@ -126,12 +126,12 @@ def check(browser, fixture):
         return colours;
     }"""
     dark = page.evaluate(palette_js)
-    for series, colour in (("issued","rgb(249, 120, 64)"), ("returned","rgb(139, 216, 167)")):
+    for series, colour in (("issued","rgb(249, 120, 64)"), ("returned","rgb(80, 211, 197)")):
         assert dark[series]["liquid"] == colour and colour in dark[series]["pill"], dark
     page.emulate_media(media="print")
     paper = page.evaluate(palette_js)
     assert paper["issued"]["liquid"] == "rgb(185, 79, 29)", paper
-    assert paper["returned"]["liquid"] == "rgb(52, 117, 78)", paper
+    assert paper["returned"]["liquid"] == "rgb(6, 117, 111)", paper
     page.emulate_media(media="screen")
     page.emulate_media(reduced_motion="no-preference")
     page.evaluate("""() => {

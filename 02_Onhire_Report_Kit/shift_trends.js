@@ -358,7 +358,7 @@
           if(seg.length>1){
             const area=d+' V194 H'+seg[0].x.toFixed(2)+' Z';
             shapes+='<path class="stx-wash '+col+'" fill="url(#'+uid+'-'+tone+'-area)" d="'+area+'"/>'+
-              '<path class="stx-aura '+col+'" d="'+d+'"/><path class="stx-line '+col+'" pathLength="1" d="'+d+'"/>';
+              '<path class="stx-aura '+col+'" d="'+d+'"/><path class="stx-line '+col+'" d="'+d+'"/>';
             if(seg.some(p=>p.value>0)) shapes+='<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>';
           }
         }

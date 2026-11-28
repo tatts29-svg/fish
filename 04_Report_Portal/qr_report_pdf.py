@@ -15,6 +15,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont, TTFError
 from reportlab.platypus import CondPageBreak, Flowable, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from qr_palette import PRINT_INKS
+
 SLATE = HexColor("#2A313C")
 INK = HexColor("#232B35")
 MUTED = HexColor("#52606D")
@@ -22,8 +24,9 @@ RULE = HexColor("#DCE1E6")
 PALE = HexColor("#F3F5F7")
 ORANGE = HexColor("#F26222")
 ORANGE_INK = HexColor("#A23F0F")
-ISSUED = HexColor("#B94F1D")
-RETURNED = HexColor("#34754E")
+ISSUED = HexColor(PRINT_INKS["issued"])
+RETURNED = HexColor(PRINT_INKS["returned"])
+PEAK = HexColor(PRINT_INKS["peak"])
 COPYRIGHT = ("Designed and built by Andrew Fisher · © 2026 Andrew Fisher. All rights reserved. "
              "Not to be copied or reproduced without permission.")
 WIDTH, HEIGHT = A4
@@ -444,7 +447,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                 flow.append(para(f"{title} (AEST) · {slots}", 9.2, bold, spaceBefore=4))
                 flow.append(para(number(peak) + per_slot +
                                  (" in each window" if len(hours) > 1 else " in this window") +
-                                 " across the recorded dates.", 8.8, colour=MUTED))
+                                 " across the recorded dates.", 8.8, colour=PEAK))
             else:
                 flow.append(para("There are no attributed clock times for an hourly comparison.", 8.8, colour=MUTED))
             if interactions:
@@ -506,7 +509,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                     if period["schedule"] == "MMG Shutdown Novermber26-December26" else period["schedule"])
         heading("This shutdown" if period["current"] else schedule)
         if period["current"]:
-            flow.append(para(schedule, 9.4, bold, ORANGE_INK, spaceAfter=3))
+            flow.append(para(schedule, 9.4, bold, MUTED, spaceAfter=3))
         if not period["current"]:
             return_timing(period.get("return_patterns"))
         source = period["coverage"]
@@ -651,7 +654,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                 if peaks and hourly.get(peaks[0], {}).get(events):
                     tied = f" · {len(peaks)} hours tied" if len(peaks) > 1 else ""
                     flow.append(para(f"{label} began {when(peaks[0])} · {number(hourly[peaks[0]][events])} "
-                                     + ("issues" if events == "issued" else "returns") + tied, 8.5, colour=MUTED))
+                                     + ("issues" if events == "issued" else "returns") + tied, 8.5, colour=PEAK))
         elif "shift" in handover:
             flow.append(para("Complete shift totals are unavailable for the supplied transaction period.",
                              8.5, colour=MUTED, spaceBefore=4))

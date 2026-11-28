@@ -17,9 +17,21 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, TableStyle
 
+from stock_palette import PRINT_INKS
+
 
 TITLE = "Consumables usage and MMG handback"
 BALANCE = "Available to hand back to MMG"
+QUANTITY_ROLES = {
+    BALANCE: "available",
+    "Gross issued": "issued",
+    "Gross issued observed": "issued",
+    "Average issued per prior shut": "issued",
+    "Avg issued / prior shut": "issued",
+    "Credited / issued back": "returned",
+    "Net usage": "net",
+    "Net issued": "net",
+}
 CURRENT_NOTE = (
     "All available consumable stock belongs to MMG. The handback column shows stock available "
     "at the SiteIQ sales stock snapshot. Physical delivery to MMG requires separate confirmation."
@@ -110,11 +122,14 @@ def write_excel(path, data):
     rows = data.get("rows", [])
     by_period = {p["id"]: p for p in periods}
 
-    def style_cell(cell, value, header=False):
+    def style_cell(cell, value, header=False, role=None):
         cell.value = value
         if isinstance(value, str):
             cell.data_type = "s"  # Report labels and stock codes are always literal text.
-        cell.font = Font(name="Calibri", size=11, color="FFFFFF" if header else INK, bold=header)
+        ink = "FFFFFF" if header else INK
+        if role and isinstance(value, (int, float)):
+            ink = "FF" + PRINT_INKS[role].lstrip("#")
+        cell.font = Font(name="Calibri", size=11, color=ink, bold=header)
         cell.alignment = Alignment(vertical="center", wrap_text=True)
         if header:
             cell.fill = PatternFill("solid", fgColor=DARK)
@@ -148,7 +163,7 @@ def write_excel(path, data):
         for i, rec in enumerate(records, at + 1):
             for j, v in enumerate(rec, 1):
                 c = sheet.cell(i, j)
-                style_cell(c, v)
+                style_cell(c, v, role=QUANTITY_ROLES.get(headings[j - 1]))
                 if (i - at) % 2 == 0:
                     c.fill = PatternFill("solid", fgColor="EFF3F5")
                 if j in decimal_columns:
@@ -387,6 +402,10 @@ def write_pdf(path, data, logo=None):
     small = ParagraphStyle("meta", parent=body, fontSize=8.3, leading=10.5, textColor=colour(DIM))
     cell = ParagraphStyle("cell", parent=body, fontSize=8.6, leading=10.8, spaceAfter=0)
     value = ParagraphStyle("value", parent=cell, alignment=TA_RIGHT)
+    quantity_styles = {
+        column: ParagraphStyle(column, parent=value, textColor=colors.HexColor(PRINT_INKS[role]))
+        for column, role in QUANTITY_ROLES.items()
+    }
     th = ParagraphStyle(
         "th", parent=cell, fontSize=8.1, leading=9.5, textColor=colors.white, fontName="Helvetica-Bold"
     )
@@ -475,6 +494,14 @@ def write_pdf(path, data, logo=None):
         legend += " The sales export does not specify units of measure."
     flow.extend([p("Usage by product", heading), p(legend, small)])
     if rows:
+        columns = [
+            ("available_for_mmg", BALANCE),
+            ("issued", "Gross issued"),
+            ("credited", "Credited / issued back"),
+            ("net", "Net usage"),
+            ("average_issued", "Avg issued / prior shut"),
+            ("average_shuts", "Qualifying shuts"),
+        ]
         records = []
         for r in rows:
             label = escape(str(r["name"]))
@@ -485,27 +512,15 @@ def write_pdf(path, data, logo=None):
                     Paragraph(label, cell),
                     *([p(recorded_unit(r), cell)] if has_units else []),
                     *[
-                        p(numeric(r.get(k)), value)
-                        for k in (
-                            "available_for_mmg",
-                            "issued",
-                            "credited",
-                            "net",
-                            "average_issued",
-                            "average_shuts",
-                        )
+                        p(numeric(r.get(k)), quantity_styles.get(title, value) if r.get(k) is not None else value)
+                        for k, title in columns
                     ],
                 ]
             )
         labels = [
             "Product / stock code",
             *(["Source unit"] if has_units else []),
-            BALANCE,
-            "Gross issued",
-            "Credited / issued back",
-            "Net usage",
-            "Avg issued / prior shut",
-            "Qualifying shuts",
+            *(title for _, title in columns),
         ]
         widths = (
             [0.295, 0.093, 0.119, 0.095, 0.107, 0.084, 0.113, 0.094]
@@ -517,8 +532,7 @@ def write_pdf(path, data, logo=None):
         quantities.setStyle(
             TableStyle(
                 [
-                    ("BACKGROUND", (handback, 0), (handback, 0), colour("793A22")),
-                    ("BACKGROUND", (handback, 1), (handback, -1), colour("FFF0E6")),
+                    ("BACKGROUND", (handback, 0), (handback, 0), colors.HexColor(PRINT_INKS["available"])),
                 ]
             )
         )
