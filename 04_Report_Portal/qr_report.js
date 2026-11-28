@@ -608,8 +608,7 @@
     const tools=coveredTransactions(cov), sales=Boolean(cov?.sales_asat);
     if (tools && sales) return days;
     return days.map(d=>({...d,issued:tools ? d.issued : null,returned:tools ? d.returned : null,
-      consumable_units:sales || (tools && cov.consumable_issues_asat && d.date<=cov.consumable_issues_asat.slice(0,10)) ? d.consumable_units : null,
-      consumable_returns:sales ? d.consumable_returns : null}))
+      consumable_units:sales || (tools && cov.consumable_issues_asat && d.date<=cov.consumable_issues_asat.slice(0,10)) ? d.consumable_units : null}))
       .filter(d=>dailyWords(d));
   }
   function returnsPanel(parent,r) {
@@ -684,7 +683,7 @@
     const panel = section(parent,"Your consumable use","Quantities issued to your card in the sales records.");
     panel.id="personal-consumables";
     if (!r.coverage?.sales_asat) {panel.append(el("p","empty","A dated sales export is unavailable."));return;}
-    panel.append(factList([["Units issued",fmt(c.units),"issued"],["Units returned",fmt(c.returned_units),"returned"],["Dates with a recorded draw",fmt(c.active_days)],["Units per recorded draw date",fmt(c.units_per_draw_day),"issued"]]));
+    panel.append(factList([["Units issued",fmt(c.units),"issued"],["Dates with a recorded draw",fmt(c.active_days)],["Units per recorded draw date",fmt(c.units_per_draw_day),"issued"]]));
     if (finite(c.previous_units_per_draw_day) && finite(c.recent_units_per_draw_day)) {
       const comparison=factList([
         ["Units per draw date, "+when(c.previous_start)+" to "+when(c.previous_end),fmt(c.previous_units_per_draw_day),"issued"],
@@ -709,7 +708,7 @@
     }
     if (r.consumables.length) {
       const d = group("Consumable lines",r.consumables.length);
-      table(d,["Consumable","Issued","Returned"],r.consumables.map(c => [c.name,fmt(c.quantity),fmt(c.returned)]),[1,2]); panel.append(d);
+      table(d,["Consumable","Issued"],r.consumables.map(c => [c.name,fmt(c.quantity)]),[1]); panel.append(d);
     } else {panel.append(el("p","empty","No consumable lines were found for your card in this export."));}
   }
   const units = (value, one, many = one + "s") => fmt(value) + " " + (value === 1 ? one : many);
@@ -720,7 +719,7 @@
     return (first.slice(0,4) === last.slice(0,4) ? shortDay(first) : when(first)) + " – " + when(last);
   }
   function dailyWords(d) {
-    return [[d.issued,"tool issue"],[d.returned,"tool return"],[d.consumable_units,"consumable unit issued","consumable units issued"],[d.consumable_returns,"consumable unit returned","consumable units returned"]]
+    return [[d.issued,"tool issue"],[d.returned,"tool return"],[d.consumable_units,"consumable unit issued","consumable units issued"]]
       .filter(([n])=>finite(n) && n>0).map(([n,one,many])=>units(n,one,many)).join(" · ");
   }
   function svgNode(tag,attrs={}) {
@@ -732,7 +731,7 @@
     const days=[...activity].sort((a,b)=>a.date.localeCompare(b.date)).slice(-7);
     if (!days.length) return;
     const toolDays=days.some(d=>[d.issued,d.returned].some(n=>validCount(n) && n>0));
-    const series=toolDays ? ["issued","returned"] : ["consumable_units","consumable_returns"];
+    const series=toolDays ? ["issued","returned"] : ["consumable_units"];
     const observed=toolDays ? validCount : n=>finite(n) && n>=0 && n<=Number.MAX_SAFE_INTEGER;
     const maximum=Math.max(0,...days.flatMap(d=>series.map(k=>d[k]).filter(observed)));
     if (!(maximum>0)) return;
@@ -741,13 +740,14 @@
     const top=16, bottom=111, left=30, right=424, band=(right-left)/days.length;
     const figure=el("figure","movement-figure");
     const cap=el("figcaption");
-    cap.append(el("strong","",toolDays ? "Tool movements" : "Consumable movements"),el("span","",days.length===1 ? "One recorded date" : "Latest "+units(days.length,"recorded date")));
+    cap.append(el("strong","",toolDays ? "Tool movements" : "Consumables issued"),el("span","",days.length===1 ? "One recorded date" : "Latest "+units(days.length,"recorded date")));
     figure.append(cap);
     const reading=n=>observed(n) ? fmt(n) : "unavailable";
-    const chart=svgNode("svg",{viewBox:"0 0 434 140",role:"img","aria-label":(toolDays?"Tool":"Consumable")+" issues and returns by date. "+days.map(d=>shortDay(d.date)+", issued "+reading(d[series[0]])+", returned "+reading(d[series[1]])).join(". ")});
+    const description=days.map(d=>shortDay(d.date)+", issued "+reading(d[series[0]])+(toolDays ? ", returned "+reading(d.returned) : "")).join(". ");
+    const chart=svgNode("svg",{viewBox:"0 0 434 140",role:"img","aria-label":(toolDays ? "Tool issues and returns" : "Consumable issues")+" by date. "+description});
     const defs=svgNode("defs");
-    for (const [index, role] of ["issued","returned"].entries())
-      window.MMGReportInstruments.movementPaint(defs,index,role);
+    window.MMGReportInstruments.movementPaint(defs,0,"issued");
+    if (toolDays) window.MMGReportInstruments.movementPaint(defs,1,"returned");
     chart.append(defs);
     for (const tick of [0, ...(step%2===0?[step/2]:[]), step]) {
       const y=bottom-(bottom-top)*tick/step;
@@ -759,7 +759,7 @@
     days.forEach((day,i)=>{
       const mid=left+band*(i+.5),w=Math.min(band*.25,18);
       series.forEach((key,j)=>{
-        const n=day[key], x=mid+(j===0 ? -w-1.2 : 1.2);
+        const n=day[key], x=toolDays ? mid+(j===0 ? -w-1.2 : 1.2) : mid-w/2;
         if (!observed(n)) {
           chart.append(svgNode("line",{class:"chart-unavailable",x1:x+w*.25,x2:x+w*.75,y1:bottom-2,y2:bottom-2,stroke:"currentColor"}));
           return;
@@ -772,20 +772,22 @@
     });
     figure.append(chart);
     const legend=el("div","movement-legend");
-    legend.append(el("span","key-issue","Issued"),el("span","key-return","Returned"));
+    legend.append(el("span","key-issue","Issued"));
+    if (toolDays) legend.append(el("span","key-return","Returned"));
     if (days.some(d=>series.some(k=>!observed(d[k])))) legend.append(el("span","key-unknown","Unavailable"));
     figure.append(legend);
     parent.append(figure);
   }
   function itemMix(parent,summary) {
-    for (const [title,lines,keys] of [
-      ["Tool issues and returns by description",summary.equipment||[],["issued","returned"]],
-      ["Consumables issued and returned",summary.consumables||[],["quantity","returned"]]
-    ]) {
-      if (!lines.length) continue;
-      const d=group(title,lines.length);
-      table(d,["Description","Issued","Returned"],lines.map(t=>[t.name,fmt(t[keys[0]]),fmt(t[keys[1]])]),[1,2]);
-      parent.append(d);
+    if (summary.equipment?.length) {
+      const detail=group("Tool issues and returns by description",summary.equipment.length);
+      table(detail,["Description","Issued","Returned"],summary.equipment.map(t=>[t.name,fmt(t.issued),fmt(t.returned)]),[1,2]);
+      parent.append(detail);
+    }
+    if (summary.consumables?.length) {
+      const detail=group("Consumables issued",summary.consumables.length);
+      table(detail,["Description","Issued"],summary.consumables.map(t=>[t.name,fmt(t.quantity)]),[1]);
+      parent.append(detail);
     }
   }
   function activityTable(parent,days) {
@@ -887,16 +889,13 @@
         ["Tool issues",metric(ch.issues,tools),"issued"],
         ["Tool returns",metric(ch.returned,tools),"returned"],
         ...(!ch.return_patterns ? [["Same-day returns",sameDay]] : []),
-        ["Consumable units issued",metric(ch.consumable_units,gross),"issued"],
-        ["Consumable units returned",metric(ch.consumable_returns,cov.sales_asat),"returned"]
+        ["Consumable units issued",metric(ch.consumable_units,gross),"issued"]
       ];
       if(cov.rental_asat) pairs.push(["Assets on hire at "+when(cov.rental_asat)+" AEST",metric(ch.hire_count,cov.rental_asat),"issued"]);
       chapter.append(factList(pairs));
       window.MMGStoreStory.returnTiming(chapter, ch.return_patterns, personal, true);
-      if (gross && !cov.sales_asat) chapter.append(el("p","note","Transactions supply gross consumable issues. A dated Sales Stock export is needed to show consumable returns."));
       activityTable(chapter,days);
-      const consumables = (gross ? ch.consumables || [] : []).map(line=>({...line,returned:cov.sales_asat ? line.returned : null}));
-      itemMix(chapter,{equipment:tools ? ch.equipment : [],consumables});
+      itemMix(chapter,{equipment:tools ? ch.equipment : [],consumables:gross ? ch.consumables : []});
       recordedPeriod(chapter,cov);
     }
   }

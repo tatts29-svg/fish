@@ -1555,7 +1555,7 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
  #cu-report .btn,#cu-report summary{min-height:44px;align-content:center}
  #cu-summary{font-weight:650;margin-top:1rem}
  #cu-report summary{cursor:pointer;color:var(--ortx);font-weight:650;border-top:1px solid var(--line);margin-top:.7rem}
- #cu-report .tscroll table{min-width:50rem}
+ #cu-report .tscroll table{min-width:40rem}
  #cu-data td{font-variant-numeric:tabular-nums}
  #cu-data td small{display:block;color:var(--mu)}
  #cu-data td.cu-balance{font-weight:700}
@@ -1928,8 +1928,8 @@ __CONTACTS__
     <label>Category<select id="cn-category"><option value="">All categories</option></select></label>
     <label>Find a product<input id="cn-search" type="search" placeholder="Name, size, SKU, MMG code or bin" autocomplete="off"></label>
     <details class="catalogue-refine" id="cn-refine"><summary>Filters and order</summary><div class="catalogue-refine-fields">
-    <label>Stock filter<select id="cn-stock-state"><option value="">All products</option><option value="low">Below confirmed minimum</option><option value="zero">Zero on shelf</option><option value="unknown">Unknown shelf quantity</option><option value="issued">Issued this shutdown</option></select></label>
-    <label>Order within category<select id="cn-sort"><option value="name">Name A–Z</option><option value="issued">Most issued</option><option value="shelf">Lowest shelf quantity</option></select></label>
+    <label>Stock filter<select id="cn-stock-state"><option value="">All products</option><option value="low">Below confirmed minimum</option><option value="zero">No available stock</option><option value="unknown">Available stock unknown</option><option value="issued">Issued this shutdown</option></select></label>
+    <label>Order within category<select id="cn-sort"><option value="name">Name A–Z</option><option value="issued">Most issued</option><option value="shelf">Lowest available stock</option></select></label>
     <button class="btn ghost" id="cn-reset" type="button">Clear filters</button>
     </div></details>
   </div>
@@ -1966,7 +1966,7 @@ __CONTACTS__
   </details>
 </article>
 <div class="grid c2">
-<div class="card"><h3>On the shelf, by type</h3><div class="sub">Units in the store at the pull.</div><div id="cn-types" style="--nm:240px"></div></div>
+<div class="card"><h3>Available stock by type</h3><div class="sub">Units in the store at the pull.</div><div id="cn-types" style="--nm:240px"></div></div>
 <div class="card" id="drawcard"><h3>Drawn so far this shut</h3><div class="sub" id="draw-sub"></div>
 <div class="seg noprint" id="drawseg" style="margin-bottom:10px"><button data-k="types" class="on">By type</button><button data-k="lines">By line</button><button data-k="cos">By company</button></div>
 <div id="cn-draws" style="--nm:260px"></div></div>
@@ -1975,7 +1975,7 @@ __CONTACTS__
 <div class="sect noprint">Scan a consumable from the screen</div>
 <div class="card noprint" id="qrcard"><h3>QR codes for every line</h3><div class="sub">If a shelf label will not scan, scan the code here. Each one holds the line's SiteIQ barcode. Tap a code to make it big and see the stock.</div>
 <div class="tools"><input class="search" id="qr-q" aria-label="Search the consumables" placeholder="Search the consumables" autocomplete="off"></div><div class="qrgrid" id="qrgrid"></div><div class="foot" id="qr-foot"></div></div>
-<div class="sect noprint">Browse the consumables shelf</div>
+<div class="sect noprint">Browse consumables</div>
 <div class="card cb2 noprint" id="cb-cons" style="margin-top:16px"></div>
 </section>
 
@@ -2153,11 +2153,11 @@ __CONTACTS__
 <h3 id="gauge-colours-title">Gauge colours</h3>
 <dl>
 <div style="--swatch:var(--stock-fleet)"><dt>Blue · Fleet</dt><dd>Total tooling in the selected fleet.</dd></div>
-<div style="--swatch:var(--stock-available)"><dt>Green · Available</dt><dd>Tools available to hire and MMG consumables on the shelf.</dd></div>
+<div style="--swatch:var(--stock-available)"><dt>Green · Available</dt><dd>Tools available to hire and consumables available from the store.</dd></div>
 <div style="--swatch:var(--stock-issued)"><dt>Coates orange · Issued or on hire</dt><dd>Gear out with crews and gross consumable issues.</dd></div>
-<div style="--swatch:var(--stock-returned)"><dt>Teal · Returned or credited</dt><dd>Gear returned and consumable units credited back.</dd></div>
+<div style="--swatch:var(--stock-returned)"><dt>Teal · Gear returned</dt><dd>Hire gear checked back into the store.</dd></div>
 <div style="--swatch:var(--stock-peak)"><dt>Violet · Peak</dt><dd>The highest recorded demand.</dd></div>
-<div style="--swatch:var(--stock-net)"><dt>Rose · Net used</dt><dd>Consumable units issued less units credited back.</dd></div>
+<div style="--swatch:var(--stock-net)"><dt>Rose · Net used</dt><dd>Consumable usage after recorded credits.</dd></div>
 <div style="--swatch:var(--warn)"><dt>Amber · Follow-up</dt><dd>A count, stock level or due item needs checking.</dd></div>
 <div style="--swatch:var(--exception)"><dt>Coral · Exception</dt><dd>A confirmed difference or breach of a recorded limit.</dd></div>
 <div style="--swatch:var(--neutral-series)"><dt>Steel · Reference</dt><dd>An earlier period or a comparison series.</dd></div>
@@ -2336,7 +2336,7 @@ const measuredShelf=K.cons_lines>0&&shelfMissing===K.cons_lines?null:K.cons_unit
 const shelfCaption=shelfMissing?fmt(shelfMissing)+' stock lines have no usable balance':fmt(K.cons_lines)+' stock lines';
 const minCoverage=Number.isFinite(D.mm_lines)?D.mm_lines:0;
 const maxCoverage=Number.isFinite(D.max_lines)?D.max_lines:D.mm_lines;
-const minCoverageText=minCoverage?fmt(minCoverage)+' of '+fmt(K.cons_lines)+' stock lines have both a minimum and a known shelf quantity.':'No stock line has both a recorded minimum and a known shelf quantity.';
+const minCoverageText=minCoverage?fmt(minCoverage)+' of '+fmt(K.cons_lines)+' stock lines have both a minimum and a known available quantity.':'No stock line has both a recorded minimum and a known available quantity.';
 
 /* ---------- small builders ---------- */
 function horizontalStreams(){
@@ -2663,7 +2663,7 @@ const snapshotPhase={before_final_shifts:'Before the final shifts',final_day_shi
 {const day=D.job.day,days=D.job.days,p=D.asat.split(' '),today=new Date(+p[2],MON.indexOf(p[1]),+p[0]);
 $('#eyebrow').textContent=`${D.job.title} · November 2026 shut`;
 $('#h1').innerHTML=`<span class="gl">Tool store report</span> <span style="color:var(--mu);font-weight:600">· day ${day} of ${days}</span>`;
-$('#lead').innerHTML=`At the ${asatT} SiteIQ pull, <b>${fmt(K.on)} assets</b> were out with ${plural(K.companies,'company','companies')}. ${readyCoates==null?'':`<b>${fmt(readyCoates)} of ${fmt(K.coates)}</b> Coates assets were available for hire. `}${measuredShelf==null?'Shelf quantity is unavailable.':`<b>${fmt(measuredShelf)} consumable units</b> were recorded${shelfMissing?' on lines with known quantities':''}.`}`;
+$('#lead').innerHTML=`At the ${asatT} SiteIQ pull, <b>${fmt(K.on)} assets</b> were out with ${plural(K.companies,'company','companies')}. ${readyCoates==null?'':`<b>${fmt(readyCoates)} of ${fmt(K.coates)}</b> Coates assets were available for hire. `}${measuredShelf==null?'Available stock is unknown.':`<b>${fmt(measuredShelf)} consumable units</b> were recorded${shelfMissing?' on lines with known quantities':''}.`}`;
 const clock=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(asatT);
 const minuteOfDay=clock ? Number(clock[1])*60+Number(clock[2]) : null;
 if(mmgDugaldRiver){
@@ -2709,7 +2709,7 @@ const kp=[
 {n:K.on,l:'On hire now',s:`${plural(K.companies,'company','companies')} · ${plural(K.people,'person','people')}`,go:'onhire',hot:1,d:prev?dl(K.on,prev.on_hire):''},
 {n:K.issued_today,l:mmgDugaldRiver?'Assets last issued today':'Issued today',s:`${fmt(K.still_out_today)} still out · ${fmt(K.back_today)} already back`,go:'onhire',d:sameDay?dl(K.issued_today,prev.issued_today):''},
 {n:readyCoates??'—',l:'Coates tools available for hire',s:readyCoates==null?'Availability is unavailable for this pull':`of ${fmt(K.coates)} Coates assets on site`,go:'tooling',m:readyCoates!=null&&K.coates>0?readyCoates/K.coates:null},
-{n:measuredShelf,l:shelfMissing?'Confirmed consumable units':'Consumable units on the shelf',s:`${shelfCaption}${D.below.length?` · ${D.below.length} to top up`:''}`,go:'consumables'}];
+{n:measuredShelf,l:shelfMissing?'Confirmed consumable units':'Available consumable units',s:`${shelfCaption}${D.below.length?` · ${D.below.length} to top up`:''}`,go:'consumables'}];
 $('#kpis').innerHTML=kp.map(k=>`<button class="kpi${k.hot?' hot':''}" data-go="${k.go}"><span class="go">→</span><div class="l">${esc(k.l)}</div><div class="n">${Number.isFinite(k.n)?`<span data-n="${k.n}">${fmt(k.n)}</span>`:'—'}${k.d||''}</div><div class="s">${esc(k.s)}</div></button>`).join('');
 const fleetOverview=D.utilisation?.insights;
 if(mmgDugaldRiver&&fleetOverview?.total&&fleetOverview.owners){
@@ -3283,16 +3283,16 @@ function initConsumableUsage(report){
   const available=rows.filter(r=>Number.isFinite(r.available_for_mmg)&&r.available_for_mmg>0).length;
   const unknown=rows.filter(r=>!Number.isFinite(r.available_for_mmg)).length;
   const summary=`${stockFigure(available,'available',plural(available,'product'))} with stock available to hand back to MMG. ${plural(rows.length,'product')} on the register.`;
-  const notes='All available consumables belong to MMG. The available balance is separate from stock credited back and cannot confirm physical delivery.';
+  const notes='All available consumables belong to MMG. The balance shows stock available for handback. Physical delivery requires separate confirmation.';
   section.hidden=false;
   $('#cu-asat').textContent=status+' · '+source+' · '+issuedAt;
   $('#cu-summary').innerHTML=summary+(unknown?' '+plural(unknown,'product')+' without a recorded balance.':'');
   $('#cu-status').textContent=(isFinal?'':'Amounts may change with later exports before close-out. ')+notes;
   const emailBody=[report.project||'MMG Dugald River','Consumables usage and MMG handback',status+' · Stock snapshot '+issuedAt,
-    $('#cu-summary').textContent,notes,'The product report shows gross issues, recorded credits, net usage and the average gross issues per comparable prior shutdown.'].join('\n\n');
+    $('#cu-summary').textContent,notes,'The product report shows stock available to MMG, gross issued and net used. It also shows average issues for comparable prior shutdowns.'].join('\n\n');
   $('#cu-email').href='mailto:?subject='+encodeURIComponent('MMG Dugald River · '+status+' consumables usage and handback')+'&body='+encodeURIComponent(emailBody);
   $('#cu-email').title='Opens an email draft. Download the PDF or Excel file to attach it.';
-  $('#cu-reading').textContent='Gross issued less recorded credits gives net usage. Changed codes use matching product specifications and units. Earlier stock codes show the evidence for each match. A dash means unavailable.';
+  $('#cu-reading').textContent='Net used is gross issued less recorded credits. Changed codes use matching product specifications and units. Earlier stock codes show the evidence for each match. A dash means unavailable.';
   const periodLabels=new Map(history.map(h=>[h.id,h.label]));
   const matchLabel={description:'Exact description',equivalent:'Equivalent product specification',barcode:'Verified product barcode'};
   const hasEarlierCode=h=>h.source_sku && Object.hasOwn(matchLabel,h.match_method);
@@ -3308,7 +3308,7 @@ function initConsumableUsage(report){
   function showRows(){
     const query=$('#cu-q').value.trim().toLowerCase();
     const filtered=rows.filter(r=>[r.name,r.sku,...(r.history||[]).filter(hasEarlierCode).flatMap(h=>[h.source_sku,h.source_name])].join(' ').toLowerCase().includes(query));
-    $('#cu-data').innerHTML=filtered.length?`<table class="t"><thead><tr><th scope="col">Product / stock code</th><th scope="col">Source unit</th><th scope="col">Available to hand back to MMG</th><th scope="col">Gross issued</th><th scope="col">Credited / issued back</th><th scope="col">Net usage</th></tr></thead><tbody>${filtered.map(r=>`<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.sku||'')}</small>${earlierCodes(r)}</td><td>${esc(r.unit||'Not recorded')}</td><td class="cu-balance">${quantity(r.available_for_mmg,'available')}</td><td>${quantity(r.issued,'issued')}</td><td>${quantity(r.credited,'returned')}</td><td>${quantity(r.net,'net')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">'+(query?'No matching products.':'No product records available in this snapshot.')+'</p>';
+    $('#cu-data').innerHTML=filtered.length?`<table class="t"><thead><tr><th scope="col">Product / stock code</th><th scope="col">Source unit</th><th scope="col">Available to hand back to MMG</th><th scope="col">Gross issued</th><th scope="col">Net used</th></tr></thead><tbody>${filtered.map(r=>`<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.sku||'')}</small>${earlierCodes(r)}</td><td>${esc(r.unit||'Not recorded')}</td><td class="cu-balance">${quantity(r.available_for_mmg,'available')}</td><td>${quantity(r.issued,'issued')}</td><td>${quantity(r.net,'net')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">'+(query?'No matching products.':'No product records available in this snapshot.')+'</p>';
   }
   const pastIssues=report.product_sources||[];
   if(pastIssues.length){
@@ -3335,11 +3335,11 @@ function initConsumableUsage(report){
         ' · '+plural(shut.rows.reduce((sum,row)=>sum+row.issue_entries,0),'recorded issue'):'';
       $('#cu-past-summary').textContent=span+counts+' · '+plural(shut.rows.length,'product');
       $('#cu-past-source').textContent='SiteIQ '+labelFor(shut)+' · '+(shut.status==='complete'?'Complete shutdown':'Partial coverage')+'. '+
-        (isSales?'Net issued is gross issued less recorded credits.':'Transactions show gross issues by original stock code.')+
+        (isSales?'Net used is gross issued less recorded credits.':'Transactions show gross issues by original stock code.')+
         (sources.length>1?' The two sources overlap. Select one to view its figures.':'');
-      const headings=['Product','Original stock code','Gross issued',...(isSales?['Recorded credits','Net issued']:[]),'Source unit','Issue entries'];
+      const headings=['Product','Original stock code','Gross issued',...(isSales?['Net used']:[]),'Source unit','Issue entries'];
       const tableRows=products.map(row=>'<tr><th scope="row">'+esc(row.name)+'</th><td>'+esc(row.sku)+'</td><td>'+quantity(row.issued,'issued')+'</td>'+
-        (isSales?'<td>'+quantity(row.credited,'returned')+'</td><td>'+quantity(row.net,'net')+'</td>':'')+
+        (isSales?'<td>'+quantity(row.net,'net')+'</td>':'')+
         '<td>'+esc(row.unit||'Not recorded')+'</td><td>'+n(row.issue_entries)+'</td></tr>');
       $('#cu-past-rows').innerHTML=products.length?'<table class="t"><thead><tr>'+headings.map(h=>'<th scope="col">'+h+'</th>').join('')+
         '</tr></thead><tbody>'+tableRows.join('')+'</tbody></table>':'<p class="empty">No matching products.</p>';
@@ -3403,22 +3403,22 @@ if(register && !$('#cu-report').hidden){
   jump.onclick=()=>{const target=$('#cu-title');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'instant'})};
   $('#cn-lead').append(' · ',jump);
 }
-stats($('#cn-stats'),[[K.cons_lines,'Lines on the shelf'],[measuredShelf,shelfMissing?'Confirmed shelf units':'Units on the shelf',Number.isFinite(measuredShelf)?'stock-figure-available':''],[dr.units,'Units drawn this shut',Number.isFinite(dr.units)?'stock-figure-issued':''],[minCoverage?B.length:null,B.length==1?'Assessed line below minimum':'Assessed lines below minimum',B.length?'w':'']]);
+stats($('#cn-stats'),[[K.cons_lines,'Stock lines'],[measuredShelf,shelfMissing?'Confirmed available units':'Available stock',Number.isFinite(measuredShelf)?'stock-figure-available':''],[dr.units,'Units drawn this shut',Number.isFinite(dr.units)?'stock-figure-issued':''],[minCoverage?B.length:null,B.length==1?'Assessed line below minimum':'Assessed lines below minimum',B.length?'w':'']]);
 if(B.length){$('#below-h').textContent=`Top up first · ${plural(B.length,'line')} below minimum`;
 $('#below-sub').textContent=minCoverageText;
-const thresholds=`Across ${fmt(maxCoverage)} lines with a usable maximum, ${fmt(D.to_max)} additional units would reach those maximums. Bars compare the shelf quantity with the maximum. The mark shows the minimum.`;
+const thresholds=`Across ${fmt(maxCoverage)} lines with a usable maximum, ${fmt(D.to_max)} additional units would reach those maximums. Bars compare available stock with the maximum. The mark shows the minimum.`;
 const rows=B.map(b=>`<tr ${horizontalPercent(b.have,b.max)===null?'':'data-motion-gauge '}data-open="cl:${esc(b.line)}">
   <td><span class="below-line">${cpic(b.line)}<span>${esc(b.line)}</span></span></td>
   <td class="n">${stockFigure(b.have,'available',horizontalPercent(b.have,b.max)===null?b.have:gaugeDigits(b.have,fmt(b.have)))}</td><td class="n">${b.min}</td><td class="n">${b.max??'—'}</td>
   <td class="n">${b.max==null?'—':`<span class="pill w">+${fmt(b.max-b.have)}</span>`}</td>
   <td>${markedGauge(b.have,b.min,b.max)}</td>
   <td class="below-code">${esc((D.clines.find(l=>l.name==b.line)||{}).code||'')}</td><td>${qrb(b.line)}</td></tr>`).join('');
-$('#below').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Line</th><th class="n">On shelf</th><th class="n">Minimum</th><th class="n">Maximum</th><th class="n">To reach maximum</th><th>Shelf against maximum</th><th>${CLIENT} code</th><th>Scan</th></tr>${rows}</table></div><div class="foot">${esc(thresholds)} Daily draws from recent ${esc(CLIENT)} shutdowns set these thresholds. The minimum covers the busiest day seen or two days of use. The maximum covers seven counter days.</div>`}
+$('#below').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Line</th><th class="n">Available stock</th><th class="n">Minimum</th><th class="n">Maximum</th><th class="n">To reach maximum</th><th>Available stock against maximum</th><th>${CLIENT} code</th><th>Scan</th></tr>${rows}</table></div><div class="foot">${esc(thresholds)} Daily draws from recent ${esc(CLIENT)} shutdowns set these thresholds. The minimum covers the busiest day seen or two days of use. The maximum covers seven counter days.</div>`}
 else{$('#below-h').textContent=minCoverage?'No assessed stock line is below minimum':'Minimum comparison unavailable';$('#below-sub').textContent=minCoverageText;$('#below').remove()}
 {const cs=D.cat.cons.slice().sort((a,b)=>b.n-a.n);
 const partial=cs.some(c=>c.unknown),max=partial?null:(cs[0]?.n??0);
 const scale=partial?'Some stock lines are missing a balance. Gauges will show the comparison once quantities are complete.':
-  max>0?`All gauges run from 0 to ${fmt(max)} units, the largest category in this pull.`:'No positive shelf quantities in these categories.';
+  max>0?`All gauges run from 0 to ${fmt(max)} units, the largest category in this pull.`:'These categories have no positive available stock balances.';
 $('#cn-types').innerHTML=cs.length?`<p class="bar-scale">${scale}</p><div class="cyls">${cs.slice(0,6).map((c,index)=>cyl({name:c.name,n:c.n,val:catalogueQuantity(c),open:'ct:'+c.name},{max,index})).join('')}</div><div id="cn-rest" class="neu" style="margin-top:14px"></div>`:'<div class="empty">No consumable categories are recorded in this pull.</div>';
 if(cs.length>6)bars($('#cn-rest'),cs.slice(6).map(c=>({name:c.name,n:c.n,v:catalogueQuantity(c),open:'ct:'+c.name})),{max})}
 if(dr.n){$('#draw-sub').textContent=`${fmt(dr.units)} units in ${dr.n} issues to ${dr.people} people. Each gauge shows the share of all units drawn.`;
@@ -3431,7 +3431,7 @@ else{$('#drawseg').remove();$('#draw-sub').textContent='';$('#cn-draws').innerHT
 {const P=D.clines.filter(l=>l.peak).sort((a,b)=>b.avgpeak-a.avgpeak||b.peak-a.peak);
 if(P.length){const mx=Math.max(...P.map(l=>l.peak));let all=STATIC?0:0;
 $('#peak-sub').textContent=`For each line: what a normal day uses, what its busiest day usually reaches, the single busiest day on record and the most drawn in one shut. The fill shows the usual busiest day. The mark shows the record. Every gauge runs from 0 to ${fmt(mx)} units.`;
-const draw=()=>{const rows=all?P:P.slice(0,12);$('#peaks').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Line</th><th class="n">Average a day</th><th class="n">Usual busiest day</th><th class="n">Busiest day on record</th><th style="width:22%"></th><th class="n">Most in one shut</th><th class="n">On shelf now</th></tr>${rows.map(l=>`<tr data-motion-gauge data-open="cl:${esc(l.name)}"><td><span style="display:flex;align-items:center;gap:10px">${cpic(l.name)}<span>${esc(l.name)}</span></span></td><td class="n" style="font-weight:400;color:var(--mu)">${l.pd??'–'}</td><td class="n">${stockFigure(l.avgpeak,'peak',gaugeDigits(l.avgpeak,fmt(l.avgpeak)))}</td><td class="n">${stockFigure(l.peak,'peak')}</td><td>${markedGauge(l.avgpeak,l.peak,mx)}</td><td class="n">${stockFigure(l.most,'peak',fmt(l.most))}</td><td class="n">${l.have!=null&&l.have<l.peak?`<span class="pill w" data-tip="Less on the shelf than the busiest day on record">${stockFigure(l.have,'available',shelfLabel(l))}</span>`:stockFigure(l.have,'available',shelfLabel(l))}</td></tr>`).join('')}</table></div>${P.length>12&&!STATIC?`<button class="more noprint">${all?'Show the top 12':'Show all '+P.length+' lines'}</button>`:''}`;
+const draw=()=>{const rows=all?P:P.slice(0,12);$('#peaks').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Line</th><th class="n">Average a day</th><th class="n">Usual busiest day</th><th class="n">Busiest day on record</th><th style="width:22%"></th><th class="n">Most in one shut</th><th class="n">Available stock</th></tr>${rows.map(l=>`<tr data-motion-gauge data-open="cl:${esc(l.name)}"><td><span style="display:flex;align-items:center;gap:10px">${cpic(l.name)}<span>${esc(l.name)}</span></span></td><td class="n" style="font-weight:400;color:var(--mu)">${l.pd??'–'}</td><td class="n">${stockFigure(l.avgpeak,'peak',gaugeDigits(l.avgpeak,fmt(l.avgpeak)))}</td><td class="n">${stockFigure(l.peak,'peak')}</td><td>${markedGauge(l.avgpeak,l.peak,mx)}</td><td class="n">${stockFigure(l.most,'peak',fmt(l.most))}</td><td class="n">${l.have!=null&&l.have<l.peak?`<span class="pill w" data-tip="Available stock is below the busiest day on record">${stockFigure(l.have,'available',shelfLabel(l))}</span>`:stockFigure(l.have,'available',shelfLabel(l))}</td></tr>`).join('')}</table></div>${P.length>12&&!STATIC?`<button class="more noprint">${all?'Show the top 12':'Show all '+P.length+' lines'}</button>`:''}`;
 const m=$('#peaks .more');if(m)m.onclick=()=>{all=!all;draw();$('#peaks').classList.add('now')}};draw()}
 else $('#peakcard').remove()}
 }
@@ -3452,7 +3452,7 @@ c.kinds.map((k,ki)=>`<div class="krow" style="--i:${Math.min(ki,20)}" data-open=
 $$('.cbi',el).forEach(b=>b.onclick=()=>{open=+b.dataset.i;$$('.cbi',el).forEach(x=>x.classList.toggle('on',x===b));panel()});panel()}
 function initQrGrid(){const L=D.clines.filter(l=>l.qr),g=$('#qrgrid');if(!L.length)$('#qrcard').remove();else{
 const drawQ=()=>{const q=$('#qr-q').value.trim().toUpperCase(),rs=L.filter(l=>!q||(l.name+' '+l.type+' '+(l.code||'')+' '+l.bar).toUpperCase().includes(q));
-g.innerHTML=rs.map(l=>`<button class="qrt" type="button" data-qr-index="${D.clines.indexOf(l)}"><span class="q">${qrsvg(l.qr,62)}</span><span><b>${esc(l.name)}</b><small${l.have!=null&&l.min!=null&&l.have<l.min?' class="w"':''}>${stockFigure(l.have,'available',shelfLabel(l))} on the shelf${l.have!=null&&l.min!=null&&l.have<l.min?' · top up':''}</small></span></button>`).join('')||'<div class="empty">No consumable matches that.</div>';
+g.innerHTML=rs.map(l=>`<button class="qrt" type="button" data-qr-index="${D.clines.indexOf(l)}"><span class="q">${qrsvg(l.qr,62)}</span><span><b>${esc(l.name)}</b><small${l.have!=null&&l.min!=null&&l.have<l.min?' class="w"':''}>${stockFigure(l.have,'available',shelfLabel(l))} available${l.have!=null&&l.min!=null&&l.have<l.min?' · top up':''}</small></span></button>`).join('')||'<div class="empty">No consumable matches that.</div>';
 $('#qr-foot').textContent=`${rs.length} of ${L.length} lines. The code is the line's SiteIQ barcode.`};$('#qr-q').oninput=drawQ;drawQ()}}
 // The printable report and barcode overlay are full-screen dialogs that can
 // also be opened from a detail drawer. Restore the exact previous inert state.
@@ -3495,8 +3495,8 @@ big.onclick=e=>{if(e.target===big||e.target.closest('.x'))modal.close()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-qr],[data-qr-index]');if(!b)return;e.preventDefault();e.stopPropagation();const l=b.dataset.qrIndex!==undefined?D.clines[Number(b.dataset.qrIndex)]:D.clines.find(x=>x.name===b.dataset.qr);if(!l?.qr)return;
 const low=l.have!=null&&l.min!=null&&l.have<l.min,left=l.have!=null&&l.pd>0?Math.floor(l.have/l.pd):null;
 big.innerHTML=`<div class="qrp"><div class="q">${qrsvg(l.qr,340)}</div><h3 id="qr-item-name">${esc(l.name)}</h3><div class="cd">SiteIQ barcode <b>${esc(l.bar)}</b> · SKU ${esc(l.sku)}${l.code?` · ${CLIENT} code ${esc(l.code)}`:''}</div>
-<div class="qrn"><div class="${low?'hot':''}"><b>${stockFigure(l.have,'available',shelfLabel(l))}</b><span>On the shelf${low?' · top up':''}</span></div><div><b>${l.min??'–'}</b><span>Minimum</span></div><div><b>${l.max??'–'}</b><span>Maximum</span></div></div>
-${left!=null?`<div class="qre"><b>Estimate:</b> about ${l.pd} used a day, so roughly ${left} ${left==1?'day':'days'} of stock on the shelf.<small>A guide only, from what past shuts used a day. Stock is as at the SiteIQ sales stock pull of ${esc(salesStockPull(D.sales_asat))}.</small></div>`:`<div class="qre">A stock-days estimate needs a recorded shelf balance and a positive historical daily usage rate.<small>Stock is as at the SiteIQ sales stock pull of ${esc(salesStockPull(D.sales_asat))}.</small></div>`}
+<div class="qrn"><div class="${low?'hot':''}"><b>${stockFigure(l.have,'available',shelfLabel(l))}</b><span>Available stock${low?' · top up':''}</span></div><div><b>${l.min??'–'}</b><span>Minimum</span></div><div><b>${l.max??'–'}</b><span>Maximum</span></div></div>
+${left!=null?`<div class="qre"><b>Estimate:</b> about ${l.pd} used a day, so roughly ${left} ${left==1?'day':'days'} of stock available.<small>A guide only, from what past shuts used a day. Stock is as at the SiteIQ sales stock pull of ${esc(salesStockPull(D.sales_asat))}.</small></div>`:`<div class="qre">A stock-days estimate needs a recorded available balance and a positive historical daily usage rate.<small>Stock is as at the SiteIQ sales stock pull of ${esc(salesStockPull(D.sales_asat))}.</small></div>`}
 <button class="x" type="button">Close</button></div>`;modal.open(b,big.querySelector('.x'))},true)}
 
 
@@ -3600,7 +3600,7 @@ $('#defs').innerHTML=[
 ['Utilisation',`Items out with crews as a share of the items of that kind in the store, at the time of the pull. "Busiest seen" is the most of that tool ever out at once at ${CLIENT}.`],
 ['Tool names','Tools are named the Coates way: what it is, then its type, size and drive. The product variant is unchanged and ties each tool back to SiteIQ.'],
 ['Categories and sizes','Each item is placed in a category, grouped by kind, and its sizes are listed smallest to largest. A green dot marks a size with items out now.'],
-['Consumable units',`Units on the shelf across ${CLIENT}'s consumable lines, from SiteIQ sales stock.`],
+['Consumable units',`Units available across ${CLIENT}'s consumable lines, from SiteIQ sales stock.`],
 ...(D.shift_movements?[['Counter transactions','Shift totals include one movement per tool issued or returned, plus one issue per distinct outgoing SiteIQ transaction ID in the Consumable category. For example, 20 grinding discs on one issue count as one transaction and 20 units.']]:[]),
 ['Minimum and maximum',`Set per line from what recent ${CLIENT} shuts drew per day: the minimum is the busiest day seen or two days' use; the maximum is seven counter days.`],
 ['Busiest days on past shuts',`For each consumable line, the usual busiest day is the average of the busiest day in each past shut that drew it. The busiest day on record is the single highest day. Most in one shut is the highest total drawn across one shut's days on file.`],
@@ -3753,16 +3753,16 @@ t(k){const t=D.tools[k];if(!t)return '<div class="dh"><h3>No record</h3></div>';
  (rs.length?`<h5>Who has them</h5>`+tbl(['Person','Company','Asset number',issuedLabel],rs.map(r=>`<tr data-open="p:${esc(r.pk)}"><td data-label="Person"><button type="button" class="holder-link" data-open="p:${esc(r.pk)}">${esc(r.who)}</button></td><td data-label="Company">${esc(r.co)}</td><td data-label="Asset number">${esc(r.item||'—')}</td><td data-label="${issuedLabel}">${esc([r.date,r.time].filter(Boolean).join(' ')||'—')}<small class="holder-age">${esc(days(r))}</small></td></tr>`),'stock-holders'):'')},
 k(a){const [m,ci,ki]=a.split(':'),k=D.cat[m][+ci].kinds[+ki],rs=D.onhire.filter(r=>k.d&&k.d.includes(r.dk));
  return `<div class="dh">${m==='tools'?detailPhoto('tools',k.pic,k.name):''}<div><h3>${esc(k.name)}</h3><div class="ssub">${esc(D.cat[m][+ci].name)} · ${fmt(k.n)} ${m=='tools'?'items':'units'}</div>${tgc(m=='tools'&&(k.d||[]).some(d=>D.tools[d]&&D.tools[d].tag))}</div></div>`+
- `<h5>Sizes, smallest to largest</h5>`+tbl(['Size',m=='tools'?'<span style="float:right">Total on site</span>':'<span style="float:right">On the shelf</span>'].concat(m=='tools'?['<span style="float:right">Out now</span>']:[]),k.sizes.map(z=>`<tr><td>${esc(z.s||'One size')}</td><td class="n">${stockFigure(z.n,m==='tools'?'fleet':'available')}</td>${m=='tools'?`<td class="n">${stockFigure(z.o,'issued',z.o||'')}</td>`:''}</tr>`))+
+ `<h5>Sizes, smallest to largest</h5>`+tbl(['Size',m=='tools'?'<span style="float:right">Total on site</span>':'<span style="float:right">Available stock</span>'].concat(m=='tools'?['<span style="float:right">Out now</span>']:[]),k.sizes.map(z=>`<tr><td>${esc(z.s||'One size')}</td><td class="n">${stockFigure(z.n,m==='tools'?'fleet':'available')}</td>${m=='tools'?`<td class="n">${stockFigure(z.o,'issued',z.o||'')}</td>`:''}</tr>`))+
  (rs.length?`<h5>Who has them</h5>`+tbl(['Person','Item','Item number','Hired · days on hire'],rs.map(r=>ohRow(r,1))):'')},
 ct(n){const ls=D.clines.filter(l=>l.type==n||l.word==n);
- return `<div class="dh"><div><h3>${esc(n)}</h3><div class="ssub">${plural(ls.length,'line')} · ${ls.some(l=>l.have!=null)?fmt(ls.reduce((a,l)=>a+(l.have??0),0))+' confirmed shelf units':'No quantities recorded'}${ls.some(l=>l.have==null)?' · '+fmt(ls.filter(l=>l.have==null).length)+' unknown balances':''}</div></div></div><div style="height:10px"></div>`+
- tbl(['Scan','Line',CLIENT+' code','On shelf','Min','Max','Used a day',''],ls.map(l=>`<tr data-open="cl:${esc(l.name)}"><td>${qrb(l.name)}</td><td>${esc(l.name)}</td><td style="color:var(--mu)">${esc(l.code||'')}</td><td class="n">${stockFigure(l.have,'available',shelfLabel(l))}</td><td class="n">${l.min??'–'}</td><td class="n">${l.max??'–'}</td><td class="n">${l.pd??'–'}</td><td>${l.have!=null&&l.min!=null&&l.have<l.min?'<span class="pill w">Top up</span>':''}</td></tr>`))},
+ return `<div class="dh"><div><h3>${esc(n)}</h3><div class="ssub">${plural(ls.length,'line')} · ${ls.some(l=>l.have!=null)?fmt(ls.reduce((a,l)=>a+(l.have??0),0))+' confirmed available units':'No quantities recorded'}${ls.some(l=>l.have==null)?' · '+fmt(ls.filter(l=>l.have==null).length)+' unknown balances':''}</div></div></div><div style="height:10px"></div>`+
+ tbl(['Scan','Line',CLIENT+' code','Available stock','Min','Max','Used a day',''],ls.map(l=>`<tr data-open="cl:${esc(l.name)}"><td>${qrb(l.name)}</td><td>${esc(l.name)}</td><td style="color:var(--mu)">${esc(l.code||'')}</td><td class="n">${stockFigure(l.have,'available',shelfLabel(l))}</td><td class="n">${l.min??'–'}</td><td class="n">${l.max??'–'}</td><td class="n">${l.pd??'–'}</td><td>${l.have!=null&&l.min!=null&&l.have<l.min?'<span class="pill w">Top up</span>':''}</td></tr>`))},
 stockline(i){const l=D.clines[Number(i)];return this.cl(l?.name,l)},
 cl(n,line){const l=line||D.clines.find(x=>x.name==n);if(!l)return '<div class="dh"><h3>No record</h3></div>';const sameName=D.clines.filter(x=>x.name===n);
  const uniqueProduct=sameName.length===1 || (l.sku && sameName.every(x=>x.sku===l.sku));
  const who=uniqueProduct ? Object.entries(D.draws.by).filter(([,a])=>a.some(x=>x.name===n)) : [];
- return `<div class="dh">${detailPhoto('cons',l.cp,l.name)}<div><h3>${esc(l.name)}</h3><div class="ssub"><span class="lk" data-open="ct:${esc(l.type)}">${esc(l.type)}</span>${l.code?` · ${CLIENT} code ${esc(l.code)}`:''}${l.bin?` · ${CLIENT} bin ${esc(l.bin)}`:''}</div></div>${l.qr?`<button class="qrb" type="button" data-qr-index="${D.clines.indexOf(l)}" style="margin-left:auto;padding:5px" data-tip="Tap to make it big">${qrsvg(l.qr,74)}</button>`:''}</div>`+stat([[stockFigure(l.have,'available',shelfLabel(l)),'On the shelf'],[l.min??'–','Minimum'],[l.max??'–','Maximum'],[l.pd??'–','Used a day']])+(l.peak?stat([[stockFigure(l.avgpeak,'peak'),'Usual busiest day'],[stockFigure(l.peak,'peak'),'Busiest day on record'],[stockFigure(l.most,'peak',fmt(l.most)),'Most in one shut'],[l.have==null?'—':l.have<l.peak?'Short':'Covered','Shelf against busiest day']]):'')+
+ return `<div class="dh">${detailPhoto('cons',l.cp,l.name)}<div><h3>${esc(l.name)}</h3><div class="ssub"><span class="lk" data-open="ct:${esc(l.type)}">${esc(l.type)}</span>${l.code?` · ${CLIENT} code ${esc(l.code)}`:''}${l.bin?` · ${CLIENT} bin ${esc(l.bin)}`:''}</div></div>${l.qr?`<button class="qrb" type="button" data-qr-index="${D.clines.indexOf(l)}" style="margin-left:auto;padding:5px" data-tip="Tap to make it big">${qrsvg(l.qr,74)}</button>`:''}</div>`+stat([[stockFigure(l.have,'available',shelfLabel(l)),'Available stock'],[l.min??'–','Minimum'],[l.max??'–','Maximum'],[l.pd??'–','Used a day']])+(l.peak?stat([[stockFigure(l.avgpeak,'peak'),'Usual busiest day'],[stockFigure(l.peak,'peak'),'Busiest day on record'],[stockFigure(l.most,'peak',fmt(l.most)),'Most in one shut'],[l.have==null?'—':l.have<l.peak?'Short':'Covered','Stock against busiest day']]):'')+
  (l.have!=null&&l.min!=null&&l.have<l.min?`<div class="note w"><b>Below minimum.</b> ${fmt(l.min-l.have)} more brings it to the minimum.${l.max==null?'':' To reach maximum: '+fmt(l.max-l.have)+'.'}</div>`:l.have!=null&&l.pd>0?`<div class="note g"><b>About ${Math.floor(l.have/l.pd)} days of stock</b> at the usual rate.</div>`:'')+
  (who.length?`<h5>Drawn this shut by</h5><div class="chips">${who.map(([k,a])=>`<span class="chip" data-open="p:${esc(k)}"><b>${stockFigure(a.find(x=>x.name==n).n,'issued')}</b>${esc((PB[k]||{name:k}).name)}</span>`).join('')}</div>`:'')}};
 {const dr=$('#drawer'),sc=$('#scrim'),body=$('#dbody');let stack=[],opener=null;
@@ -4030,7 +4030,7 @@ const quantity=v=>Number.isFinite(v)?fmt(v):'—';
 Object.entries(D.tools).forEach(([k,t])=>add('Tools',t.name,`${quantity(t.on)} on hire · ${quantity(t.site)} on site`,'t:'+k,[k,t.var,t.own,t.tag?'test tag':''].join(' '),()=>pic(t.pic,t.name),{value:t.available,label:'available'}));
 D.clines.forEach((l,i)=>{
  const sds=sdsRecords.find(r=>r.name===l.name && (r.owner||'')===(l.owner||'') && (r.code?r.code===l.code:l.sku&&r.sku===l.sku));
- add('Consumables',l.name,l.code?CLIENT+' code '+l.code:l.type||'Consumable','stockline:'+i,[l.type,l.code,l.sku,l.bar].join(' '),()=>cpic(l.name,'',l),{value:l.have,label:'on shelf'},sds)
+ add('Consumables',l.name,l.code?CLIENT+' code '+l.code:l.type||'Consumable','stockline:'+i,[l.type,l.code,l.sku,l.bar].join(' '),()=>cpic(l.name,'',l),{value:l.have,label:'available'},sds)
 });
 const who={};D.onhire.forEach(r=>who[r.item]=r);(D.assets||[]).forEach(a=>{const t=D.tools[a.dk],r=who[a.i];if(t)add('Item numbers',a.i,`${t.name} · ${r?'out with '+r.who+', '+r.co:(a.status||'Status unknown')}`,'t:'+a.dk,a.b+' '+(r?r.who+' '+r.co:''),()=>pic(t.pic,t.name))});
 D.onhire.forEach(r=>add('On hire now',r.desc,`${r.who}, ${r.co} · ${r.item} · ${days(r)}`,'p:'+r.pk,[r.who,r.co,r.item].join(' '),()=>pic((D.tools[r.dk]||{}).pic,r.desc)));

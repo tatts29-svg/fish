@@ -29,17 +29,14 @@ QUANTITY_ROLES = {
     "Average issued per prior shut": "issued",
     "Avg issued / prior shut": "issued",
     "Credited / issued back": "returned",
-    "Net usage": "net",
+    "Net used": "net",
     "Net issued": "net",
 }
 CURRENT_NOTE = (
     "All available consumable stock belongs to MMG. The handback column shows stock available "
     "at the SiteIQ sales stock snapshot. Physical delivery to MMG requires separate confirmation."
 )
-MOVEMENTS_NOTE = (
-    "Gross issued counts recorded issues. Credited counts recorded stock issued back. "
-    "Net usage is gross issued less credited. Available stock already reflects the stock balance."
-)
+MOVEMENTS_NOTE = "Net used is gross issued less recorded credits."
 HISTORY_NOTE = (
     "Average issued is the mean gross quantity per comparable, complete prior shutdown for that "
     "product and recorded unit. The number of qualifying shutdowns is shown beside each average."
@@ -178,7 +175,7 @@ def write_excel(path, data):
         sheet.print_area = f"A1:{get_column_letter(len(headings))}{last}"
 
     label = f"{data.get('project') or 'MMG Dugald River'} · {issue_status(data)} · {data.get('source') or 'SiteIQ SALES_STOCK'} · {snapshot(data.get('as_at'))}"
-    banner(ws, 9, TITLE, label)
+    banner(ws, 8, TITLE, label)
     for at, note in enumerate(
         [
             CURRENT_NOTE,
@@ -188,7 +185,7 @@ def write_excel(path, data):
         ],
         3,
     ):
-        line(ws, at, note, 9)
+        line(ws, at, note, 8)
     grid(
         ws,
         7,
@@ -198,12 +195,11 @@ def write_excel(path, data):
             "Source unit",
             BALANCE,
             "Gross issued",
-            "Credited / issued back",
-            "Net usage",
+            "Net used",
             "Average issued per prior shut",
             "Qualifying prior shuts",
         ],
-        [39, 22, 17, 23, 16, 20, 16, 23, 17],
+        [45, 22, 17, 23, 16, 16, 23, 17],
         (
             (
                 r["name"],
@@ -211,19 +207,18 @@ def write_excel(path, data):
                 recorded_unit(r),
                 r.get("available_for_mmg"),
                 r.get("issued"),
-                r.get("credited"),
                 r.get("net"),
                 r.get("average_issued"),
                 r.get("average_shuts"),
             )
             for r in rows
         ),
-        (8,),
+        (7,),
     )
     ws.freeze_panes = "D8"
     if not rows:
-        line(ws, 8, "No product records available in this snapshot.", 9)
-        ws.print_area = "A1:I8"
+        line(ws, 8, "No product records available in this snapshot.", 8)
+        ws.print_area = "A1:H8"
 
     hist = wb.create_sheet("Historical issues")
     banner(hist, 10, "Historical issues by product", label)
@@ -268,7 +263,7 @@ def write_excel(path, data):
     product_sources = [s for s in data.get("product_sources", []) if s.get("rows")]
     if product_sources:
         original = wb.create_sheet("Original stock codes")
-        banner(original, 11, "Historical issues by original stock code", label)
+        banner(original, 11, "SiteIQ source audit by original stock code", label)
         line(original, 3, "Filter by shutdown and source before comparing quantities. Sales Stock and Transactions can cover the same issues. Blank fields indicate unavailable evidence.", 11)
         grid(
             original,
@@ -497,8 +492,7 @@ def write_pdf(path, data, logo=None):
         columns = [
             ("available_for_mmg", BALANCE),
             ("issued", "Gross issued"),
-            ("credited", "Credited / issued back"),
-            ("net", "Net usage"),
+            ("net", "Net used"),
             ("average_issued", "Avg issued / prior shut"),
             ("average_shuts", "Qualifying shuts"),
         ]
@@ -523,9 +517,9 @@ def write_pdf(path, data, logo=None):
             *(title for _, title in columns),
         ]
         widths = (
-            [0.295, 0.093, 0.119, 0.095, 0.107, 0.084, 0.113, 0.094]
+            [0.35, 0.097, 0.135, 0.093, 0.083, 0.135, 0.107]
             if has_units
-            else [0.335, 0.153, 0.10, 0.107, 0.084, 0.124, 0.097]
+            else [0.39, 0.155, 0.104, 0.095, 0.145, 0.111]
         )
         quantities = table(labels, records, widths)
         handback = labels.index(BALANCE)

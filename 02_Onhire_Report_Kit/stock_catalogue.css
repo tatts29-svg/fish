@@ -80,7 +80,6 @@ h3.catalogue-family-head, .catalogue-family-head h3 { border-left: .2rem solid v
 .catalogue-reading[data-measure="available"] { --series:var(--stock-available); }
 .catalogue-reading:is([data-measure="on"],[data-measure="issued"]) { --series:var(--stock-issued); }
 .catalogue-reading[data-measure="peak"] { --series:var(--stock-peak); }
-.catalogue-reading[data-measure="credited"] { --series:var(--stock-returned); }
 .catalogue-reading[data-measure="net"] { --series:var(--stock-net); }
 .catalogue-owner-counts .catalogue-reading {
   grid-template-areas:"label" "count" "gauge"; gap:.1rem;
@@ -182,7 +181,6 @@ summary.catalogue-history-summary::-webkit-details-marker { display:none; }
 .catalogue-product-history thead th { color:var(--mu); font-size:.72rem; font-weight:600; }
 .catalogue-product-history tbody th { font-weight:540; }
 .catalogue-product-history [data-metric="issued"] { color:var(--stock-issued); }
-.catalogue-product-history [data-metric="credited"] { color:var(--stock-returned); }
 .catalogue-product-history [data-metric="net"] { color:var(--stock-net); font-weight:680; }
 @media (prefers-reduced-motion:no-preference) {
   .catalogue-history-summary i { transition:transform .16s ease; }

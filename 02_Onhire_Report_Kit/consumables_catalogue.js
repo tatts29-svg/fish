@@ -6,7 +6,13 @@ window.MMGConsumablesCatalogue = (() => {
   const amount = v => Number.isFinite(v) ? number.format(v) : 'Unknown';
   const normal = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('en-AU');
   const pageSize = 12;
-  const measures = [['available','MMG shelf'],['issued','Issued'],['credited','Credited back'],['net','Net used']];
+  const measures = [['available','Available stock'],['issued','Issued'],['net','Net used']];
+
+  function hasNetReturns(record) {
+    return !['issued','credited','net'].some(key=>record.unknown?.[key]>0) &&
+      Number.isFinite(record.net) && record.net<0 && Number.isFinite(record.issued) && record.issued>=0 &&
+      Number.isFinite(record.credited) && record.credited>record.issued;
+  }
 
   function stockReadings(record) {
     const known = measures.map(([key])=>record[key]).filter(Number.isFinite);
@@ -23,11 +29,8 @@ window.MMGConsumablesCatalogue = (() => {
     }).join('');
     let note='';
     if(known.some(v=>v<0)) {
-      const netCredit=!['issued','credited','net'].some(key=>record.unknown?.[key]>0) &&
-        Number.isFinite(record.net) && record.net<0 && Number.isFinite(record.issued) &&
-        Number.isFinite(record.credited) && record.credited>record.issued;
-      note='<small class="catalogue-reading-note">'+(netCredit?'Credits exceed issues. ':'')+
-        'Negative quantities fill from right to left.</small>';
+      note='<small class="catalogue-reading-note">'+(hasNetReturns(record)?'Net returns for this period.':
+        'Negative quantities fill from right to left.')+'</small>';
     }
     return `<div class="catalogue-readings catalogue-demand catalogue-consumable-readings" data-scale="${scale}" data-motion-gauge role="group" aria-label="${esc(scaleLabel)}">${rows}${note}</div>`;
   }
@@ -113,7 +116,7 @@ window.MMGConsumablesCatalogue = (() => {
       }
       if (readings.length) {
         const overlap=readings.length>1 ? ' Sources shown separately.' : '';
-        return readings.join(' ')+overlap+' Final balances and credits unconfirmed.';
+        return readings.join(' ')+overlap+' Final net usage unconfirmed.';
       }
     }
     if (sources.some(s=>s.status==='partial' && s.source?.startsWith('SiteIQ SALES_STOCK'))) return 'Partial Sales Stock export';
@@ -240,11 +243,12 @@ window.MMGConsumablesCatalogue = (() => {
       if(!p.past.length)return '<div class="catalogue-product-history catalogue-history-summary"><span>'+label+'</span>'+benchmark+'</div>';
       const coverage=hasAverage?p.netShuts+' completed '+(p.netShuts===1?'shutdown':'shutdowns'):'Past shutdowns';
       const rows=p.past.map(r=>'<tr data-period="'+esc(r.id)+'"><th scope="row">'+esc(r.label)+'</th>'+
-        ['issued','credited','net'].map(k=>'<td data-metric="'+k+'">'+(Number.isFinite(r[k])?amount(r[k]):'—')+'</td>').join('')+'</tr>').join('');
+        '<td data-metric="issued">'+amount(r.issued)+'</td><td data-metric="net">'+
+        (Number.isFinite(r.net)?amount(r.net):'—')+(hasNetReturns(r)?' <small>net returns</small>':'')+'</td></tr>').join('');
       const accessible=label+' for '+p.name+(hasAverage?', '+average+' '+unit+' across '+coverage:'');
       return '<details class="catalogue-product-history"><summary class="catalogue-history-summary" aria-label="'+esc(accessible)+'"><span class="catalogue-history-caption">'+label+
         '<small>'+coverage+'</small></span>'+benchmark+'<i aria-hidden="true"></i></summary><table data-product-history aria-label="Past shutdown usage for '+
-        esc(p.name)+'"><thead><tr><th scope="col">Shutdown</th><th scope="col">Issued</th><th scope="col">Credited</th><th scope="col">Net used</th></tr></thead><tbody>'+
+        esc(p.name)+'"><thead><tr><th scope="col">Shutdown</th><th scope="col">Issued</th><th scope="col">Net used</th></tr></thead><tbody>'+
         rows+'</tbody></table></details>';
     }
 
@@ -254,7 +258,8 @@ window.MMGConsumablesCatalogue = (() => {
       const stockStatus = p.low ? `<span class="pill w catalogue-stock-flag">Top up ${amount(p.min-p.available)} · minimum ${amount(p.min)}</span>` : '';
       const bins = p.lines.length>1 ? `<details class="catalogue-product-lines"><summary>View ${p.lines.length} stock lines</summary>${p.lines.map(i=>{
         const l=data.clines[i];
-        return `<button class="btn ghost" type="button" data-open="stockline:${i}">${esc(l.bin || l.storage_location || l.name || 'Stock line')} · ${amount(l.have)} on shelf</button>`;
+        const available=Number.isFinite(l.have)?amount(l.have)+' available':'Available stock unknown';
+        return `<button class="btn ghost" type="button" data-open="stockline:${i}">${esc(l.bin || l.storage_location || l.name || 'Stock line')} · ${available}</button>`;
       }).join('')}</details>` : '';
       const sds = p.sds ? `<a class="catalogue-sds" href="${esc(p.sds.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open safety data sheet for ${esc(p.name)}">Safety data sheet ↗</a>` : '';
       return `<article class="catalogue-product" data-sku="${esc(p.sku || '')}">${p.photo ? `<div class="catalogue-product-photo"><img src="${esc(p.photo)}" alt="" loading="lazy" decoding="async" width="72" height="72"></div>` : ''}<div class="catalogue-product-copy"><strong>${title}</strong>${identifiers?`<small>${esc(identifiers)}</small>`:''}${stockStatus}${bins}${sds}</div>${stockReadings(p)}${productHistory(p)}</article>`;
@@ -264,8 +269,8 @@ window.MMGConsumablesCatalogue = (() => {
       let shelf='';
       if (family) {
         const missing=family.unknown?.available || 0;
-        shelf = family.mixed_units ? 'Mixed units' : missing>=family.products ? 'Shelf quantity unknown' : Number.isFinite(family.available) ?
-          amount(family.available)+(missing?' confirmed on shelf · '+missing+' unknown':' on shelf') : '';
+        shelf = family.mixed_units ? 'Mixed units' : missing>=family.products ? 'Available stock unknown' : Number.isFinite(family.available) ?
+          amount(family.available)+(missing?' confirmed available · '+missing+' unknown':' available') : '';
       }
       const count=categoryCounts.get(name);
       const totals=family ? (family.by_unit || [family]).map(u=>

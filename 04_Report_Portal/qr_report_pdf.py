@@ -405,9 +405,9 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             sales = bool(source.get("sales_asat") and day <= source["sales_asat"][:10])
             gross = sales or bool(tools and source.get("consumable_issues_asat") and day <= source["consumable_issues_asat"][:10])
             return (when(day), observed(a.get("issued"), tools), observed(a.get("returned"), tools),
-                    observed(a.get("consumable_units"), gross), number(a.get("consumable_returns")) if sales else "Unavailable")
-        table(("Date", "Tools issued", "Tools returned", "Units drawn", "Units returned"),
-              [values(a) for a in activity], (.24, .19, .19, .19, .19))
+                    observed(a.get("consumable_units"), gross))
+        table(("Date", "Tools issued", "Tools returned", "Consumable units drawn"),
+              [values(a) for a in activity], (.24, .24, .24, .28))
 
     def store_activity(activity):
         heading("Crew store activity" if company_report else "Your store activity")
@@ -528,11 +528,10 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             flow.append(para("Dated activity records are unavailable for this shutdown."))
         flow.append(para("Activity dates refer to tool-store issues, returns and draws. Use the site attendance register to check hours on site.",
                          8.8, colour=MUTED, spaceAfter=5))
-        table(("Tool issues", "Tool returns", "Consumable units drawn", "Consumable units returned"),
+        table(("Tool issues", "Tool returns", "Consumable units drawn"),
               [(observed(period.get("issues"), tools), observed(period.get("returned"), tools),
-                observed(period.get("consumable_units"), sales or source.get("consumable_issues_asat")),
-                number(period.get("consumable_returns")) if sales else "Unavailable")],
-              (.21, .21, .29, .29))
+                observed(period.get("consumable_units"), sales or source.get("consumable_issues_asat")))],
+              (.31, .31, .38))
         if not period["current"] and period.get("hire_count") is not None and (source.get("rental_asat") or period["hire_count"]):
             asat = source.get("rental_asat")
             flow.append(para(f"{number(period['hire_count'])} assets were on hire at the saved rental stock pull"
@@ -555,11 +554,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                   (.66, .17, .17))
         if include_daily and period["consumables"]:
             heading("Consumables drawn")
-            table(("Consumable", "Units drawn", "Units returned"),
-                  [(entry["name"], number(entry["quantity"]),
-                    number(entry["returned"]) if period["coverage"].get("sales_asat") else "Unavailable")
-                   for entry in period["consumables"]],
-                  (.64, .18, .18))
+            table(("Consumable", "Units drawn"),
+                  [(entry["name"], number(entry["quantity"])) for entry in period["consumables"]], (.78, .22))
 
     groups = report["hires"]
     stories = report.get("story") or []
@@ -754,9 +750,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             flow.append(para("Dated tool-store activity is unavailable."))
         heading("Consumables drawn")
         summary = report["consumable_summary"]
-        if coverage.get("sales_asat") or summary.get("units") or summary.get("returned_units"):
-            flow.append(para(f"Units drawn: {observed(summary.get('units'), coverage.get('sales_asat'))}. "
-                             f"Units returned: {observed(summary.get('returned_units'), coverage.get('sales_asat'))}."))
+        if coverage.get("sales_asat") or summary.get("units"):
+            flow.append(para(f"Units drawn: {observed(summary.get('units'), coverage.get('sales_asat'))}."))
         else:
             flow.append(para("Consumable totals are unavailable because no dated sales stock snapshot was supplied."))
         rate = summary.get("units_per_draw_day")
@@ -769,8 +764,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                  number(summary[prefix + "_units_per_draw_day"])) for prefix in ("previous", "recent")], (.7, .3))
             flow.append(Spacer(1, 5))
         if report["consumables"]:
-            table(("Consumable", "Units drawn", "Units returned"),
-                  [(r["name"], number(r["quantity"]), number(r.get("returned"))) for r in report["consumables"]], (.6, .2, .2))
+            table(("Consumable", "Units drawn"),
+                  [(r["name"], number(r["quantity"])) for r in report["consumables"]], (.78, .22))
         benchmark = summary.get("benchmark") or {}
         if benchmark:
             heading("Consumable volume comparison")

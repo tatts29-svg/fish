@@ -188,11 +188,17 @@ def check(browser, fixture):
     bounds=page.locator(".movement-figure defs clipPath rect").evaluate_all("(rows)=>rows.map(r=>+r.getAttribute('height'))")
     assert len(bounds)==2 and abs(bounds[0]/bounds[1]-1/100000)<1e-8, bounds
     page.locator("#finish-report").click()
+    source["activity"] = [{"date":"2026-11-27","issued":0,"returned":0,"consumable_units":12,"consumable_returns":7}]
     report["returns"].update(score=7,rating_eligible=8)
     lookup()
     page.locator("#story-drawer > summary").click()
     assert not page.locator(".rating-fill,.qualifying-track").count()
     expect(page.locator("#return-rating")).to_contain_text("Rating unavailable")
+    chart = page.locator(".movement-figure")
+    expect(chart.locator("svg")).to_have_attribute("aria-label", re.compile(r"Consumable issues by date.*issued 12$"))
+    expect(chart.locator(".movement-issue")).to_have_count(1)
+    expect(chart.locator(".movement-return,.key-return")).to_have_count(0)
+    expect(page.locator("#personal-consumables")).not_to_contain_text("Units returned")
     # A late section may be unable to reach the sticky header on a tall screen.
     # The tab the worker opens must remain selected even at the scroll limit.
     page.set_viewport_size({"width":3840,"height":2160})

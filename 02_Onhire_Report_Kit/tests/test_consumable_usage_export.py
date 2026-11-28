@@ -73,22 +73,30 @@ class ConsumableExportTests(unittest.TestCase):
             self.assertEqual(w.active["A8"].data_type, "s")
             self.assertEqual(
                 list(w.active.values)[7],
-                ("=Example stock", "00123", "Not recorded", 8, 0, 0, 0, None, 0),
+                ("=Example stock", "00123", "Not recorded", 8, 0, 0, None, 0),
             )
             self.assertEqual(
-                list(w.active.values)[8], ("Item 2", "00124", "boxes", None, 6.125, 2, 4.125, None, 0)
+                list(w.active.values)[8], ("Item 2", "00124", "boxes", None, 6.125, 4.125, None, 0)
             )
+            self.assertEqual(list(w.active.values)[6][3:], (
+                "Available to hand back to MMG", "Gross issued", "Net used", "Average issued per prior shut",
+                "Qualifying prior shuts",
+            ))
+            self.assertEqual(w.active.auto_filter.ref, "A7:H9")
+            self.assertEqual(w.active["G9"].number_format, "#,##0.00;-#,##0.00;0.00")
             self.assertEqual(list(w["Historical issues"].values)[4][5:7], (3, "No"))
             self.assertEqual(list(w["Additional observations"].values)[4][7], 1)
-            for cell, role in [("D8", "available"), ("E8", "issued"), ("F8", "returned"), ("G8", "net")]:
+            for cell, role in [("D8", "available"), ("E8", "issued"), ("F8", "net")]:
                 self.assertEqual(w.active[cell].font.color.rgb[-6:], PRINT_INKS[role][1:])
-            for cell in ("D9", "H8", "I8"):
+            for cell in ("D9", "G8", "H8"):
                 self.assertEqual(w.active[cell].font.color.rgb[-6:], INK)
             self.assertEqual(w["Historical issues"]["F5"].font.color.rgb[-6:], PRINT_INKS["issued"][1:])
             self.assertEqual(w["Additional observations"]["H5"].font.color.rgb[-6:], PRINT_INKS["issued"][1:])
             pdf = (root / "consumables-usage.pdf").read_bytes()
             # Match the PDF fill and text within the same emitted paragraph.
-            for amount, role in [(b"8", "available"), (b"6.125", "issued"), (b"0", "returned"),
+            self.assertIn(b"Net used", pdf)
+            self.assertNotIn(b"Credited /", pdf)
+            for amount, role in [(b"8", "available"), (b"6.125", "issued"), (b"0", "net"),
                                  (b"4.125", "net"), (rb"\227", None)]:
                 ink = HexColor(PRINT_INKS[role] if role else "#" + INK)
                 rgb = fp_str(*ink.rgb()).encode("ascii")
@@ -135,6 +143,8 @@ class ConsumableExportTests(unittest.TestCase):
             workbook = load_workbook(file)
             try:
                 tab = workbook["Original stock codes"]
+                self.assertIn("source audit", tab["A1"].value)
+                self.assertEqual(tab["F4"].value, "Credited / issued back")
                 records = list(tab.values)[4:]
                 self.assertEqual([r[1] for r in records], ["00027", "00028", "00027"])
                 self.assertEqual(records[0][4:9], (4, 1, 3, 2, "SiteIQ SALES_STOCK"))

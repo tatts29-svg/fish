@@ -276,7 +276,9 @@ class ScopedPdfTests(unittest.TestCase):
                          "sales_asat":"2026-11-28T05:39"}
         measured = self.output(r)
         self.assertIn(b"Recorded issues: 0. Recorded returns: 0.", measured)
-        self.assertIn(b"Units drawn: 0. Units returned: 0.", measured)
+        self.assertIn(b"Units drawn: 0.", measured)
+        self.assertNotIn(b"Units returned", measured)
+        self.assertNotIn(b"Consumable units returned", measured)
 
     def test_first_page_receipts_ratings_and_crew_handover_remain_scoped(self):
         coverage = {"period_start": "2026-10-03T06:00", "period_end": "2026-10-04T06:00",

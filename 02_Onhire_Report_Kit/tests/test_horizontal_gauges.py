@@ -171,36 +171,48 @@ function field(id) {
 }
 const host={querySelector:field,ownerDocument:{querySelector:()=>null}};
 const item={sku:'QA',name:'Wire brush',category:'Brushes',unit:'units',lines:[0],usage_index:0,
-  available:null,issued:0,credited:2.5,net:-2.5};
-const history={id:'previous',issued:3,credited:1,net:2,qualified:true};
-const data={clines:[{name:item.name}],consumable_usage:{rows:[{history:[history],average_net:2,net_shuts:1}]}};
-const stock={products:[item],annual:{periods:[{id:'previous',label:'Last shutdown',year:2025,complete:true}]}};
+  available:null,issued:5,credited:8,net:-3};
+const history=[
+  {id:'previous',issued:5,credited:8,net:-3,qualified:true},
+  {id:'missing-net',issued:6,credited:null,net:null,qualified:true},
+  {id:'unfinished',issued:10,credited:0,net:10,qualified:false},
+];
+const data={clines:[{name:item.name}],consumable_usage:{rows:[{history,average_net:-3,net_shuts:1}]}};
+const stock={products:[item],annual:{periods:history.map(row=>({
+  id:row.id,label:row.id,year:2025,complete:row.id!=='unfinished'
+}))}};
 assert.ok(window.MMGConsumablesCatalogue.mount(host,stock,data,[]));
 function metricSection() {
   const html=field('#cn-catalogue-list').innerHTML;
   assert.match(html,/data-open="stockline:0"/);
-  assert.match(html,/data-period="previous"/);
+  assert.doesNotMatch(html,/data-(?:measure|metric)="credited"|>Credited(?: back)?</i);
+  assert.match(html,/<th scope="col">Shutdown<\/th><th scope="col">Issued<\/th><th scope="col">Net used<\/th>/);
+  const historyRows=new Map([...html.matchAll(/<tr data-period="([^"]+)">(.*?)<\/tr>/g)]
+    .map(([,id,cells])=>[id,cells]));
+  assert.match(historyRows.get('previous'),/data-metric="issued">5<\/td><td data-metric="net">-3 <small>net returns<\/small><\/td>/);
+  assert.match(historyRows.get('missing-net'),/data-metric="issued">6<\/td><td data-metric="net">—<\/td>/);
+  assert.ok(!historyRows.has('unfinished'));
   return html.slice(html.indexOf('<article'),html.indexOf('catalogue-product-history'));
 }
 let html=metricSection();
-checkRows(html,[['MMG shelf','Unknown'],['Issued',0],['Credited back',2.5],['Net used',-2.5]]);
-assert.deepEqual(fills(html),[['fl',0],['fl',100],['fl',100]]);
+checkRows(html,[['Available stock','Unknown'],['Issued',5],['Net used',-3]]);
+assert.deepEqual(fills(html),[['fl',100],['fl',60]]);
 assert.match(html,/data-measure="net"[^>]*data-negative|data-negative[^>]*data-measure="net"/);
 assert.ok(html.includes('no-reading'));
-assert.ok(html.includes('Credits exceed issues'));
-Object.assign(item,{available:.125,issued:2,credited:0,net:2});
+assert.ok(html.includes('Net returns for this period'));
+Object.assign(item,{available:.125,issued:2,credited:2,net:0});
 stock.categories=[{name:item.category,mixed_units:true,by_unit:[
   {unit:'units',available:2,issued:1,credited:0,net:1,unknown:{available:1}},
   {unit:'litres',available:null,issued:0,credited:0,net:0,unknown:{available:2}}
 ]}];
 assert.ok(window.MMGConsumablesCatalogue.mount(host,stock,data,[]));
 html=metricSection();
-checkRows(html,[['MMG shelf','0.125'],['Issued',2],['Credited back',0],['Net used',2]]);
-assert.deepEqual(fills(html),[['fl',6.25],['fl',100],['fl',0],['fl',100]]);
+checkRows(html,[['Available stock','0.125'],['Issued',2],['Net used',0]]);
+assert.deepEqual(fills(html),[['fl',6.25],['fl',100],['fl',0]]);
 assert.ok(!html.includes('data-negative') && !html.includes('no-reading'));
 const family=field('#cn-catalogue-list').innerHTML.split('<article')[0];
 assert.ok(family.includes('units') && family.includes('litres'));
-assert.deepEqual(fills(family),[['fl',100],['fl',50],['fl',0],['fl',50],['fl',0],['fl',0],['fl',0]]);
+assert.deepEqual(fills(family),[['fl',100],['fl',50],['fl',50],['fl',0],['fl',0]]);
 assert.ok(family.includes('1 product unknown') && family.includes('2 products unknown'));
 """)
 
