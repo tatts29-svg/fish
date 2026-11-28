@@ -7,10 +7,9 @@ Author: Andrew Fisher | POWERED BY SITEIQ.
 
 Each --pair is one past shut's TRANSACTIONS and SALES_STOCK. Only whole
 shift days (05:00 to 04:59) inside the TRANSACTIONS window count. Output is
-averages per day only - by hour, by shift (day 06:00 to 18:00, night 18:00
+dated sample coverage and averages per day - by hour, by shift (day 06:00 to 18:00, night 18:00
 to 06:00), people served, and consumable units per day by type. Extra
---sales pulls add whole days to the consumable averages. No shut names,
-dates, people's names or prices go into the output.
+--sales pulls add whole days to the consumable averages. The output contains aggregate counts and operating dates.
 """
 import argparse
 import collections
@@ -26,6 +25,8 @@ import openpyxl
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import catalogue  # noqa: E402
+from historical_cards import clock_manifest, period, whole_dates
+from historical_sources import actual_time, historical_rentals, source_bounds
 
 
 def _mod(name):
@@ -53,47 +54,47 @@ def _cons_desc(desc):
 
 def read_pair(th, mm, tx_path, sales_path):
     wb = openpyxl.load_workbook(tx_path, read_only=True, data_only=True)
-    ref = th._ref(wb)
-    a, b = [x.strip() for x in str(ref.get("REPORT_PERIOD", "")).split(" - ")]
-    lo = dt.datetime.strptime(a, "%d/%m/%Y %H:%M:%S")
-    hi = dt.datetime.strptime(b, "%d/%m/%Y %H:%M:%S")
     try:
-        pulled = dt.datetime.strptime(str(ref.get("REQUESTED_DATE/TIME (LOCAL TIME)", "")).strip(), "%d/%m/%Y %I:%M %p")
-    except ValueError:
-        pulled = hi
-    ev, seen = [], set()        # (time, kind, person, company, qty)
-    for sheet in ("TRANSACTION_WITHOUT_CHARGES", "CUSTOMER_CONTRACTOR_EQUIP"):
-        for r in th._sheet(wb, sheet):
-            tid = r.get("TRANSACTION_ID")
-            if tid in seen or str(r.get("PRODUCT_CATEGORY", "")).strip().lower() == "consumable":
-                continue
-            seen.add(tid)
-            who, co = _who(r.get("HIRER_NAME")), _who(r.get("EMPLOYER_NAME"))
-            s = th._ts(r.get("TRAN_START_DATE"), r.get("TRAN_START_TIME"))
-            e = th._ts(r.get("TRAN_END_DATE"), r.get("TRAN_END_TIME"))
-            if s:
-                ev.append((s, "issue", who, co, 1))
-            if e:
-                ev.append((e, "return", who, co, 1))
-    wb.close()
+        ref = th._ref(wb)
+        lo, cut = source_bounds(ref)
+        if not lo or not cut or not sales_path:
+            return None
+        facts, people, excluded = historical_rentals(wb, th._sheet, cut)
+    finally:
+        wb.close()
+    if excluded:
+        return None
+    ev = []
+    for key, (issued, returned, _) in facts.items():
+        who, co = next(iter(people[key])) if len(people[key]) == 1 else ('', '')
+        for clock, kind in ((issued, 'issue'), (returned, 'return')):
+            if clock:
+                at = dt.datetime.fromisoformat(clock)
+                if lo <= at <= cut:
+                    ev.append((at, kind, _who(who), _who(co), 1))
+    sales_ref, rows = mm._rows(sales_path)
+    if ref.get("PROJECT SCHEDULE") != sales_ref.get("PROJECT SCHEDULE"):
+        return None
+    sales_low, sales_cut = source_bounds(sales_ref)
+    if not sales_cut:
+        return None
+    lo, cut = max(lo, sales_low or lo), min(cut, sales_cut)
     cons = []
-    if sales_path:
-        _, rows = mm._rows(sales_path)
-        for r in rows:
-            q = float(r.get("SALES_QUANTITY") or 0)
-            if q <= 0 or not str(r.get("COMPANY_NAME") or "").strip():
-                continue
-            t = mm._when(r.get("SALES_DATE"), r.get("SALES_TIME"))
-            if t:
-                ev.append((t, "sale", _who(r.get("HIRER") or r.get("PURCHASER_NAME")), _who(r.get("COMPANY_NAME")), q))
-                cons.append((t, _cons_desc(r.get("SKU_DESCRIPTION")), q))
+    for r in rows:
+        q = float(r.get("SALES_QUANTITY") or 0)
+        if q <= 0 or not str(r.get("COMPANY_NAME") or "").strip():
+            continue
+        t = actual_time(r.get("SALES_DATE"), r.get("SALES_TIME"))
+        if not t:
+            return None
+        if lo <= t <= cut:
+            ev.append((t, "sale", _who(r.get("HIRER") or r.get("PURCHASER_NAME")), _who(r.get("COMPANY_NAME")), q))
+            cons.append((t, _cons_desc(r.get("SKU_DESCRIPTION")), q))
     issues = [t for t, k, *_ in ev if k == "issue"]
     if not issues:
         return None
-    last = _sd(min(hi, pulled)) - dt.timedelta(days=1)
-    if min(hi, pulled) == hi and hi.time() >= dt.time(4, 59):
-        last = _sd(hi)
-    first = max(_sd(min(issues)), _sd(lo))
+    first_whole, last = whole_dates(lo, cut)
+    first = max(_sd(min(issues)), first_whole)
     days = [first + dt.timedelta(i) for i in range((min(last, _sd(max(issues))) - first).days + 1)]
     keep = set(days)
     return {"days": days, "ev": [e for e in ev if _sd(e[0]) in keep], "cons": [c for c in cons if _sd(c[0]) in keep]}
@@ -166,6 +167,8 @@ def build(out, pairs, extra_sales):
         "cons_types": [{"name": k, "n": round(v / cdays, 1)} for k, v in cat_units.most_common()] if cdays else [],
         "cons_lines": [{"name": k, "n": round(v / cdays, 1)} for k, v in line_units.most_common(10)] if cdays else [],
     }
+    periods = [period(s["days"][0].strftime("%b %Y"), s["days"][0], s["days"][-1]) for s in shuts]
+    data["clock_scope"] = clock_manifest(periods, {k: int(sum(values)) for k, values in hours.items()})
     with open(out, "w") as f:
         json.dump(data, f, indent=1)
     return data, nd, cdays

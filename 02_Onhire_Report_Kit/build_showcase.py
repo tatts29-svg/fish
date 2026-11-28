@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import catalogue  # noqa: E402
 import consumable_usage  # noqa: E402
+import historical_cards
 import shut_costs  # noqa: E402
 import qr_facts
 import shift_movements
@@ -373,14 +374,6 @@ def _cons_peaks(path):
     return out
 
 
-def _band(vals):
-    if not vals:
-        return []
-    return [{"name": "Quietest shut", "n": round(min(vals))},
-            {"name": "Typical shut", "n": round(sum(vals) / len(vals))},
-            {"name": "Busiest shut", "n": round(max(vals))}]
-
-
 def _issue_hours(rental, asat):
     hours = list(range(asat.hour + 1))
     counts, back = [0] * len(hours), [0] * len(hours)
@@ -669,8 +662,8 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
         #  Past shuts go to the page as a range only - quietest, typical and
         #  busiest per day - with no shut names or dates, so the page never
         #  shows which shuts are on record.
-        "shuts": ({"cons": _band([c["per_day"] for c in sh["cons"]]),
-                   "tools": _band([t["per_day"] for t in sh["tools"]]), "min_days": sh["min_days"]}
+        "shuts": ({"cons": historical_cards.band([c["per_day"] for c in sh["cons"]]),
+                   "tools": historical_cards.band([t["per_day"] for t in sh["tools"]]), "min_days": sh["min_days"]}
                   if sh else None),
         "families": [{"name": k, "on": fam_on.get(k, 0), "fleet": v} for k, v in fam_fleet.most_common(8)],
         "held": held_groups(),
@@ -718,6 +711,10 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
         planning = data.get("stocktake") or {}
         data["shift_movements"] = shift_movements.report(movement_archive, planning.get("arrival") or counter_start.isoformat(),
                                                         planning.get("departure"), max(asat, tref.get("requested") or asat), reason)
+        cards = historical_cards.build(data["ops"], sh, data["shift_movements"], opening=counter_start,
+                                       sales_as_at=data["sales_asat"] or None)
+        if cards:
+            data["historical_cards"] = cards
         data["consumable_usage"] = consumable_usage.build(sales, sales_ref, shut_costs.MMG_SCHEDULE, counter_start,
                                                          minmax, usage_history, MMG_FINAL_SHIFT_END,
                                                          interval_history=interval_history)
@@ -856,10 +853,15 @@ def render(data, fonts, logo=None, client="MMG"):
     blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
     with open(PAGE_FILE, encoding="utf-8") as f:
         page = f.read()
-    if data.get("shift_movements") or (data.get("stocktake") or {}).get("schedule") == shut_costs.MMG_SCHEDULE:
-        for extension in ("js", "css"):
-            with open(os.path.join(HERE, f"shift_trends.{extension}"), encoding="utf-8") as asset:
-                page = page.replace(f"/*__SHIFT_TRENDS_{extension.upper()}__*/", asset.read())
+    feature_assets = {
+        "shift_trends": data.get("shift_movements") or (data.get("stocktake") or {}).get("schedule") == shut_costs.MMG_SCHEDULE,
+        "historical_charts": data.get("historical_cards"),
+    }
+    for feature, enabled in feature_assets.items():
+        if enabled:
+            for extension in ("js", "css"):
+                with open(os.path.join(HERE, f"{feature}.{extension}"), encoding="utf-8") as asset:
+                    page = page.replace(f"/*__{feature.upper()}_{extension.upper()}__*/", asset.read())
     return (page.replace("__CONTACTS__", contact_cards(data.get("contacts", []))).replace("__FONTS__", face).replace("__CLIENT__", client)
             .replace("__LOGO__", logo or "").replace("__DATA__", blob))
 

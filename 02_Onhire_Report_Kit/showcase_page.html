@@ -1715,6 +1715,7 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
 .overview-returns-note{display:block;margin-top:.3em;color:var(--mu);font-size:.88em}
 @media(max-width:540px){#oh-filters .oh-company-label,#oh-filters .oh-search-label{flex:1 1 100%}#oh-collection-report{width:100%}}
 /*__SHIFT_TRENDS_CSS__*/
+/*__HISTORICAL_CHARTS_CSS__*/
 </style>
 </head>
 <body>
@@ -1909,6 +1910,7 @@ __CONTACTS__
 <li><strong>Confirm it is off hire.</strong> We scan again and look at the screen a second time to confirm the correct item has come off the hirer’s record, including gear held back for damage. If it still shows on hire, we resolve it at the counter.</li>
 </ol></div>
 </div></section>
+<section id="historical-demand" aria-label="Shutdown demand history" hidden></section>
 <div id="opsblock">
 <h3>Past shutdown averages</h3><p class="sub" id="op-average"></p>
 <div class="stats" id="op-stats"></div>
@@ -2065,6 +2067,7 @@ __CONTACTS__
 <div id="tip"></div>
 
 <script data-shift-trends>/*__SHIFT_TRENDS_JS__*/</script>
+<script data-historical-charts>/*__HISTORICAL_CHARTS_JS__*/</script>
 <script>
 const D=__DATA__, LOGO="__LOGO__", CLIENT="__CLIENT__";
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
@@ -3102,6 +3105,7 @@ function initSwms(){
 }
 /* ---------- how the store runs ---------- */
 function initRhythm(){const O=D.ops,hh=h=>String(h).padStart(2,'0')+':00';
+const archived = D.historical_cards && window.MMGHistoricalCharts?.mount($('#historical-demand'),D.historical_cards,STATIC);
 if(D.shift_movements&&window.MMGShiftTrends){
   const host=$('#gear-movement-trend');
   host.hidden=false;
@@ -3109,6 +3113,12 @@ if(D.shift_movements&&window.MMGShiftTrends){
   $('#op-lead').textContent='Select a date and shift to see when the store issued gear and consumables, and when gear came back.';
 }
 if(O&&O.hours&&O.hours.issue){const P=O.per_day;
+if(archived?.clock){
+  $('#op-average').previousElementSibling.remove();
+  $('#op-average').remove();
+  $('#op-stats').remove();
+  $('#clock').closest('.card').remove();
+}else{
 $('#op-average').textContent=`On an average operating day at ${CLIENT}, the store recorded ${whole(P.tx)} transactions across two shifts and served ${whole(P.people)} people from ${whole(P.companies)} companies.`;
 stats($('#op-stats'),[[Math.round(P.tx),'Transactions a day','','One tool out, one tool back or one consumable issue'],[Math.round(P.people),'People served a day'],[Math.round(P.companies),'Companies a day'],[(P.tx/P.people).toFixed(1),'Transactions a person']]);
 // shift day runs 05:00 to 04:59, so the chart starts at 05:00
@@ -3116,6 +3126,7 @@ const order=[...Array(24).keys()].map(i=>(i+5)%24),tot=h=>O.hours.issue[h]+O.hou
 $('#clock-sub').textContent=`Average transactions in each hour of the day. Busiest around ${hh(O.busiest)}, quietest around ${hh(O.quietest)}.`;
 columns($('#clock'),order.map(hh),[{v:order.map(tot),cls:i=>{const h=order[i];return h>=6&&h<18?'ca':'cb'}}],{w:1100,h:260,label:'Average transactions by hour',short:l=>l.slice(0,2),
 peak:(i,m)=>({number:Math.round(m),suffix:' at '+hh(order[i])}),tip:i=>{const h=order[i];return `<b>${hh(h)}</b> · ${h>=6&&h<18?'day':'night'} shift<br>About ${whole(tot(h))} transactions<br>Tools out: ${f1(O.hours.issue[h])}<br>Tools back: ${f1(O.hours.return[h])}<br>Consumable issues: ${f1(O.hours.sale[h])}`}});
+}
 const sun='<svg viewBox="0 0 24 24" fill="none" stroke="var(--or)" stroke-width="2" stroke-linecap="round"><g class="spin"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g><circle cx="12" cy="12" r="4" fill="var(--or)"/></svg>';
 const moon='<svg viewBox="0 0 24 24" fill="var(--neu)" stroke="var(--neu)" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>';
 const card=(k,icn)=>{const S=O.shift[k],M=D.shifts[k];return `<h4>${icn}${M.name}${M.who?` <span class="pill n">Usual controller · ${esc(M.who)}</span>`:''}</h4><div class="hrs">${M.hours}</div>
@@ -3128,7 +3139,12 @@ else{$('#opsblock').remove();}
 const H=D.history||[];
 if(H.length>1)lineChart($('#trend'),H.map(h=>+h.asat.slice(8,10)+' '+MON[+h.asat.slice(5,7)-1]+' '+h.asat.slice(11)),[{name:'On hire',v:H.map(h=>h.on_hire)},{name:'Issued that day',v:H.map(h=>h.issued_today)}],{label:'On hire by pull'});
 else $('#trend').innerHTML=`<div class="empty">This is the first pull of the shut: ${fmt(K.on)} on hire, ${fmt(K.issued_today)} issued today. The line starts from the next pull.</div>`;
-if(D.shuts){const S=D.shuts;$('#range-sub').textContent=`The quietest, typical and busiest shut, each as an average per whole shift day. This shut joins once it has ${S.min_days} whole days.`;
+if(archived?.range){
+  const oldCard=$('#range').closest('.card'), row=oldCard.parentElement;
+  oldCard.remove();
+  row.classList.remove('c2');
+  row.previousElementSibling.textContent='This shutdown over time';
+}else if(D.shuts){const S=D.shuts;$('#range-sub').textContent=`The quietest, typical and busiest shut, each as an average per whole shift day. Past shutdowns have at least ${S.min_days} whole days.`;
 const trio=(t,r)=>`<div><div class="rt">${t}</div><div class="cyls">${r.map((x,index)=>cyl(x,{max:r[2].n,index})).join('')}</div></div>`;
 $('#range').innerHTML=`<div class="grid c2" style="margin-top:0">${trio('Consumable units drawn a day',S.cons)}${trio('Tools issued a day',S.tools)}</div>`}
 else{$('#range-sub').textContent='';$('#range').innerHTML='<div class="empty">No shut history loaded.</div>'}}
@@ -3148,7 +3164,7 @@ $('#defs').innerHTML=[
 ['Minimum and maximum',`Set per line from what recent ${CLIENT} shuts drew per day: the minimum is the busiest day seen or two days' use; the maximum is seven counter days.`],
 ['Busiest days on past shuts',`For each consumable line, the usual busiest day is the average of the busiest day in each past shut that drew it. The busiest day on record is the single highest day. Most in one shut is the highest total drawn across one shut's days on file.`],
 ['How the store runs',`Averages per whole shift day (05:00 to 04:59) across ${CLIENT} shuts. A transaction is one tool issued, one tool returned or one consumable issue. Day shift is 06:00 to 18:00 and night shift 18:00 to 06:00. People and companies are counted once a day.`],
-['The usual range','Each shut\'s units drawn or tools issued per whole shift day; quietest and busiest are the lowest and highest of those, typical is their average.'],
+['The usual range',D.historical_cards?'Each value is a shutdown’s daily issue rate across complete 05:00–04:59 operating days. Low and high are the smallest and largest eligible shutdown rates. Average gives each eligible shutdown equal weight.':'Each shut’s units drawn or tools issued per whole shift day. Quietest and busiest are the lowest and highest, and typical is their average.'],
 ['Pull by pull','Each SiteIQ pull adds a point. Nothing is drawn for a pull that has not happened.'],
 ['Returns rating','Out of 5, for anyone with at least 5 tools on record. Everything returned and 80% or more back within the same shift (12 hours) is 5; 60% is 4.5; 40% is 4; 20% is 3.5; under that is 3. Any tool not returned by the end of a shut caps the rating at 2.'],
 ['Consumable flags','A person is flagged for a consumable type when their units a shut are above the level nine in ten people stay under, and at least 6 units.']].map(d=>`<div class="def"><b>${esc(d[0])}</b><span>${esc(d[1])}</span></div>`).join('');
@@ -4326,7 +4342,7 @@ const workPages={
   consumables:{stats:'#cn-stats',jumps:[['Find a consumable','#qr-q'],['Usage and handback','#cu-title']]},
   sds:{stats:'#sds-totals',rail:'.sds-toolbar'},
   swms:{},
-  rhythm:{stats:'#op-stats',jumps:[['View counter checks','#hire-checks-title']]},
+  rhythm:{stats:'#op-stats',jumps:[['View counter checks','#hire-checks-title'],['View shutdown history','#historical-demand']]},
   costs:{stats:'#cs-stats',jumps:[['Check an invoice charge','#cs-check-date'],['View shift roster','#cs-roster']]},
   stocktake:{rail:'#st-handover'},
   people:{stats:'#pp-stats',rail:'#pp-seg'},

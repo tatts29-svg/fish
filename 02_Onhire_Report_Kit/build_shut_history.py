@@ -20,6 +20,9 @@ import sys
 
 import openpyxl
 
+from historical_cards import date_at, whole_dates
+from historical_sources import historical_rentals, sales_days, source_bounds
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -33,31 +36,25 @@ def _mod(name):
 def tool_days(th, path):
     """Whole shift days in a TRANSACTIONS pull and the tool issues on each."""
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    ref = th._ref(wb)
-    a, b = [x.strip() for x in str(ref.get("REPORT_PERIOD", "")).split(" - ")]
-    hi = dt.datetime.strptime(b, "%d/%m/%Y %H:%M:%S")
     try:
-        pulled = dt.datetime.strptime(str(ref.get("REQUESTED_DATE/TIME (LOCAL TIME)", "")).strip(), "%d/%m/%Y %I:%M %p")
-    except ValueError:
-        pulled = hi
-    cut = min(hi, pulled)
-    per, seen = collections.Counter(), set()
-    for sheet in ("TRANSACTION_WITHOUT_CHARGES", "CUSTOMER_CONTRACTOR_EQUIP"):
-        for r in th._sheet(wb, sheet):
-            tid = r.get("TRANSACTION_ID")
-            if tid in seen or str(r.get("PRODUCT_CATEGORY", "")).strip().lower() == "consumable":
-                continue
-            seen.add(tid)
-            t = th._ts(r.get("TRAN_START_DATE"), r.get("TRAN_START_TIME"))
-            if t:
-                per[(t - dt.timedelta(hours=5)).date()] += float(r.get("QUANTITY") or 1)
-    wb.close()
+        lo, cut = source_bounds(th._ref(wb))
+        if not lo or not cut:
+            return []
+        facts, _, excluded = historical_rentals(wb, th._sheet, cut)
+    finally:
+        wb.close()
+    if excluded:
+        return []
+    per = collections.Counter()
+    for issued, _, qty in facts.values():
+        if issued:
+            at = dt.datetime.fromisoformat(issued)
+            if lo <= at <= cut:
+                per[date_at(at)] += qty
     if not per:
         return []
-    last_whole = (cut - dt.timedelta(hours=5)).date()
-    if cut < hi or (cut - dt.timedelta(hours=5)).time() < dt.time(23, 59):
-        last_whole -= dt.timedelta(days=1)
-    first = min(per)
+    first_whole, last_whole = whole_dates(lo, cut)
+    first = max(first_whole, min(per))
     days = [first + dt.timedelta(i) for i in range((min(max(per), last_whole) - first).days + 1)]
     return [(d, int(per.get(d, 0))) for d in days]
 
@@ -66,18 +63,20 @@ def build(out, sales, txs, min_days=3):
     mm, th = _mod("build_minmax"), _mod("build_tool_holding")
     cons = []
     for label, path in sales:
-        info, by, span, stocked = mm.shut_usage(path)
-        if len(span) >= min_days:
-            units = sum(sum(c.values()) for c in by.values())
-            daily = [sum(c.get(d, 0) for c in by.values()) for d in span]
-            cons.append({"label": label, "days": len(span), "per_day": round(units / len(span), 1), "daily": daily})
+        days = sales_days(mm._rows, path)
+        if len(days) >= min_days:
+            daily = [qty for _, qty in days]
+            cons.append({"label": label, "days": len(daily), "first_operating_day": days[0][0].isoformat(),
+                         "last_operating_day": days[-1][0].isoformat(), "per_day": round(sum(daily) / len(daily), 1),
+                         "daily": daily})
     tools = []
     for label, path in txs:
         days = tool_days(th, path)
         if len(days) < min_days:
             continue
         peaks = th.shut_peaks(path)
-        tools.append({"label": label, "days": len(days), "per_day": round(sum(n for _, n in days) / len(days), 1),
+        tools.append({"label": label, "days": len(days), "first_operating_day": days[0][0].isoformat(),
+                      "last_operating_day": days[-1][0].isoformat(), "per_day": round(sum(n for _, n in days) / len(days), 1),
                       "daily": [n for _, n in days],
                       "peaks": {k: v[0] for k, v in peaks["peaks"].items()},
                       "names": peaks["desc"]})
