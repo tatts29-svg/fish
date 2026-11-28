@@ -8,6 +8,80 @@ window.MMGConsumablesCatalogue = (() => {
   const pageSize = 12;
   const measures = [['available','MMG shelf'],['issued','Issued'],['credited','Credited back'],['net','Net used']];
 
+  function annualRows(periods, observe) {
+    const years = new Map();
+    periods.forEach((period,index)=>{
+      if (!years.has(period.year)) years.set(period.year,{year:period.year,expected:0,complete:0,shutdowns:[]});
+      const year = years.get(period.year);
+      year.expected++;
+      if (!period.complete) return;
+      year.complete++;
+      const {value,detail} = observe(period,index);
+      if (Number.isFinite(value)) year.shutdowns.push({label:period.label,value,detail});
+    });
+    if (years.size) {
+      const first=Math.min(...years.keys()), last=Math.max(...years.keys());
+      for (let year=first; year<=last; year++) {
+        if (!years.has(year)) years.set(year,{year,expected:0,complete:0,shutdowns:[]});
+      }
+    }
+    return [...years.values()].sort((a,b)=>a.year-b.year).map(({year,expected,complete,shutdowns})=>{
+      const count = shutdowns.length;
+      return {year,expected,count,shutdowns,value:count ? shutdowns.reduce((sum,obs)=>sum+obs.value,0)/count : null,
+        reason:complete ? 'No comparable issue quantity' : 'No complete Sales Stock export'};
+    });
+  }
+
+  function mountAnnual(host, stock, products, usage, catalogueFamily) {
+    const root = host.ownerDocument.querySelector('#cn-annual');
+    if (!root || !Array.isArray(stock.annual?.periods) || !window.MMGAnnualUsage) return;
+    const family = root.querySelector('#cn-annual-category'), sku = root.querySelector('#cn-annual-sku');
+    const unit = root.querySelector('#cn-annual-unit'), chart = root.querySelector('#cn-annual-chart');
+    const annual = stock.annual;
+    const families = new Set([...products.map(p=>p.category),...Object.keys(annual.categories)]);
+    for (const value of [...families].sort(order.compare)) family.add(new Option(value,value));
+    const bySku = new Map(products.filter(p=>p.sku).map(p=>[p.sku,p]));
+    const aggregate = () => family.value ? annual.categories[family.value] || {} : annual.total;
+    function draw() {
+      const product = bySku.get(sku.value);
+      const source = product ? usage?.rows?.[product.usage_index] : null;
+      const matched = new Map((source?.history || []).filter(x=>x.qualified).map(x=>[x.id,x]));
+      const values = aggregate()[unit.value] || [];
+      const rows = annualRows(annual.periods, (period,index)=>{
+        const obs = matched.get(period.id);
+        const value = product ? obs?.issued : values[index];
+        const detail = product && obs?.source_sku ? 'Earlier stock code '+obs.source_sku : '';
+        return {value,detail};
+      });
+      const scope = product ? product.name+' · '+product.sku : family.value || 'All MMG consumables';
+      const basis = unit.value ? unit.value+' issued' : 'recorded units issued';
+      window.MMGAnnualUsage.render(chart,{title:'Average issued per shutdown',scope,unit:basis,rows,
+        note:'Gross issues in '+(unit.value || 'recorded units')+'. Each covered shutdown counts once, in the year it began. Includes recorded zeros. The active shutdown, partial exports and missing quantities are excluded.',
+        detailsLabel:'View contributing shutdowns'});
+    }
+    function pickUnit() {
+      const product = bySku.get(sku.value);
+      const keys = product ? (typeof product.unit==='string' ? [product.unit] : []) : Object.keys(aggregate()).sort(order.compare);
+      const previous = unit.value;
+      unit.replaceChildren(...keys.map(k=>new Option(k || 'Recorded units',k)));
+      if (keys.includes(previous)) unit.value=previous;
+      unit.closest('label').hidden=keys.length<2;
+      draw();
+    }
+    function pickFamily() {
+      const available = [...bySku.values()].filter(p=>!family.value || p.category===family.value).sort((a,b)=>order.compare(a.name,b.name)||order.compare(a.sku,b.sku));
+      sku.replaceChildren(new Option('All products',''),...available.map(p=>new Option(p.name+' · '+p.sku,p.sku)));
+      pickUnit();
+    }
+    family.addEventListener('change',pickFamily);
+    sku.addEventListener('change',pickUnit);
+    unit.addEventListener('change',draw);
+    catalogueFamily.addEventListener('change',()=>{family.value=catalogueFamily.value;pickFamily()});
+    host.querySelector('#cn-reset').addEventListener('click',()=>{family.value='';pickFamily()});
+    root.hidden=false;
+    pickFamily();
+  }
+
   function mount(host, stock, data, documents) {
     if (!host || !Array.isArray(stock?.products)) return false;
     const products = stock.products.map(p => {
@@ -111,7 +185,8 @@ window.MMGConsumablesCatalogue = (() => {
     find('cn-reset').onclick=()=>{query.value=select.value=state.value='';sort.value='name';resetPage();query.focus();};
     function turn(step){page+=step;draw();summary.focus({preventScroll:true});summary.scrollIntoView({block:'center',behavior:'instant'});}
     prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);
+    mountAnnual(host,stock,products,data.consumable_usage,select);
     draw();return true;
   }
-  return Object.freeze({mount});
+  return Object.freeze({mount,annualRows});
 })();

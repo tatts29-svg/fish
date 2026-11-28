@@ -1776,6 +1776,7 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
 /*__RETURN_FOLLOWUP_CSS__*/
 /*__ONHIRE_GEAR_CSS__*/
 /*__STOCK_CATALOGUE_CSS__*/
+/*__ANNUAL_USAGE_CSS__*/
 </style>
 </head>
 <body>
@@ -1863,6 +1864,7 @@ __CONTACTS__
 <section class="view pb" id="v-tooling" data-tab="Tooling">
 <div class="vh"><h2>Tooling</h2><p id="tl-lead"></p></div>
 <section id="tool-stock" class="catalogue-stock" aria-label="Tooling by equipment family" hidden></section>
+<section id="tool-yearly-usage" aria-label="Tooling yearly usage" hidden></section>
 <section id="tool-stock-history" aria-labelledby="tool-history-title" hidden></section>
 <section id="tooling-insights" aria-label="Fleet ownership and variant demand" hidden></section>
 <div class="card" id="util-card" hidden>
@@ -1919,6 +1921,14 @@ __CONTACTS__
     <button class="btn ghost" id="cn-prev" type="button">Previous products</button><button class="btn" id="cn-next" type="button">Next products</button>
   </nav>
 </section>
+<section id="cn-annual" class="catalogue-stock" aria-label="Yearly consumable usage" tabindex="-1" hidden>
+  <div class="catalogue-controls" aria-label="Yearly usage filters">
+    <label>Historical category<select id="cn-annual-category"><option value="">All categories</option></select></label>
+    <label>Product<select id="cn-annual-sku"><option value="">All products</option></select></label>
+    <label hidden>Source unit<select id="cn-annual-unit"></select></label>
+  </div>
+  <div id="cn-annual-chart"></div>
+</section>
 <div class="stats" id="cn-stats"></div>
 <div class="card" id="belowcard" style="margin-top:16px"><h3 id="below-h"></h3><div class="sub" id="below-sub"></div><div id="below"></div></div>
 <article class="card noprint" id="cu-report" hidden>
@@ -1943,7 +1953,7 @@ __CONTACTS__
 <div class="seg noprint" id="drawseg" style="margin-bottom:10px"><button data-k="types" class="on">By type</button><button data-k="lines">By line</button><button data-k="cos">By company</button></div>
 <div id="cn-draws" style="--nm:260px"></div></div>
 </div>
-<div class="card" id="peakcard" style="margin-top:16px"><h3>What past shuts used at their busiest</h3><div class="sub" id="peak-sub"></div><div id="peaks"></div></div>
+<div class="card" id="peakcard" style="margin-top:16px"><h3>Past daily usage and peak demand</h3><div class="sub" id="peak-sub"></div><div id="peaks"></div></div>
 <div class="sect noprint">Scan a consumable from the screen</div>
 <div class="card noprint" id="qrcard"><h3>QR codes for every line</h3><div class="sub">If a shelf label will not scan, scan the code here. Each one holds the line's SiteIQ barcode. Tap a code to make it big and see the stock.</div>
 <div class="tools"><input class="search" id="qr-q" aria-label="Search the consumables" placeholder="Search the consumables" autocomplete="off"></div><div class="qrgrid" id="qrgrid"></div><div class="foot" id="qr-foot"></div></div>
@@ -2154,8 +2164,10 @@ __CONTACTS__
 <div id="tip"></div>
 
 <script data-shift-trends>/*__SHIFT_TRENDS_JS__*/</script>
+<script data-annual-usage>/*__ANNUAL_USAGE_JS__*/</script>
 <script data-consumables-catalogue>/*__CONSUMABLES_CATALOGUE_JS__*/</script>
 <script data-historical-charts>/*__HISTORICAL_CHARTS_JS__*/</script>
+<script data-tooling-annual>/*__TOOLING_ANNUAL_JS__*/</script>
 <script data-tooling-catalogue>/*__TOOLING_CATALOGUE_JS__*/</script>
 <script data-rental-snapshot-history>/*__RENTAL_SNAPSHOT_HISTORY_JS__*/</script>
 <script data-tooling-insights>/*__TOOLING_INSIGHTS_JS__*/</script>
@@ -2957,7 +2969,7 @@ list();
 }
 
 // Asset counts are unique within each register pull. Historical pulls keep their original fleet.
-function initUtilisation(model, history){
+function initUtilisation(model, history, annualComparison=false){
   const card=$('#util-card');
   if(!model)return;
   card.hidden=false;
@@ -3056,7 +3068,7 @@ function initUtilisation(model, history){
   }
   function drawAverages(noMatch){
     const block=$('#ut-averages'),list=$('#ut-average-periods'),series=model.average_on_hire;
-    if(!series){block.hidden=true;return}
+    if(!series||annualComparison){block.hidden=true;return}
     block.hidden=false;
     const ownerKey=owner.value.toLowerCase(),previous=series.previous||[];
     const measured=previous.filter(p=>p.quality!=='unavailable').sort((a,b)=>(b.start||'').localeCompare(a.start||''));
@@ -3139,9 +3151,12 @@ function initUtilisation(model, history){
 /* ---------- tooling ---------- */
 function initTooling(){
  const host=$('#tool-stock');
- let inspect, analysis, lastProduct;
+ let inspect, analysis, lastProduct, annual, annualScope;
  function loadDetails(){
-  if(!inspect)inspect=initToolingDetails(true);
+  if(!inspect){
+   annual=window.MMGToolingAnnual?.mount($('#tool-yearly-usage'),D,annualScope);
+   inspect=initToolingDetails(true,Boolean(annual));
+  }
   return inspect;
  }
  function viewAssets(owner,variant,trigger,assetId){
@@ -3150,7 +3165,10 @@ function initTooling(){
    const find=$('#ut-asset-find');find.value=assetId;find.dispatchEvent(new Event('input'));
   }
  }
- if(STATIC||!window.MMGToolingCatalogue?.mount(host,D,viewAssets)){
+ function setAnnualScope(scope){
+  annualScope=scope;
+ }
+ if(STATIC||!window.MMGToolingCatalogue?.mount(host,D,viewAssets,setAnnualScope)){
   initToolingDetails(false);return;
  }
  const view=$('#v-tooling');view.classList.add('catalogue-view');
@@ -3158,7 +3176,7 @@ function initTooling(){
  analysis=document.createElement('details');
  analysis.className='catalogue-analysis';analysis.id='tool-stock-analysis';
  const summary=document.createElement('summary');
- summary.textContent='Utilisation, stock history, asset register and test tags';
+ summary.textContent='Yearly usage, stock snapshots and asset details';
  analysis.append(summary);
  host.after(analysis);
  while(analysis.nextElementSibling)analysis.append(analysis.nextElementSibling);
@@ -3168,23 +3186,26 @@ function initTooling(){
  back.onclick=()=>{analysis.open=false;(lastProduct?.isConnected?lastProduct:$('#tool-stock-search')).focus()};
  analysis.addEventListener('toggle',()=>{if(analysis.open)loadDetails()});
  const link=document.createElement('button');
- link.type='button';link.className='lk catalogue-report-link';link.textContent=D.rental_snapshot_history?.periods?.length?'Utilisation & stock history':'Utilisation trends';
+ const annualAvailable=window.MMGAnnualUsage&&D.utilisation?.average_on_hire?.previous?.length;
+ link.type='button';link.className='lk catalogue-report-link';link.id='tool-yearly-link';link.textContent=annualAvailable?'Yearly usage':'Utilisation & stock history';
  link.setAttribute('aria-controls',analysis.id);
  link.onclick=()=>{
-  analysis.open=true;loadDetails();
-  const target=$('#tool-history-title')||$('#ti-demand-title')||summary;target.tabIndex=-1;
-  target.focus({preventScroll:true});
-  const top=document.querySelector('header.top'),bounds=top.getBoundingClientRect();
-  const offset=getComputedStyle(top).position==='sticky'?Math.max(0,bounds.bottom):0;
-  window.scrollTo({top:Math.max(0,scrollY+target.getBoundingClientRect().top-offset-16),behavior:'instant'});
+  analysis.open=true;
+  if(annual)annual.sync(annualScope);
+  loadDetails();
+  focusReportSection(annual?$('#tool-yearly-usage'):$('#tool-history-title')||$('#ti-demand-title')||summary);
  };
  $('#tl-lead').before(link);
 }
-function initToolingDetails(catalogue){
+function initToolingDetails(catalogue,annualComparison=false){
 if(!STATIC)window.MMGRentalSnapshotHistory?.mount($('#tool-stock-history'),D.rental_snapshot_history);
-const inspectAssets=initUtilisation(D.utilisation,D.variant_history);
-const enhanced=window.MMGToolingInsights?.mount($('#tooling-insights'),D.utilisation,D.comm,inspectAssets,STATIC);
-browser($('#cb-tools'),'tools');
+const inspectAssets=initUtilisation(D.utilisation,D.variant_history,annualComparison);
+const enhanced=window.MMGToolingInsights?.mount($('#tooling-insights'),D.utilisation,D.comm,inspectAssets,STATIC,annualComparison);
+if(catalogue){
+ const oldBrowse=$('#cb-tools');
+ if(oldBrowse.previousElementSibling?.classList.contains('sect'))oldBrowse.previousElementSibling.remove();
+ oldBrowse.remove();
+}else browser($('#cb-tools'),'tools');
 if(!catalogue)$('#tl-lead').textContent=`${fmt(K.coates)} Coates assets and ${fmt(K.other)} ${K.other_owner}-owned assets are recorded in the rental stock pull.${readyCoates==null?'':' '+fmt(readyCoates)+' Coates assets are available for hire.'}`;
 if(enhanced){
   $('#tl-util').closest('.card').remove();
@@ -3235,8 +3256,7 @@ function initConsumableUsage(report){
     $('#cu-summary').textContent,notes,'The product report shows gross issues, recorded credits, net usage and the average gross issues per comparable prior shutdown.'].join('\n\n');
   $('#cu-email').href='mailto:?subject='+encodeURIComponent('MMG Dugald River · '+status+' consumables usage and handback')+'&body='+encodeURIComponent(emailBody);
   $('#cu-email').title='Opens an email draft. Download the PDF or Excel file to attach it.';
-  const basis=rows.some(r=>r.average_shuts>0)?'Each average uses gross issues from comparable, complete prior shutdowns.':'No verified complete prior shutdown qualifies for a product average in this snapshot.';
-  $('#cu-reading').textContent='Gross issued less recorded credits gives net usage. '+basis+' Changed stock codes use a unique exact description or a verified product barcode with compatible specifications and units. A dash means unavailable.';
+  $('#cu-reading').textContent='Gross issued less recorded credits gives net usage. Changed stock codes use a unique exact description or a verified product barcode with compatible specifications and units. A dash means unavailable.';
   const periodLabels=new Map(history.map(h=>[h.id,h.label]));
   const matchLabel={description:'Exact description',barcode:'Verified product barcode'};
   const hasEarlierCode=h=>h.source_sku && Object.hasOwn(matchLabel,h.match_method);
@@ -3251,7 +3271,7 @@ function initConsumableUsage(report){
   function showRows(){
     const query=$('#cu-q').value.trim().toLowerCase();
     const filtered=rows.filter(r=>[r.name,r.sku,...(r.history||[]).filter(hasEarlierCode).flatMap(h=>[h.source_sku,h.source_name])].join(' ').toLowerCase().includes(query));
-    $('#cu-data').innerHTML=filtered.length?`<table class="t"><thead><tr><th scope="col">Product / stock code</th><th scope="col">Source unit</th><th scope="col">Available to hand back to MMG</th><th scope="col">Gross issued</th><th scope="col">Credited / issued back</th><th scope="col">Net usage</th><th scope="col">Average issued per prior shut</th><th scope="col">Qualifying prior shuts</th></tr></thead><tbody>${filtered.map(r=>`<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.sku||'')}</small>${earlierCodes(r)}</td><td>${esc(r.unit||'Not recorded')}</td><td class="cu-balance">${n(r.available_for_mmg)}</td><td>${n(r.issued)}</td><td>${n(r.credited)}</td><td>${n(r.net)}</td><td>${Number.isFinite(r.average_issued)?r.average_issued.toLocaleString('en-AU',{maximumFractionDigits:2}):'—'}</td><td>${n(r.average_shuts)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">'+(query?'No matching products.':'No product records available in this snapshot.')+'</p>';
+    $('#cu-data').innerHTML=filtered.length?`<table class="t"><thead><tr><th scope="col">Product / stock code</th><th scope="col">Source unit</th><th scope="col">Available to hand back to MMG</th><th scope="col">Gross issued</th><th scope="col">Credited / issued back</th><th scope="col">Net usage</th></tr></thead><tbody>${filtered.map(r=>`<tr><td><strong>${esc(r.name)}</strong><small>${esc(r.sku||'')}</small>${earlierCodes(r)}</td><td>${esc(r.unit||'Not recorded')}</td><td class="cu-balance">${n(r.available_for_mmg)}</td><td>${n(r.issued)}</td><td>${n(r.credited)}</td><td>${n(r.net)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">'+(query?'No matching products.':'No product records available in this snapshot.')+'</p>';
   }
   const pastIssues=report.product_sources||[];
   if(pastIssues.length){
@@ -3334,6 +3354,12 @@ if(register){
 }
 const dr=D.draws,B=D.below;
 $('#cn-lead').textContent=register?'SiteIQ Sales Stock · '+salesStockPull(D.stock_categories.consumables.as_at || D.sales_asat):dr.n?`${plural(dr.n,'consumable issue')} to ${plural(dr.people,'person','people')} this shutdown.`:'No consumable issues recorded in SiteIQ this shutdown.';
+if(register && !$('#cn-annual').hidden){
+  const jump=document.createElement('button');
+  jump.id='cn-yearly-jump';jump.type='button';jump.className='lk catalogue-report-link';jump.textContent='Yearly usage';jump.setAttribute('aria-controls','cn-annual');
+  jump.onclick=()=>focusReportSection($('#cn-annual'));
+  $('#cn-lead').append(' · ',jump);
+}
 if(register && !$('#cu-report').hidden){
   const jump=document.createElement('button');
   jump.type='button';jump.className='lk catalogue-report-link';jump.textContent='Usage and MMG handback report';jump.setAttribute('aria-controls','cu-report');
@@ -4754,6 +4780,13 @@ const workPages={
   upload:{},
   guide:{moves:['#mobile-install']}
 };
+function focusReportSection(target){
+  const top=document.querySelector('.top'),style=getComputedStyle(top);
+  const height=style.position==='sticky'?Math.max(0,top.getBoundingClientRect().height+(parseFloat(style.top)||0)):0;
+  window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-height-16),behavior:'instant'});
+  if(!target.matches('input,select,button,a,summary,[tabindex]'))target.tabIndex=-1;
+  target.focus({preventScroll:true});
+}
 function prepareWorkPage(view,id){
   const spec=workPages[id],header=view.querySelector(':scope > .vh');
   if(!spec||STATIC||!header||view.classList.contains('work-view'))return;
@@ -4767,13 +4800,7 @@ function prepareWorkPage(view,id){
     const button=document.createElement('button');
     button.type='button';button.className='btn '+(actions.children.length?'ghost ':'')+'work-jump';button.textContent=label;
     button.setAttribute('aria-controls',target.id);
-    button.onclick=()=>{
-      const top=document.querySelector('.top'),style=getComputedStyle(top);
-      const height=style.position==='sticky'?Math.max(0,top.getBoundingClientRect().height+(parseFloat(style.top)||0)):0;
-      window.scrollTo({top:Math.max(0,window.scrollY+target.getBoundingClientRect().top-height-16),behavior:'instant'});
-      if(!target.matches('input,select,button,a,summary,[tabindex]'))target.tabIndex=-1;
-      target.focus({preventScroll:true});
-    };
+    button.onclick=()=>focusReportSection(target);
     actions.append(button);
   }
   for(const selector of spec.moves||[]){

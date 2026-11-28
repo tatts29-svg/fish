@@ -26,7 +26,7 @@
     if(!valid(value))return '<span class="ti-tube ti-unknown" aria-hidden="true"></span>';
     return '<span class="ti-tube" aria-hidden="true"><i class="ti-liquid" style="width:'+value.toFixed(4)+'%"></i></span>';
   }
-  function mount(host,model,radio,inspectAssets,isStatic=false){
+  function mount(host,model,radio,inspectAssets,isStatic=false,annualComparison=false){
     const source=model?.insights;
     if(!host || !source?.owners || !source?.variants || !Array.isArray(model.variants))return false;
     const owners=Object.keys(source.owners).filter(Boolean).sort((a,b)=>a.localeCompare(b));
@@ -62,15 +62,23 @@
         '<span>'+num(record.fleet)+' registered</span></span><span class="ti-owner-values">'+['on','available','other'].map(k=>'<span><small>'+({on:'Out now',available:'Available',other:'Other status'}[k])+'</small><b>'+num(record[k])+'</b></span>').join('')+'</span>'+
         tube(use)+'<span class="ti-owner-share">'+share(use)+' on hire</span></button>';
     }).join('');
+    if(annualComparison){
+      get('.ti-owners').hidden=true;
+      get('.ti-head h3').textContent='Current variant demand';
+      get('.ti-head p').textContent='Select a product variant to inspect its hire activity.';
+    }
     const footer=get('.ti-fleet-foot');
     const all=source.total || {}, notes=[];
-    if(valid(all.fleet))notes.push('All owners · '+num(all.fleet)+' registered assets'+(valid(all.on)?', '+num(all.on)+' on hire':'')+'.');
+    if(!annualComparison&&valid(all.fleet))notes.push('All owners · '+num(all.fleet)+' registered assets'+(valid(all.on)?', '+num(all.on)+' on hire':'')+'.');
     if(valid(all.used) && model.period)notes.push(num(all.used)+' distinct assets had hire evidence · '+span(model.period)+'.');
     if(valid(radio?.on) && valid(radio?.fleet))notes.push('Radio equipment · '+num(radio.on)+' on hire from '+num(radio.fleet)+' registered.');
     footer.textContent=notes.join(' ');footer.hidden=!notes.length;
     const previousSelect=get('#ti-previous');
-    previousSelect.replaceChildren(...past.map((p,i)=>new Option(p.label||'Previous shutdown',String(i))));
-    previousSelect.value=state.prior;
+    if(annualComparison)get('#ti-history').remove();
+    else{
+      previousSelect.replaceChildren(...past.map((p,i)=>new Option(p.label||'Previous shutdown',String(i))));
+      previousSelect.value=state.prior;
+    }
     const motion=get('#ti-motion');
     function paintMotion(){
       const paused=host.classList.contains('ti-paused'),label=paused?'Play chart animation':'Pause chart animation';
@@ -146,7 +154,7 @@
         if(state.day==null || state.day>=days.length)state.day=days.length-1;
         daySlider.max=String(days.length-1);draw();selectDay(state.day);
       }
-      renderHistory();
+      if(!annualComparison)renderHistory();
     }
     function draw(){
       if(!chartDays.length || get('#ti-plot-section').hidden)return;
@@ -204,7 +212,7 @@
     get('#ti-clear').onclick=()=>{state.variant='';state.day=null;renderMix();renderDemand();get('#ti-assets').focus({preventScroll:true});};
     get('#ti-assets').onclick=()=>inspectAssets?.(state.owner,state.variant);
     get('#ti-more').onclick=()=>{state.limit+=12;renderMix();};
-    previousSelect.onchange=()=>{state.prior=previousSelect.value;renderHistory();};
+    if(!annualComparison)previousSelect.onchange=()=>{state.prior=previousSelect.value;renderHistory();};
     if(!isStatic){daySlider.oninput=()=>selectDay(+daySlider.value);plot.onpointerdown=hover;plot.onpointermove=e=>{if(e.buttons===1)hover(e);};}
     renderMix();renderDemand();
     if('ResizeObserver' in window)new ResizeObserver(draw).observe(plot);

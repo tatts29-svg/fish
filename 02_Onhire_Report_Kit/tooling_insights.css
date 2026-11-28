@@ -109,3 +109,11 @@
  #tooling-insights.ti-visible:not(.ti-paused,.ti-static) .ti-ring{animation:ti-observe 3.8s ease 1s infinite}
  @keyframes ti-observe{0%,15%{transform:scale(.85);opacity:.75}67%,100%{transform:scale(1.7);opacity:0}}
 }
+
+#tool-yearly-usage{min-width:0;max-width:100%;margin:.5rem 0 1rem}
+#tool-yearly-usage[hidden]{display:none}
+#tool-yearly-usage .tool-yearly-controls{display:grid;grid-template-columns:minmax(8rem,.7fr) minmax(0,2fr) auto;align-items:end;gap:.55rem .75rem;margin:0 0 .6rem}
+#tool-yearly-usage .tool-yearly-controls label{display:grid;min-width:0;gap:.18rem;color:var(--mu);font-size:.78rem;font-weight:650}
+#tool-yearly-usage select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:2.5rem;background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:.5rem;padding:0 .5rem;font:inherit}
+#tool-yearly-usage .tool-yearly-stock{white-space:normal;width:fit-content}
+@media(max-width:660px){#tool-yearly-usage .tool-yearly-controls{grid-template-columns:minmax(0,1fr)}#tool-yearly-usage select{font-size:16px}}

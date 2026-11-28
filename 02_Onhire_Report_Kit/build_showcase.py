@@ -919,6 +919,10 @@ def render(data, fonts, logo=None, client="MMG"):
         if "stock_categories" not in data:
             data["stock_categories"] = stock_categories.build(data)
         stock_categories.apply_pictures(data)
+        consumables = data["stock_categories"]["consumables"]
+        if "annual" not in consumables:
+            consumables["annual"] = stock_categories.consumable_annual.build(
+                data["consumable_usage"], consumables["products"], stock_categories.consumable_category)
     blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
     with open(PAGE_FILE, encoding="utf-8") as f:
         page = f.read()
@@ -936,7 +940,7 @@ def render(data, fonts, logo=None, client="MMG"):
                 with open(os.path.join(HERE, f"{feature}.{extension}"), encoding="utf-8") as asset:
                     page = page.replace(f"/*__{feature.upper()}_{extension.upper()}__*/", asset.read())
     if client == "MMG" and data.get("stock_categories"):
-        for filename in ("stock_catalogue.css", "tooling_catalogue.js", "consumables_catalogue.js"):
+        for filename in ("stock_catalogue.css", "annual_usage.css", "annual_usage.js", "tooling_catalogue.js", "tooling_annual.js", "consumables_catalogue.js"):
             marker = filename.upper().replace(".", "_")
             with open(os.path.join(HERE, filename), encoding="utf-8") as asset:
                 page = page.replace(f"/*__{marker}__*/", asset.read())

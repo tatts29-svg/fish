@@ -15,7 +15,7 @@ window.MMGToolingCatalogue = (() => {
   const metrics = record => counts.map(([key,label]) =>
     `<span data-measure="${key}"><b>${display(record[key])}</b><small>${label}</small></span>`).join('');
 
-  function mount(host, data, openAssets) {
+  function mount(host, data, openAssets, setAnnualScope) {
     const model = data.utilisation, evidence = model?.insights, catalogue = data.stock_categories?.tooling;
     if (!catalogue || !evidence?.variants || !Array.isArray(model.variants)) return false;
     const variants = model.variants.map(g => ({
@@ -26,6 +26,11 @@ window.MMGToolingCatalogue = (() => {
     variants.sort((a,b) => order.compare(familyName(a.group),familyName(b.group)) ||
       order.compare(a.group.name,b.group.name) || order.compare(a.group.variant,b.group.variant) ||
       order.compare(a.group.history_key,b.group.history_key));
+    const assetDescriptions=new Map((data.assets||[]).map(a=>[a.i,a.dk]));
+    const sizeRecords=new Map();
+    (data.cat?.tools||[]).forEach((family,ci)=>family.kinds.forEach((kind,ki)=>{
+      if(kind.sizes?.length>1)for(const dk of kind.d||[])sizeRecords.set(dk,'k:tools:'+ci+':'+ki);
+    }));
     const familyOptions = [...catalogue.categories].sort((a,b) => order.compare(a.name,b.name));
     const ownerNames = Object.keys(evidence.owners).sort(order.compare);
     let page = 0;
@@ -77,12 +82,14 @@ window.MMGToolingCatalogue = (() => {
       const used = model.period && stock.used>0 ? quantity(stock.used,'asset')+' with recorded use' : '';
       const availability = stock.fleet>0 && stock.available===0 ? (stock.on===stock.fleet?'Fully on hire':'None available') : '';
       const other = stock.other>0 ? display(stock.other)+' in another status' : '';
+      const sizeKeys=new Set(group.assets.map(a=>sizeRecords.get(assetDescriptions.get(a.id))));
+      const sizeRef=sizeKeys.size===1?[...sizeKeys][0]:null;
       const notes = [availability,used,other].filter(Boolean).map(text).join(' · ');
       return `<article class="catalogue-product" data-variant="${text(group.history_key)}">${photoHTML}
         <div class="catalogue-product-copy"><h4><button type="button" class="catalogue-product-title" data-assets="${text(group.history_key)}" aria-label="${text('View assets for '+label+' · '+displayOwner)}">${text(label)} <span aria-hidden="true" class="catalogue-product-arrow">›</span></button></h4>
         <small>${text([displayOwner,group.variant].filter(Boolean).join(' · '))}</small></div>
         <div class="catalogue-product-counts catalogue-metrics">${metrics(stock)}</div>
-        ${notes?`<small class="catalogue-product-note">${notes}</small>`:''}
+        ${notes||sizeRef?`<small class="catalogue-product-note">${notes}${notes&&sizeRef?' · ':''}${sizeRef?`<button type="button" class="lk catalogue-report-link" data-open="${text(sizeRef)}">Sizes and stock</button>`:''}</small>`:''}
       </article>`;
     }
     function paint() {
@@ -96,6 +103,7 @@ window.MMGToolingCatalogue = (() => {
         if(status.value && !(status.value==='none' ? stock.available===0 : stock[status.value]>0))continue;
         selected.push({...variant,stock});
       }
+      setAnnualScope?.({owner:owner.value,family:family.value,keys:family.value||words.length||status.value?selected.map(row=>row.group.history_key):null});
       const maxPage=Math.max(0,Math.ceil(selected.length/pageSize)-1);
       page=Math.min(page,maxPage);
       const start=page*pageSize,visible=selected.slice(start,start+pageSize);

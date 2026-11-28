@@ -4,6 +4,7 @@ from decimal import Decimal
 import re
 
 import catalogue
+import consumable_annual
 from consumable_usage import number
 from onhire_record import display_name_order
 from variant_history import snapshot_key
@@ -184,6 +185,7 @@ def consumables(lines, usage):
     for product in products:
         cats[product["category"]].append(product)
     return {"as_at":usage["as_at"], "products":products,"total":_cons_rollup(products),
+            "annual": consumable_annual.build(usage, products, consumable_category),
             "categories":[{"name":cat, **_cons_rollup(cats[cat])} for cat in sorted(cats,key=display_name_order)]}
 
 
