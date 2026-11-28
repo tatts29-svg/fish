@@ -36,6 +36,7 @@ import rental_return_patterns
 from onhire_record import age_fields, display_name_order
 import shift_movements
 import stock_categories
+import tooling_photos
 import stocktake  # noqa: E402
 import sds_register  # noqa: E402
 import utilisation  # noqa: E402
@@ -920,7 +921,11 @@ def render(data, fonts, logo=None, client="MMG"):
     if (data.get("utilisation") or {}).get("insights") and "consumable_usage" in data and "clines" in data:
         if "stock_categories" not in data:
             data["stock_categories"] = stock_categories.build(data)
+        elif any("demand_peak" not in group for group in data["utilisation"]["variants"]):
+            stock_categories.apply_demand_peaks(data["utilisation"])
         stock_categories.apply_pictures(data)
+        if client == "MMG" and data.get("job", {}).get("title") == "MMG Dugald River":
+            tooling_photos.apply(data)
         consumables = data["stock_categories"]["consumables"]
         if "annual" not in consumables:
             consumables["annual"] = stock_categories.consumable_annual.build(

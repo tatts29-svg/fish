@@ -133,8 +133,7 @@ window.MMGConsumablesCatalogue = (() => {
         }
         const obs = matched.get(period.id);
         const value = product ? obs?.issued : values[index];
-        const detail = product && obs?.source_sku ? 'Complete Sales Stock export · earlier stock code '+obs.source_sku : '';
-        return {value,detail};
+        return {value};
       });
       const scope = product ? product.name+' · '+product.sku : family.value || 'All MMG consumables';
       const basis = unit.value ? unit.value+' issued' : 'recorded units issued';
@@ -167,6 +166,9 @@ window.MMGConsumablesCatalogue = (() => {
 
   function mount(host, stock, data, documents) {
     if (!host || !Array.isArray(stock?.products)) return false;
+    const periodDates=new Map((data.consumable_usage?.history||[]).map(r=>[r.id,r.start||'']));
+    const periods=[...(stock.annual?.periods||[])].filter(p=>p.complete)
+      .sort((a,b)=>(periodDates.get(b.id)||'').localeCompare(periodDates.get(a.id)||'')||b.year-a.year||order.compare(b.label,a.label));
     const products = stock.products.map(p => {
       const lines = (p.lines || []).filter(i=>Number.isInteger(i) && data.clines[i]);
       const entries = lines.map(i=>data.clines[i]);
@@ -181,7 +183,10 @@ window.MMGConsumablesCatalogue = (() => {
       const category = p.category || 'Unclassified';
       const name = p.name || p.sku || 'Product name unavailable';
       const term = normal([name,category,p.sku,...codes,...entries.flatMap(l=>[l.name,l.bar,l.bin,l.storage_location])].filter(Boolean).join(' '));
-      return {...p,name,category,lines,photo,codes,term,low,min,sds:sds.length===1?sds[0]:null};
+      const usage=data.consumable_usage?.rows?.[p.usage_index];
+      const readings=new Map((usage?.history||[]).filter(r=>r.qualified&&Number.isFinite(r.issued)).map(r=>[r.id,r]));
+      const past=periods.filter(period=>readings.has(period.id)).map(period=>({...readings.get(period.id),label:period.label}));
+      return {...p,name,category,lines,photo,codes,term,low,min,past,averageNet:usage?.average_net,netShuts:usage?.net_shuts,sds:sds.length===1?sds[0]:null};
     });
     const families = [...new Set(products.map(p=>p.category))].sort(order.compare);
     const byCategory = new Map((stock.categories || []).map(c=>[c.name,c]));
@@ -201,6 +206,24 @@ window.MMGConsumablesCatalogue = (() => {
     for (const name of families) select.add(new Option(name+' ('+categoryCounts.get(name)+')',name));
     let page=0;
 
+    function productHistory(p) {
+      const hasAverage=Number.isFinite(p.averageNet)&&p.netShuts>0;
+      const unit=(p.unit||'').trim()||(p.averageNet===1?'unit':'units');
+      const average=hasAverage?amount(p.averageNet):'—';
+      const label='Average used per shutdown';
+      const benchmark='<span class="catalogue-history-average"><span class="catalogue-history-value">'+average+
+        '</span>'+(hasAverage?' <small>'+esc(unit)+'</small>':'')+'</span>';
+      if(!p.past.length)return '<div class="catalogue-product-history catalogue-history-summary"><span>'+label+'</span>'+benchmark+'</div>';
+      const coverage=hasAverage?p.netShuts+' completed '+(p.netShuts===1?'shutdown':'shutdowns'):'Past shutdowns';
+      const rows=p.past.map(r=>'<tr data-period="'+esc(r.id)+'"><th scope="row">'+esc(r.label)+'</th>'+
+        ['issued','credited','net'].map(k=>'<td data-metric="'+k+'">'+(Number.isFinite(r[k])?amount(r[k]):'—')+'</td>').join('')+'</tr>').join('');
+      const accessible=label+' for '+p.name+(hasAverage?', '+average+' '+unit+' across '+coverage:'');
+      return '<details class="catalogue-product-history"><summary class="catalogue-history-summary" aria-label="'+esc(accessible)+'"><span class="catalogue-history-caption">'+label+
+        '<small>'+coverage+'</small></span>'+benchmark+'<i aria-hidden="true"></i></summary><table data-product-history aria-label="Past shutdown usage for '+
+        esc(p.name)+'"><thead><tr><th scope="col">Shutdown</th><th scope="col">Issued</th><th scope="col">Credited</th><th scope="col">Net used</th></tr></thead><tbody>'+
+        rows+'</tbody></table></details>';
+    }
+
     function card(p) {
       const title = p.lines.length===1 ? `<button class="catalogue-product-title" type="button" data-open="stockline:${p.lines[0]}">${esc(p.name)}</button>` : esc(p.name);
       const identifiers = [p.sku && 'SKU '+p.sku,p.codes.length && 'MMG '+p.codes.join(', '),p.unit].filter(Boolean).join(' · ');
@@ -212,7 +235,7 @@ window.MMGConsumablesCatalogue = (() => {
         return `<button class="btn ghost" type="button" data-open="stockline:${i}">${esc(l.bin || l.storage_location || l.name || 'Stock line')} · ${amount(l.have)} on shelf</button>`;
       }).join('')}</details>` : '';
       const sds = p.sds ? `<a class="catalogue-sds" href="${esc(p.sds.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open safety data sheet for ${esc(p.name)}">Safety data sheet ↗</a>` : '';
-      return `<article class="catalogue-product" data-sku="${esc(p.sku || '')}">${p.photo ? `<div class="catalogue-product-photo"><img src="${esc(p.photo)}" alt="" loading="lazy" decoding="async" width="72" height="72"></div>` : ''}<div class="catalogue-product-copy"><strong>${title}</strong>${identifiers?`<small>${esc(identifiers)}</small>`:''}${stockStatus}${bins}${sds}</div><dl class="catalogue-product-counts">${metrics}</dl></article>`;
+      return `<article class="catalogue-product" data-sku="${esc(p.sku || '')}">${p.photo ? `<div class="catalogue-product-photo"><img src="${esc(p.photo)}" alt="" loading="lazy" decoding="async" width="72" height="72"></div>` : ''}<div class="catalogue-product-copy"><strong>${title}</strong>${identifiers?`<small>${esc(identifiers)}</small>`:''}${stockStatus}${bins}${sds}</div><dl class="catalogue-product-counts">${metrics}</dl>${productHistory(p)}</article>`;
     }
     function group(name, rows) {
       const family=byCategory.get(name);

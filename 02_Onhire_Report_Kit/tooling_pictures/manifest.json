@@ -1,0 +1,128 @@
+{
+  "d:COATES|RETRACTABLE LANYARD 2.5M 140KG": {
+    "thumbnail": "retractable-lanyard-2-5m-140kg-tile.webp",
+    "detail": "retractable-lanyard-2-5m-140kg.webp",
+    "reference": "Specification reference",
+    "supplier": "Irudek",
+    "caption": "The pictured lanyard matches the recorded 2.5 m length and 140 kg rating.",
+    "source_url": "https://www.irudek.com/en/product/tiger/",
+    "image_url": "https://cms.irudek.com/uploads/2025/05/TIGER-1.png",
+    "source_sha256": "9833b659a1fb0b2c1b8e2c125864ef2d0020ba2fe963105fbd454370b2f10f08"
+  },
+  "v:AIRHADMINANITTO": {
+    "thumbnail": "minsup-nitto-components-tile.webp",
+    "detail": "minsup-nitto-components.webp",
+    "reference": "Adaptor components",
+    "supplier": "Brüder Australia and REMA TIP TOP Australia",
+    "caption": "Two supplier photos show the 400CF Minsup A-type coupling and 40SM Nitto socket separately. The supplier lists this pair as the adaptor assembly.",
+    "source_url": "https://www.machines4u.com.au/view/advert/Minsup-to-Nitto-Adaptor-400CF-40SM/1266200/",
+    "components": [
+      {
+        "file": "400CF.jpg",
+        "part": "400CF",
+        "label": "Minsup A-type coupling · ½″ female thread",
+        "supplier": "Brüder Australia",
+        "product_url": "https://www.bruderaustralia.com.au/products/400cf-a-type-minsup-coupling-with-1-2-female-thread",
+        "photo_url": "https://cdn.shopify.com/s/files/1/0741/2868/7257/files/bruder-400cf-minsup-coupling-half-inch-female_6276da8b-6b44-4f31-af4b-fc8f5424771c.jpg?v=1789450818",
+        "pixels": [
+          1000,
+          1000
+        ],
+        "sha256": "60a611c7f33554bf716daea099a18bd9471dd5c93574fd2748142e92c79ba391"
+      },
+      {
+        "file": "socket-rema.jpg",
+        "part": "40SM",
+        "label": "Nitto socket · ½″ male thread",
+        "supplier": "REMA TIP TOP",
+        "product_url": "https://shop.rema-tiptop.com.au/air-nitto-40sm-1-2-m-coupler",
+        "photo_url": "https://shop.rema-tiptop.com.au/Images/ProductImages/152101.jpg",
+        "pixels": [
+          1000,
+          1000
+        ],
+        "sha256": "ff4e588d4ae6e7a5f9e749ad76f08acce7c2cd172947a38d4dae1bfe952f0d38"
+      }
+    ]
+  },
+  "v:AIRHOSEFITTMINSUPTHOR": {
+    "thumbnail": "thor-coupling-end-tile.webp",
+    "detail": "thor-coupling-end.webp",
+    "reference": "Thor coupling end reference",
+    "supplier": "Dixon Australia",
+    "caption": "Dixon Thor-interchange coupling end. Confirm the part number and thread against the store fitting.",
+    "source_url": "https://australia.dixonvalve.com/en/products/dual-lock-p-series-thor-interchange-male-thread-coupler/4pm3",
+    "image_url": "https://australia.dixonvalve.com/sites/default/files/images/dual-lock-p-series-thor-interchange-male-thread-coupler-w-knurled-flanged-sleeve_4pm6_color_lg_watermarked.jpg",
+    "source_sha256": "c4ef765f6ced18a2aef704a6531a7ede5b5c8a2f7dca4a6c063d03f16f169fee"
+  },
+  "v:GRINDERPENCIL": {
+    "thumbnail": "pencil-grinder-6mm-240v-tile.webp",
+    "detail": "pencil-grinder-6mm-240v.webp",
+    "reference": "Coates catalogue photo",
+    "supplier": "Coates",
+    "caption": "Coates product 32075, a 6 mm, 240 V pencil grinder.",
+    "source_url": "https://www.coates.com.au/hire/small-tools-and-equipment/angle-bench-die-grinders/grinder-pencil-6mm-240v",
+    "image_url": "https://images1.cmp.optimizely.com/assets/Grinder+-+Pencil+6mm+240V_32075.webp/Zz05NDIwZDIyNjMxNmIxMWYwYmU4ZGQ2YmY1Y2Q0NzRhMA==",
+    "source_sha256": "73cb34abb2a589c2d6487c9e909e75b47d0cd09689557d680389e334f3bd9fd1"
+  },
+  "v:LEADEXT240V10AMP": {
+    "thumbnail": "extension-lead-20m-10a-tile.webp",
+    "detail": "extension-lead-20m-10a.webp",
+    "reference": "Specification reference",
+    "supplier": "HPM · Bunnings Australia",
+    "caption": "HPM 20 m, 10 A lead. The pictured brand is a specification match.",
+    "source_url": "https://www.bunnings.com.au/hpm-20m-1-5mm-10a-3-core-extra-heavy-duty-tradesman-extension-lead_p4420229",
+    "image_url": "https://media.bunnings.com.au/api/public/content/599c26cc562541ab8ff21cd3073b9e25?v=4fe12ca2&t=w1200",
+    "source_sha256": "dd81710073c2f56710b744782d632751bf756c80ddc0a69c06df985bf6814b81"
+  },
+  "v:LEADEXT240V10AMPNEOPRENE": {
+    "thumbnail": "rubber-extension-lead-20m-10a-tile.webp",
+    "detail": "rubber-extension-lead-20m-10a.webp",
+    "reference": "Specification reference",
+    "supplier": "Extension Leads Online",
+    "caption": "H07RN-F rubber lead. The supplier uses this photo across lengths, including the 20 m option.",
+    "source_url": "https://extensionleadsonline.com.au/product/10a-240v-rubber-lead/",
+    "image_url": "https://extensionleadsonline.com.au/wp-content/uploads/2020/07/rubber-new-opt.png",
+    "source_sha256": "82658ba5a61bf849adeaaccc9c189e895eb32735285d0f34bb140c70906450a4"
+  },
+  "v:SOCKETIMP3/4-DR23/16": {
+    "thumbnail": "three-quarter-drive-impact-socket-tile.webp",
+    "detail": "three-quarter-drive-impact-socket.webp",
+    "reference": "Family reference",
+    "supplier": "SUNEX Tools · 3/4 inch drive SAE impact sockets",
+    "caption": "The photo illustrates a ¾ inch drive impact socket. Confirm the opening against the size stamped on the store tool.",
+    "source_url": "https://sunextools.com/products/3-4-dr-1-7-16-impact-socket",
+    "image_url": "https://sunextools.com/cdn/shop/files/6819aa271c61ff18fb4ce967f9ee914f1dda9081_446_1_1e9442f0-41ce-4daf-9458-78b6b01c72d5.jpg?v=1776797547",
+    "source_sha256": "c288d007af191c0a4326d7091d6ffc48c038b2e3de72d2b099e9e6d3f4b6de8c"
+  },
+  "v:SOCKETIMPMET1/2DR1-1/4": {
+    "thumbnail": "half-drive-impact-socket-tile.webp",
+    "detail": "half-drive-impact-socket.webp",
+    "reference": "Reference photo",
+    "supplier": "Great Lakes Power Tools · Milwaukee 49-66-6214",
+    "caption": "1¼ inch impact socket with ½ inch drive. The pictured brand is a specification match.",
+    "source_url": "https://greatlakespowertools.com/milwaukee-49-66-6214-impact-1-2-drive-1-1-4-socket/",
+    "image_url": "https://cdn11.bigcommerce.com/s-7thbvda761/images/stencil/1280x1280/products/6495/12334/49-66-6214__40157.1727372423.jpg?c=1",
+    "source_sha256": "8404c6e773e3bf3058088a11b4c4bb6fb7b372b0f941dd1e3251d5e69b367dd8"
+  },
+  "v:SPANNERCOM2-13/16": {
+    "thumbnail": "imperial-combination-spanner-tile.webp",
+    "detail": "imperial-combination-spanner.webp",
+    "reference": "Family reference",
+    "supplier": "Williams Industrial · SUPERCOMBO SAE combination wrenches",
+    "caption": "This imperial combination spanner illustrates the tool family. Confirm the opening on the tool, as the SiteIQ description and code give different sizes.",
+    "source_url": "https://www.williams-industrial.com/us_en/supercombor-combination-wrenches--12-point--sae-pb_11---12sc.html",
+    "image_url": "https://pimdata.williams-industrial.com/media/sub422/174fd40f570b613f.png",
+    "source_sha256": "e142a092ba7291510c975f18a1f01b8422a28a61ec953d09240b7de8ac5ae335"
+  },
+  "v:WELDMIG200A240V": {
+    "thumbnail": "electric-mig-welder-200a-240v-tile.webp",
+    "detail": "electric-mig-welder-200a-240v.webp",
+    "reference": "Specification reference",
+    "supplier": "WIA",
+    "caption": "Weldmatic 200, a 240 V MIG welder rated to 200 A.",
+    "source_url": "https://welding.com.au/equipment/multi-process/weldmatic-200-cp150--1",
+    "image_url": "https://welding.com.au/product/image/mediumlarge/cp150-1_0.jpeg",
+    "source_sha256": "edc3bf297652d48ccfe4661c9c6bfcb89299e2039acc1764238065da4f10c769"
+  }
+}

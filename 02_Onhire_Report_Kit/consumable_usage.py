@@ -79,7 +79,7 @@ def line(sku, rows):
     return {"sku": sku, "name": title, "unit": unit, "product_barcode": next(iter(barcodes)) if len(barcodes) == 1 else "",
             "available_for_mmg": number(stock_total), "issued": number(issued), "credited": number(credited),
             "net": number(issued - credited) if issued is not None and credited is not None else None,
-            "history": [], "average_issued": None, "average_shuts": 0}
+            "history": [], "average_issued": None, "average_shuts": 0, "average_net": None, "net_shuts": 0}
 
 
 def summarise_rows(sales_rows):
@@ -112,31 +112,72 @@ def material_number(barcode):
     return match[1] if match else ""
 
 
+# Reviewed alternate wordings on the original full Sales Stock exports. This
+# table is keyed by the complete MMG material number; words alone cannot use it.
+_MATERIAL_NAMES = {
+    "10097512": ("filter,particulate,p2,2pk,2125,3m", "filter,respirator,disc,pk/2"),
+    "10097463": ("goggles,u/sonic,clear,9302.345,uvex", "goggles,indust,se9302-345"),
+    "10460266": ("sweatband,hardhat,replacement,3m,ta094 v", "sweatband,hardhat,replacement,3m,ta094"),
+}
+for _size, _material in ((6, "10097478"), (7, "10097476"), (8, "10097477"), (9, "10097479"), (12, "10097482")):
+    _MATERIAL_NAMES[_material] = (f"gumboots,pvc style 024,sz {_size},blundstone", f"gumboots,pvc,sz {_size}")
+
+
+def specification(name):
+    """Allow equivalent wording while retaining model, size, colour, pack and material."""
+    words = {"hndl":"handle", "ss":"stainless steel", "rows":"row", "sz":"size"}
+    name = re.sub(r"\b(hndl|ss|rows|sz)\b", lambda m: words[m[0]], product_description(name))
+    name = re.sub(r"(?<=\d)\s+(?=(?:mm|cm|ml|kg|tpi)\b)", "", name)
+    fields = tuple(field.strip() for field in name.split(",") if field.strip())
+    # Do not interchange dimensions that are distinguished by their position.
+    ordered_sizes = tuple(field for field in fields if any(ch.isdigit() for ch in field))
+    return (fields[0], tuple(sorted(fields[1:])), ordered_sizes) if fields else None
+
+
 def description_matches(current, archived, existing_codes):
-    """One historical product can supply at most one current product per source."""
+    """Grant at most one current SKU each historical source line, preferring exact evidence."""
     current_codes = {item["sku"] for item in current}
-    by_name = defaultdict(list)
-    for old in archived:
-        if old["name"] != old["sku"]:
-            by_name[product_description(old["name"])].append(old)
-    counts = Counter(product_description(item["name"]) for item in current)
-    new_bars = Counter(material_number(item.get("product_barcode")) for item in current)
-    old_bars = Counter(material_number(old.get("product_barcode")) for old in archived)
-    matches = {}
-    for item in current:
-        name = product_description(item["name"])
-        candidates = by_name.get(name, ())
-        if not name or item["sku"] in existing_codes or counts[name] != 1 or len(candidates) != 1:
-            continue
-        old = candidates[0]
-        if old["sku"] in current_codes or old["unit"] != item["unit"] or item["unit"] is None:
-            continue
-        old_bar = material_number(old.get("product_barcode"))
-        new_bar = material_number(item.get("product_barcode"))
-        if old_bar and new_bar and old_bar != new_bar:
-            continue
-        method = "barcode" if new_bar and old_bar == new_bar and new_bars[new_bar] == old_bars[old_bar] == 1 else "description"
-        matches[item["sku"]] = {"match_method": method, "source_sku": old["sku"], "source_name": old["name"]}
+    old = [r for r in archived if r["name"] and r["name"] != r["sku"]]
+    new_bars = Counter(material_number(r.get("product_barcode")) for r in current)
+    old_bars = Counter(material_number(r.get("product_barcode")) for r in archived)
+    matches, used = {}, set()
+
+    def verified_material(row):
+        material = material_number(row.get("product_barcode"))
+        if material and old_bars[material] == new_bars[material] == 1:
+            if product_description(row["name"]) in _MATERIAL_NAMES.get(material, ()):
+                return material
+        return None
+
+    # A fall-back index must include occupied and duplicate rows on both sides:
+    # another catalogue item with the same signature makes that evidence ambiguous.
+    keys = [(lambda row: product_description(row["name"]), "description"),
+            (lambda row: specification(row["name"]), "equivalent"),
+            (verified_material, "barcode")]
+    for key, method in keys:
+        historic = defaultdict(list)
+        for row in old:
+            historic[key(row)].append(row)
+        counts = Counter(key(item) for item in current)
+        for item in current:
+            sku = item["sku"]
+            if sku in matches or sku in existing_codes:
+                continue
+            signature = key(item)
+            candidates = historic.get(signature, ())
+            if not signature or counts[signature] != 1 or len(candidates) != 1:
+                continue
+            other = candidates[0]
+            if other["sku"] in used or other["sku"] in current_codes or item["unit"] is None or other["unit"] != item["unit"]:
+                continue
+            before = material_number(other.get("product_barcode"))
+            after = material_number(item.get("product_barcode"))
+            if before and after and before != after:
+                continue
+            strong_bar = before and before == after and old_bars[before] == new_bars[after] == 1
+            matches[sku] = {"match_method":"barcode" if strong_bar else method,
+                            "source_sku":other["sku"], "source_name":other["name"]}
+            used.add(other["sku"])
     return matches
 
 
@@ -414,16 +455,30 @@ def build(rows, sales_ref, expected_schedule, current_start, minmax=None, archiv
             warnings.append("The closeout confirmation has no valid sales snapshot time.")
     matches_by_period = {key: description_matches(items, meta.get("_products", ()), values)
                          for key, (meta, values) in periods.items()}
+    sales_by_period = {key: {row["sku"]:row for row in meta.get("_products", ())}
+                       for key, (meta, _) in periods.items() if meta["source"].startswith(SOURCE)}
     for item in items:
-        qualified = []
+        qualified, net_usage = [], []
         for key, (meta, values) in periods.items():
             match = matches_by_period[key].get(item["sku"], {})
-            matched = values.get(match.get("source_sku", item["sku"]))
-            amount = matched[1] if matched and item["unit"] is not None and matched[0] == item["unit"] else None
+            source_sku = match.get("source_sku", item["sku"])
+            matched = values.get(source_sku)
+            sale = sales_by_period.get(key, {}).get(source_sku, {})
+            old_material = material_number(sale.get("product_barcode"))
+            new_material = material_number(item.get("product_barcode"))
+            compatible = matched and item["unit"] is not None and matched[0] == item["unit"]
+            if old_material and new_material and old_material != new_material:
+                compatible = False
+            amount = matched[1] if compatible else None
+            credit = quantity(sale.get("credited")) if compatible else None
             use = amount is not None and meta["status"] == "complete"
             if use:
                 qualified.append(amount)
-            reading = {"id": meta["id"], "issued": number(amount), "qualified": use, **match}
+            net = amount - credit if amount is not None and credit is not None else None
+            if use and net is not None:
+                net_usage.append(net)
+            reading = {"id":meta["id"], "issued":number(amount), "credited":number(credit), "net":number(net),
+                       "qualified":use, **match}
             for older, older_values in meta.get("_additional_values", []):
                 prior = older_values.get(item["sku"])
                 if prior and prior[0] == item["unit"]:
@@ -434,6 +489,9 @@ def build(rows, sales_ref, expected_schedule, current_start, minmax=None, archiv
         if qualified:
             item["average_shuts"] = len(qualified)
             item["average_issued"] = number(round(sum(qualified) / len(qualified), 2))
+        if net_usage:
+            item["net_shuts"] = len(net_usage)
+            item["average_net"] = number(round(sum(net_usage) / len(net_usage), 2))
     product_sources = []
     for meta, _ in periods.values():
         meta.pop("_additional_values", None)

@@ -86,12 +86,33 @@ class ConsumableUsage(unittest.TestCase):
         self.write([past(status="partial", start="", end="", issued=4)])
         r = self.report()
         self.assertEqual(r["history"][0]["status"], "partial")
-        self.assertEqual(r["rows"][0]["history"], [{"id": "july-2026", "issued": 4, "qualified": False}])
+        self.assertEqual(r["rows"][0]["history"], [{"id":"july-2026","issued":4,"credited":None,"net":None,"qualified":False}])
         self.assertEqual(r["rows"][0]["average_shuts"], 0)
         self.write([past(issued=8), past(status="partial", as_at="2026-07-25T08:00", start="", end="", issued=4)])
         self.assertEqual(self.report()["rows"][0]["average_issued"], 8)
         self.write([past(job="A different mine")])
         self.assertFalse(self.report()["history"])
+
+    def test_net_average_uses_recorded_issue_and_credit_and_preserves_zero_and_negative(self):
+        def source(key, issued, credited, status="complete"):
+            return past(key, source=usage.SOURCE, status=status, rows=[dict(sku="old",name="BRUSH,WIRE,4 ROW,SS,WOODEN HNDL",
+                         unit="",issued=issued,credited=credited)])
+        self.write([source("a",8,3),source("b",0,2),source("c",0,0),source("d",12,None),source("e",99,12,"partial")])
+        row = self.report([stock(sku="new",SKU_DESCRIPTION="Brush, wire, 4 rows, stainless steel, wooden handle")])["rows"][0]
+        self.assertEqual((row["average_issued"],row["average_shuts"],row["average_net"],row["net_shuts"]), (5,4,1,3))
+        history = {r["id"]:r for r in row["history"]}
+        self.assertEqual([history[k]["net"] for k in "abcde"], [5,-2,0,None,87])
+        self.assertEqual(history["a"]["credited"],3)
+        self.assertEqual(history["a"]["match_method"],"equivalent")
+        self.assertEqual(history["a"]["source_sku"],"old")
+        self.assertFalse(history["e"]["qualified"])
+
+    def test_reused_sku_with_conflicting_material_number_stays_unmatched(self):
+        self.write([past(source=usage.SOURCE, rows=[dict(sku="A",name="BRUSH,WIRE,4 ROW,WELD",unit="",
+                                                         product_barcode="10092148",issued=2,credited=1)])])
+        row = self.report([stock(SKU_DESCRIPTION="BRUSH,WIRE,4 ROW,SS,WOODEN HNDL",SKU_BARCODE="10004411")])["rows"][0]
+        reading = row["history"][0]
+        self.assertEqual((reading["qualified"],reading["issued"],reading["credited"],reading["net"]),(False,None,None,None))
 
     def test_unit_conflict_disqualifies_comparison_even_if_archive_unit_is_missing(self):
         self.write([past()])

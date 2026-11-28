@@ -114,6 +114,40 @@ def apply_pictures(data):
         group["pic"] = one(photos - {None}, None)
 
 
+def _recorded_peaks(group, periods):
+    """Highest observed concurrency for this variant and its individual fleet owners."""
+    result = {"owners": {}}
+
+    def consider(target, key, peak, basis, scope):
+        if type(peak) is int and peak >= 0 and (key not in target or peak > target[key]["count"]):
+            target[key] = {"count": peak, "basis": basis, "scope": scope}
+
+    key = group["history_key"]
+    owners = {asset["owner"] for asset in group["assets"] if asset.get("owner")}
+    for period in periods:
+        # Read only attributed observations. Absence of a variant in an archived
+        # ledger does not establish a zero across past shutdowns.
+        scope = period.get("label") or "Previous shutdown"
+        reading = period.get("variants", {}).get(key, {})
+        consider(result, "all", reading.get("peak"), "Timed rental records", scope)
+        owner_readings = period.get("variant_owners", {}).get(key, {})
+        for owner in owners:
+            reading = owner_readings.get(owner.casefold(), {})
+            consider(result["owners"], owner, reading.get("peak"), "Timed rental records", scope)
+
+    # The description-level register carries a peak only when the description
+    # identifies one variant. It does not attribute that peak to a fleet owner.
+    consider(result, "all", group.get("prior_peak"), "Matched tool description", "Previous shutdowns")
+    return result
+
+
+def apply_demand_peaks(util):
+    periods = [period for period in util.get("average_on_hire", {}).get("previous", [])
+               if period.get("quality") == "recorded" and not period.get("excluded_rows")]
+    for group in util["variants"]:
+        group["demand_peak"] = _recorded_peaks(group, periods)
+
+
 def tooling(data):
     util = data["utilisation"]
     insights = util["insights"]
@@ -122,6 +156,7 @@ def tooling(data):
     # Previously generated packs can be rendered again. Resolve legacy report
     # categories via exact asset-to-description links; an ambiguous image stays blank.
     asset_desc = {row["i"]:row["dk"] for row in data.get("assets", [])}
+    apply_demand_peaks(util)
     for group in variants:
         if "category" not in group:
             names = {asset_desc.get(a["id"], "") for a in group["assets"]}

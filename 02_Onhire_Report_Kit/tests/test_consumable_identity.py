@@ -32,3 +32,25 @@ class ConsumableIdentity(unittest.TestCase):
         for extra in [{"product_barcode":"10000099"}, {"unit":"box"}, {"name":"A,15MM"}, {"name":"A,1.5MM BOX/10"}]:
             self.assertFalse(description_matches(current, [{**old, **extra}], {"old"}))
         self.assertNotEqual(product_description(".5mm"), product_description("5mm"))
+
+    def test_equivalent_complete_specs_preserve_material_model_size_pack_and_tpi(self):
+        now = product("new","BRUSH,WIRE,4 ROW,SS,WOODEN HNDL")
+        old = product("old","Brush, stainless steel, wire, wooden handle, 4 rows")
+        self.assertEqual(description_matches([now],[old],{"old"})["new"]["match_method"],"equivalent")
+        for name in ("BRUSH,WIRE,4 ROW,WELD", "BRUSH,WIRE,ROT,TWIST KNOT,100X14MM", "BRUSH,WIRE,3 ROW,SS,WOODEN HNDL",
+                     "BRUSH,WIRE,4 ROW,SS,WOODEN HNDL,PK/2", "BRUSH,WIRE,4 ROW,MS,WOODEN HNDL"):
+            self.assertFalse(description_matches([now], [product("old", name)], {"old"}))
+        self.assertFalse(description_matches([now,dict(now,sku="second")],[old],{"old"}))
+        self.assertFalse(description_matches([now],[old,dict(old,sku="duplicate")],{"old","duplicate"}))
+        self.assertFalse(description_matches([product("new","BLADE,18 TPI")],[product("old","BLADE,24 TPI")],{"old"}))
+        self.assertFalse(description_matches([product("new","BUSH,8MM,6MM")],[product("old","BUSH,6MM,8MM")],{"old"}))
+
+    def test_reviewed_changed_description_requires_unique_full_material_number(self):
+        short = "MMG GUMBOOTS,PVC,SZ 6"
+        new = product("new","GUMBOOTS,PVC STYLE 024,SZ 6,BLUNDSTONE MMG2025","2025MMG10097478")
+        old = product("old",short,"10097478MMG")
+        self.assertEqual(description_matches([new],[old],{"old"})["new"]["match_method"],"barcode")
+        for candidate in (dict(old,name=short.replace("6","7")),dict(old,product_barcode="10097477"),
+                          dict(old,unit="pair"),dict(old,product_barcode="MMG010"),dict(old,name=short+",BOX/6")):
+            self.assertFalse(description_matches([new],[candidate],{"old"}))
+        self.assertFalse(description_matches([new,dict(new,sku="duplicate")],[old],{"old"}))

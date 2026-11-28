@@ -75,8 +75,9 @@ def match_details(current, record):
     if record.get("issued") is None:
         return None, None, None
     method = record.get("match_method")
-    if method in ("description", "barcode"):
-        label = "Exact product description" if method == "description" else "Verified barcode"
+    labels = {"description":"Exact product description", "equivalent":"Equivalent product specification", "barcode":"Verified barcode"}
+    if method in labels:
+        label = labels[method]
         return record.get("source_sku"), record.get("source_name"), label
     if record.get("source_sku") and record["source_sku"] != current.get("sku"):
         return record["source_sku"], record.get("source_name"), None

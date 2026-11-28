@@ -392,6 +392,8 @@ footer .cr{display:inline-block;margin-top:6px;font-size:11.5px;color:var(--dim)
 #stock-photo-large{display:block;width:100%;height:min(76dvh,clamp(512px,36vw,780px));object-fit:scale-down;background:#080a0c}
 #stock-photo-dialog.full-resolution{width:fit-content;max-width:94vw}
 #stock-photo-dialog.full-resolution #stock-photo-large{width:auto;height:auto;max-width:92vw;max-height:calc(93dvh - 84px);margin:auto;object-fit:scale-down}
+#stock-photo-dialog:has(#stock-photo-credit:not([hidden])) #stock-photo-large{max-height:58dvh}
+#stock-photo-credit{margin:0;padding:.6rem .85rem;color:var(--mu);font-size:.83rem;line-height:1.4;max-width:80ch}
 
 @media(max-width:500px){.dh:has(.stock-photo){display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px}.dh .stock-photo{width:100%}.dh:has(.stock-photo) .qrb{justify-self:start;grid-column:2;margin-left:0!important}.dh:has(.stock-photo) h3{overflow-wrap:anywhere}}
 /* detail drawer */
@@ -2166,6 +2168,7 @@ __CONTACTS__
 <dialog id="stock-photo-dialog" aria-labelledby="stock-photo-name">
 <div class="stock-photo-bar"><h3 id="stock-photo-name"></h3><button class="ib" type="button" id="stock-photo-close" aria-label="Close photo">×</button></div>
 <img id="stock-photo-large" alt="">
+<p id="stock-photo-credit" hidden></p>
 </dialog>
 <div id="tip"></div>
 
@@ -3226,7 +3229,8 @@ if(enhanced){
   $('#tl-util').closest('.card').remove();
   if(!catalogue)$('#tl-lead').textContent='Compare the MMG and Coates fleets, inspect product variants and trace demand across the shutdown.';
 }else $('#tl-util').innerHTML=dial(K.coates_out,K.coates,'Coates tooling on hire','of the Coates fleet at this pull')+dial(K.other_out,K.other,`${K.other_owner}-owned equipment out`,`of the ${K.other_owner} fleet at this pull`)+dial(D.comm?.on,D.comm?.fleet,'Radio equipment on hire','of radio-related rental assets at this pull');
-bars($('#tl-tools'),D.tools_util.map(t=>{
+if(catalogue)$('#tl-tools').closest('.card').remove();
+else bars($('#tl-tools'),D.tools_util.map(t=>{
   const k=t.dk||t.name.toUpperCase();
   return toolHoldingRow(t,D.tools[k]?k:null,true);
 }),{pic:1});
@@ -3271,9 +3275,9 @@ function initConsumableUsage(report){
     $('#cu-summary').textContent,notes,'The product report shows gross issues, recorded credits, net usage and the average gross issues per comparable prior shutdown.'].join('\n\n');
   $('#cu-email').href='mailto:?subject='+encodeURIComponent('MMG Dugald River · '+status+' consumables usage and handback')+'&body='+encodeURIComponent(emailBody);
   $('#cu-email').title='Opens an email draft. Download the PDF or Excel file to attach it.';
-  $('#cu-reading').textContent='Gross issued less recorded credits gives net usage. Changed stock codes use a unique exact description or a verified product barcode with compatible specifications and units. A dash means unavailable.';
+  $('#cu-reading').textContent='Gross issued less recorded credits gives net usage. Changed codes use matching product specifications and units. Earlier stock codes show the evidence for each match. A dash means unavailable.';
   const periodLabels=new Map(history.map(h=>[h.id,h.label]));
-  const matchLabel={description:'Exact description',barcode:'Verified product barcode'};
+  const matchLabel={description:'Exact description',equivalent:'Equivalent product specification',barcode:'Verified product barcode'};
   const hasEarlierCode=h=>h.source_sku && Object.hasOwn(matchLabel,h.match_method);
   function earlierCodes(row){
     const matches=(row.history||[]).filter(hasEarlierCode);
@@ -3672,14 +3676,17 @@ function detailPhoto(kind,index,name){
 {
  const viewer=$('#stock-photo-dialog'),large=$('#stock-photo-large');
  let opener;
- $('#dbody').addEventListener('click',e=>{
-  const button=e.target.closest('.stock-photo');
+ document.addEventListener('click',e=>{
+  const button=e.target.closest('#dbody .stock-photo, #tool-stock .catalogue-product-photo[data-photo-index]');
   if(!button)return;
   opener=button;
   const image=button.querySelector('img');
   $('#stock-photo-name').textContent=image.alt;
   large.alt=image.alt;
   const detailSet=button.dataset.photoSet==='tools'?D.detail_pics:D.detail_cpics;
+  const reference=button.dataset.photoSet==='tools'?D.tool_photo_sources?.[button.dataset.photoIndex]:null;
+  const credit=$('#stock-photo-credit');credit.hidden=!reference;
+  credit.textContent=reference?[reference.reference,reference.supplier,reference.note].filter(Boolean).join(' · '):'';
   const detailSrc=detailSet?.[button.dataset.photoIndex];
   viewer.classList.toggle('full-resolution',Boolean(detailSrc));
   large.onerror=detailSrc?()=>{large.onerror=null;viewer.classList.remove('full-resolution');large.src=image.src}:null;
@@ -3723,7 +3730,7 @@ p(k){const p=PB[k];if(!p)return '<div class="dh"><h3>No record</h3></div>';const
  (p.lines.length?`<h5>Draws most</h5><div class="chips">${p.lines.map(l=>`<span class="chip"><b>${l.units}</b>${esc(l.name)}</span>`).join('')}</div>`:'')+
  (p.tools.length?`<h5>Tools taken most</h5><div class="chips">${p.tools.map(l=>`<span class="chip"><b>${l.n}</b>${esc(l.name)}</span>`).join('')}</div>`:'')},
 t(k){const t=D.tools[k];if(!t)return '<div class="dh"><h3>No record</h3></div>';const rs=D.onhire.filter(r=>r.dk==k),issuedLabel=CLIENT==='MMG'?'Issued (AEST)':'Issued';
- return `<div class="dh">${detailPhoto('tools',t.pic,t.name)}<div><h3>${esc(t.name)}</h3><div class="ssub">${fmt(t.site)} total on site${t.var?` · product variant ${esc(t.var)}`:''}</div>${tgc(t.tag)}</div></div>`+
+ return `<div class="dh">${detailPhoto('tools',t.pic??t.staff_pic,t.name)}<div><h3>${esc(t.name)}</h3><div class="ssub">${fmt(t.site)} total on site${t.var?` · product variant ${esc(t.var)}`:''}</div>${t.pic==null&&t.staff_pic!=null?`<small>${esc(D.tool_photo_sources?.[t.staff_pic]?.reference||'Product reference')}</small>`:''}${tgc(t.tag)}</div></div>`+
  stat([[t.available,'Available for hire'],[t.on,'Out on hire'],[t.site,'Total on site'],t.site>t.available+t.on?[t.site-t.available-t.on,'Other status']:[t.best||'–','Busiest seen']])+
  (rs.length?`<h5>Who has them</h5>`+tbl(['Person','Company','Asset number',issuedLabel],rs.map(r=>`<tr data-open="p:${esc(r.pk)}"><td data-label="Person"><button type="button" class="holder-link" data-open="p:${esc(r.pk)}">${esc(r.who)}</button></td><td data-label="Company">${esc(r.co)}</td><td data-label="Asset number">${esc(r.item||'—')}</td><td data-label="${issuedLabel}">${esc([r.date,r.time].filter(Boolean).join(' ')||'—')}<small class="holder-age">${esc(days(r))}</small></td></tr>`),'stock-holders'):'')},
 k(a){const [m,ci,ki]=a.split(':'),k=D.cat[m][+ci].kinds[+ki],rs=D.onhire.filter(r=>k.d&&k.d.includes(r.dk));

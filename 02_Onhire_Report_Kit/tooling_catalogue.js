@@ -39,24 +39,27 @@ window.MMGToolingCatalogue = (() => {
     <div class="catalogue-controls">
       <label class="catalogue-search">Find a tool<input type="search" id="tool-stock-search" placeholder="Tool, variant or asset number" autocomplete="off"></label>
       <label>Equipment family<select id="tool-stock-family"><option value="">All families</option>${options(familyOptions.map(f=>[f.name,f.name+' ('+display(f.variants)+')']))}</select></label>
-      <div class="catalogue-filter-bar"><span class="catalogue-status" aria-live="polite" aria-atomic="true" id="tool-stock-count"></span><button type="button" id="tool-stock-filter-toggle" aria-expanded="false" aria-controls="tool-stock-owner-field tool-stock-status-field" hidden>Filters</button></div>
+      <div class="catalogue-filter-bar"><span class="catalogue-status" aria-live="polite" aria-atomic="true" id="tool-stock-count"></span><button type="button" id="tool-stock-filter-toggle" aria-expanded="false" aria-controls="tool-stock-owner-field tool-stock-status-field tool-stock-sort-field" hidden>Filters and sort</button></div>
       <label id="tool-stock-owner-field">Fleet<select id="tool-stock-owner"><option value="">All owners</option>${options(ownerNames.map(o=>[o,o]))}</select></label>
       <label id="tool-stock-status-field">Show<select id="tool-stock-status">${options([['','All variants'],['available','Available to hire'],['on','Gear on hire'],['none','None available'],['other','Other stock status'],...(model.period?[['used','Used this period']]:[])])}</select></label>
+      <label id="tool-stock-sort-field">Sort by<select id="tool-stock-sort">${options([['','Family, then A–Z'],['peak','Highest recorded peak'],['on','Most on hire now']])}</select></label>
     </div>
     <div id="tool-stock-results" tabindex="-1" aria-label="Matching tool variants"></div>
     <nav class="catalogue-pagination" aria-label="Tooling result pages" hidden><button type="button" data-page="-1">Previous</button><span></span><button type="button" data-page="1">Next</button></nav>`;
     const get = selector=>host.querySelector(selector);
     const query=get('#tool-stock-search'), family=get('#tool-stock-family'), owner=get('#tool-stock-owner');
-    const status=get('#tool-stock-status'), results=get('#tool-stock-results'), pager=get('.catalogue-pagination');
+    const status=get('#tool-stock-status'), sort=get('#tool-stock-sort'), results=get('#tool-stock-results'), pager=get('.catalogue-pagination');
     const narrow=window.matchMedia('(max-width:540px)'), filters=get('#tool-stock-filter-toggle');
     let expanded=false;
     function showFilters(){
       const hide=narrow.matches&&!expanded;
       get('#tool-stock-owner-field').hidden=hide;
       get('#tool-stock-status-field').hidden=hide;
+      get('#tool-stock-sort-field').hidden=hide;
       filters.hidden=!narrow.matches;
       filters.setAttribute('aria-expanded',String(!hide));
-      filters.textContent='Filters'+(owner.value||status.value?' ('+[owner.value,status.value].filter(Boolean).length+')':'');
+      const active=[owner.value,status.value,sort.value].filter(Boolean).length;
+      filters.textContent='Filters and sort'+(active?' ('+active+')':'');
     }
     filters.addEventListener('click',()=>{expanded=!expanded;showFilters()});
     narrow.addEventListener('change',showFilters);
@@ -73,11 +76,24 @@ window.MMGToolingCatalogue = (() => {
       }).join('');
     }
 
-    function product({group,stock,record}) {
+    function demand(stock,peak){
+      const count=known(peak?.count)?peak.count:null;
+      const scale=Math.max(stock.fleet||0,stock.on||0,count||0,1);
+      const row=(label,n,kind)=>`<div class="catalogue-demand-row ${kind}"><span>${label}</span>${markedGauge(n,null,scale)}<b>${display(n)}</b></div>`;
+      const basis=[peak?.basis,peak?.scope].filter(Boolean).join(' · ');
+      const scaleNote=count>stock.fleet?'Historical peak exceeds the current fleet.':'';
+      return `<div class="catalogue-demand" data-current="${stock.on}" data-scale="${scale}" ${count===null?'':'data-peak="'+count+'"'} data-motion-gauge>
+        ${row('On hire now',stock.on,'current')}
+        ${count===null?'':row('Recorded peak',count,'peak')}
+        <div class="catalogue-demand-foot"><small>${count===null?'Current stock pull':'Scale 0–'+quantity(scale,'asset')}${scaleNote?' · '+scaleNote:''}</small>
+        ${basis?'<details class="catalogue-peak-source"><summary>Peak source</summary><small>'+text(basis)+'</small></details>':''}</div>
+      </div>`;
+    }
+    function product({group,stock,record,peak}) {
       const label = group.name || group.variant || 'Unnamed tool';
       const photo = group.pic != null && data.pics?.[group.pic];
-      const photoHTML = photo ? `<img class="catalogue-product-photo" src="${text(photo)}" loading="lazy" decoding="async" alt="">` :
-        '<span class="catalogue-product-photo is-empty" aria-label="Photo unavailable">Photo unavailable</span>';
+      const photoLabel=[label,group.picture_reference].filter(Boolean).join(' · ');
+      const photoHTML = photo ? `<button type="button" class="catalogue-product-photo" data-photo-set="tools" data-photo-index="${group.pic}" aria-haspopup="dialog" aria-label="${text('Enlarge photo · '+photoLabel)}"><img src="${text(photo)}" loading="lazy" decoding="async" alt="${text(photoLabel)}"></button>` : '';
       const displayOwner = owner.value || Object.keys(record.owners).sort(order.compare).join(' / ') || 'Owner unrecorded';
       const used = model.period && stock.used>0 ? quantity(stock.used,'asset')+' with recorded use' : '';
       const availability = stock.fleet>0 && stock.available===0 ? (stock.on===stock.fleet?'Fully on hire':'None available') : '';
@@ -87,8 +103,9 @@ window.MMGToolingCatalogue = (() => {
       const notes = [availability,used,other].filter(Boolean).map(text).join(' · ');
       return `<article class="catalogue-product" data-variant="${text(group.history_key)}">${photoHTML}
         <div class="catalogue-product-copy"><h4><button type="button" class="catalogue-product-title" data-assets="${text(group.history_key)}" aria-label="${text('View assets for '+label+' · '+displayOwner)}">${text(label)} <span aria-hidden="true" class="catalogue-product-arrow">›</span></button></h4>
-        <small>${text([displayOwner,group.variant].filter(Boolean).join(' · '))}</small></div>
+        <small>${text([sort.value&&familyName(group),displayOwner,group.variant].filter(Boolean).join(' · '))}</small>${group.picture_reference?'<small class="catalogue-photo-reference">'+text(group.picture_reference)+'</small>':''}</div>
         <div class="catalogue-product-counts catalogue-metrics">${metrics(stock)}</div>
+        ${demand(stock,peak)}
         ${notes||sizeRef?`<small class="catalogue-product-note">${notes}${notes&&sizeRef?' · ':''}${sizeRef?`<button type="button" class="lk catalogue-report-link" data-open="${text(sizeRef)}">Sizes and stock</button>`:''}</small>`:''}
       </article>`;
     }
@@ -101,15 +118,21 @@ window.MMGToolingCatalogue = (() => {
            !words.every(word=>variant.search.includes(word) || variant.assetSearch.some(a=>
              (!owner.value||a.owner===owner.value)&&a.terms.includes(word))))continue;
         if(status.value && !(status.value==='none' ? stock.available===0 : stock[status.value]>0))continue;
-        selected.push({...variant,stock});
+        const peaks=variant.group.demand_peak;
+        const peak=owner.value?peaks?.owners?.[owner.value]:peaks?.all;
+        selected.push({...variant,stock,peak});
       }
       setAnnualScope?.({owner:owner.value,family:family.value,keys:family.value||words.length||status.value?selected.map(row=>row.group.history_key):null});
       const maxPage=Math.max(0,Math.ceil(selected.length/pageSize)-1);
+      if(sort.value){
+        const rank=v=>sort.value==='on'?v.stock.on:(v.peak?.count??-1);
+        selected.sort((a,b)=>rank(b)-rank(a)||order.compare(a.group.name,b.group.name)||order.compare(a.group.history_key,b.group.history_key));
+      }
       page=Math.min(page,maxPage);
       const start=page*pageSize,visible=selected.slice(start,start+pageSize);
       const families=new Map();
       for(const row of visible){
-        const category=familyName(row.group);
+        const category=sort.value ? sort.selectedOptions[0].textContent : familyName(row.group);
         if(!families.has(category))families.set(category,[]);
         families.get(category).push(row);
       }
@@ -132,6 +155,7 @@ window.MMGToolingCatalogue = (() => {
     query.addEventListener('input',resetPage);
     for(const select of [family,owner])select.addEventListener('change',()=>{paintOwners();resetPage()});
     status.addEventListener('change',resetPage);
+    sort.addEventListener('change',resetPage);
     host.addEventListener('click',event=>{
       const button=event.target.closest('button');
       if(!button)return;
@@ -144,7 +168,7 @@ window.MMGToolingCatalogue = (() => {
       }else if(button.hasAttribute('data-page')){
         page+=Number(button.dataset.page);paint();results.focus();
       }else if(button.hasAttribute('data-reset')){
-        for(const control of [query,family,owner,status])control.value='';
+        for(const control of [query,family,owner,status,sort])control.value='';
         paintOwners();resetPage();query.focus();
       }
     });

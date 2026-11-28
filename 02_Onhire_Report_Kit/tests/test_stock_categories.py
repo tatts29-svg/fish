@@ -3,13 +3,29 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from stock_categories import OTHER_TOOL, OTHER_CONS, apply_pictures, build, consumables, identify_variants
+from stock_categories import OTHER_TOOL, OTHER_CONS, apply_demand_peaks, apply_pictures, build, consumables, identify_variants
 from catalogue import CONS_OTHER
 from tooling_activity import stock_summary
 from variant_history import snapshot_key
 
 
 class StockCategories(unittest.TestCase):
+    def test_tool_card_peak_matches_variant_and_owner_and_keeps_actually_observed_zero(self):
+        assets = [{"owner": "Coates"}, {"owner": "MMG"}]
+        groups = [{"history_key": key, "assets": assets, "prior_peak": prior}
+                  for key, prior in [("v:HARNESS", 8), ("v:BRUSH", None), ("v:ADAPTOR", 0)]]
+        timed = dict(label="July", quality="recorded", variants={"v:HARNESS": {"peak": 7}},
+                     variant_owners={"v:HARNESS": {"coates": {"peak": 5}, "mmg": {"peak": 2}}})
+        wrong = dict(timed, label="Draft", quality="partial", variants={"v:BRUSH": {"peak": 30}})
+        apply_demand_peaks(dict(variants=groups, average_on_hire={"current": wrong, "previous": [timed, wrong]}))
+        harness, brush, adaptor = [group["demand_peak"] for group in groups]
+        self.assertEqual(harness["all"], {"count": 8, "basis": "Matched tool description", "scope": "Previous shutdowns"})
+        self.assertEqual({owner: row["count"] for owner, row in harness["owners"].items()}, {"Coates": 5, "MMG": 2})
+        self.assertEqual(harness["owners"]["Coates"]["scope"], "July")
+        self.assertNotIn("all", brush)
+        self.assertEqual(adaptor["all"]["count"], 0)
+        self.assertFalse(adaptor["owners"])
+
     def test_mixed_ownership_and_conflicting_descriptions_preserve_inventory(self):
         rows=[
             ('A','V1','Coates','EXHAUST FAN - ELECTRIC 300MM', 'Available for Hire',1),
