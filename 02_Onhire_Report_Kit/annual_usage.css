@@ -19,6 +19,10 @@
   align-items:center; gap:.38rem .85rem; padding:.48rem 0; border-top:1px solid var(--line);
 }
 .annual-year > b {font-size:.93rem;}
+.annual-year[data-average-basis="planning"] {--series:var(--past);}
+.annual-year[data-average-basis="mixed"] {--series:color-mix(in srgb,var(--annual-ink),var(--past));}
+.annual-year[data-average-basis] > small {color:var(--tx);}
+.annual-year[data-average-basis] .annual-file-count {color:var(--mu);}
 .annual-year .annual-tube {width:100%; align-self:center;}
 .annual-year .annual-value {font-size:1.06rem; font-weight:700; text-align:right; color:var(--tx);}
 .annual-year small {color:var(--mu); font-size:.78rem; text-align:right;}

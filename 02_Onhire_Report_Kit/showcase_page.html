@@ -1515,6 +1515,12 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
 .static .kpi .go,.static .row[data-open] .v:after,.static .prow:after{display:none}
 .static #cs-chart svg{max-height:250px}.static #hourly svg{max-height:250px}.static #clock svg{max-height:290px}.static #trend svg{max-height:230px}
 .static .client{width:160px;padding:14px 16px 12px}.static .client img{width:96px}.static main{padding-top:20px}
+.static #tool-yearly-usage .tool-yearly-controls{display:none}
+.static #tool-yearly-usage .annual-sources>summary{list-style:none}
+@media print{
+ .static #tool-yearly-chart{break-inside:auto}
+ .static #tool-yearly-chart .annual-heading,.static #tool-yearly-chart .annual-sources>summary{break-after:avoid}
+}
 @page{size:A4 landscape;margin:9mm 8mm 13mm}
 @media print{html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pb{break-before:page}.card,.kpi,.know,.stats,.def,.krow,.row,.prow,tr{break-inside:avoid}.tall{break-inside:auto}main{padding-top:14px}}
 /* Worker directory rows keep the identity, rating and current holdings together. */
@@ -3168,7 +3174,15 @@ function initTooling(){
  function setAnnualScope(scope){
   annualScope=scope;
  }
- if(STATIC||!window.MMGToolingCatalogue?.mount(host,D,viewAssets,setAnnualScope)){
+ if(STATIC){
+  if(mmgDugaldRiver&&!new URLSearchParams(QS).has('ohreport')){
+   annual=window.MMGToolingAnnual?.mount($('#tool-yearly-usage'),D);
+   const sources=$('#tool-yearly-usage .annual-sources');
+   if(sources)sources.open=true;
+  }
+  initToolingDetails(false,Boolean(annual));return;
+ }
+ if(!window.MMGToolingCatalogue?.mount(host,D,viewAssets,setAnnualScope)){
   initToolingDetails(false);return;
  }
  const view=$('#v-tooling');view.classList.add('catalogue-view');
@@ -3199,6 +3213,7 @@ function initTooling(){
 }
 function initToolingDetails(catalogue,annualComparison=false){
 if(!STATIC)window.MMGRentalSnapshotHistory?.mount($('#tool-stock-history'),D.rental_snapshot_history);
+if(annualComparison)$('#ut-peaks .ut-note').textContent='Highest recorded number on hire at the same time, matched to this tool by its SiteIQ description.';
 const inspectAssets=initUtilisation(D.utilisation,D.variant_history,annualComparison);
 const enhanced=window.MMGToolingInsights?.mount($('#tooling-insights'),D.utilisation,D.comm,inspectAssets,STATIC,annualComparison);
 if(catalogue){

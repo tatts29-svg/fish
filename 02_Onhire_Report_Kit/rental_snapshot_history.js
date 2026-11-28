@@ -3,7 +3,6 @@ window.MMGRentalSnapshotHistory = (() => {
   const fmt=new Intl.NumberFormat('en-AU');
   const clock=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Australia/Brisbane'});
   const shortDate=new Intl.DateTimeFormat('en-AU',{day:'numeric',month:'short',timeZone:'Australia/Brisbane'});
-  const monthName=new Intl.DateTimeFormat('en-AU',{month:'long',year:'numeric',timeZone:'Australia/Brisbane'});
   const measures={on:'On hire',fleet:'Listed fleet',available:'Available'};
   const sources={RENTAL_STOCK:'Rental Stock',ON_HIRE:'On Hire'};
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -52,8 +51,6 @@ window.MMGRentalSnapshotHistory = (() => {
     const schedule=get('#tool-history-schedule'),measure=get('#tool-history-measure'),chart=get('#tool-history-plot');
     schedule.replaceChildren(...periods.map((p,i)=>new Option(p.label||p.schedule||'Unnamed shutdown',String(i))));
     measure.replaceChildren(...Object.entries(measures).map(([value,label])=>new Option(label,value)));
-    const pending=(history.requested_months||[]).filter(month=>/^\d{4}-\d{2}$/.test(month)&&
-      !periods.some(p=>p.rows.some(o=>String(o.as_at).slice(0,7)===month)));
     let selected=0;
     function pointRow(o){
       const sourceCounts=(o.kinds||[]).map(k=>(sources[k]||k)+' '+number(o.source_on?.[k])).join(', ');
@@ -83,8 +80,7 @@ window.MMGRentalSnapshotHistory = (() => {
         selected=measured.length?measured[measured.length-1].index:last.index;
       }
       const peak=period.highest_observed,peakAt=peak&&stamp(peak.as_at);
-      get('.rsh-coverage').textContent=(period.schedule||period.label)+' · '+rows.length+' recorded '+(rows.length===1?'pull':'pulls')+' · '+clock.format(rows[0].time)+' to '+clock.format(last.time)+' AEST.'+
-        (pending.length?' Awaiting stock snapshots for '+pending.map(m=>monthName.format(stamp(m+'-15T12:00'))).join(', ')+'.':'');
+      get('.rsh-coverage').textContent=(period.schedule||period.label)+' · '+rows.length+' recorded '+(rows.length===1?'pull':'pulls')+' · '+clock.format(rows[0].time)+' to '+clock.format(last.time)+' AEST.';
       get('.rsh-peak').innerHTML=peak&&known(peak.on)&&Number.isFinite(peakAt)?
         `<strong>Highest observed on hire · ${number(peak.on)} assets</strong> · ${esc(clock.format(peakAt))} AEST. Higher counts may have occurred between pulls.`:
         'The available exports do not establish a highest observed on-hire count.';

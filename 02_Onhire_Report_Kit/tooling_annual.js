@@ -1,5 +1,4 @@
-// Compare the already measured rental intervals. Stock snapshots identify covered
-// schedules but supply no hire duration and therefore no average occupancy.
+// Compare measured hire intervals and explicitly identified shutdown planning estimates.
 window.MMGToolingAnnual = (() => {
   const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
   const labels={'jun 2023':'jun-jul 2023','feb 2026':'feb-mar 2026','jul 2026':'july 2026'};
@@ -40,7 +39,7 @@ window.MMGToolingAnnual = (() => {
       const key='register:'+r.id,ident=periodKey(r.period_id),name=norm(r.schedule);
       const live=r===current&&!closed(data)&&!isEnded(r.status);
       const date=r===current&&dated(activeStart)?activeStart:'';
-      slots.set(key,{label:r.label,year:r.year,date,register:r,live,snapshot:false,records:[]});
+      slots.set(key,{label:r.label,year:r.year,date,register:r,live,current:r===current,snapshot:false,records:[]});
       if(name)registeredBySchedule.set(name,key);
       index(registeredPeriods,ident,key);
       index(registeredPeriods,periodKey(r.label),key);
@@ -48,7 +47,7 @@ window.MMGToolingAnnual = (() => {
     // Older report packs still identify the running project and its real start.
     if(!current&&data.job?.schedule&&dated(activeStart)){
       const name=data.job.schedule;
-      slots.set('current',{label:name,year:Number(activeStart.slice(0,4)),date:activeStart,
+      slots.set('current',{label:name,year:Number(activeStart.slice(0,4)),date:activeStart,current:true,
         live:!closed(data),snapshot:false,records:[]});
       registeredBySchedule.set(norm(name),'current');
     }
@@ -77,7 +76,14 @@ window.MMGToolingAnnual = (() => {
       }
       const slot=slots.get(key);
       if(!slot.date&&dated(date))slot.date=date;
-      if(kind==='snapshot')slot.snapshot=true;
+      if(kind==='snapshot'){
+        slot.snapshot=true;
+        slot.observations=(slot.observations||[]).concat(source.observations||[]);
+      }
+      if(kind==='schedule'&&source.status==='complete'&&dated(source.start)&&dated(source.end)){
+        slot.operatingStart=source.start.slice(0,10);
+        slot.operatingEnd=source.end.slice(0,10);
+      }
       if(kind==='rental'&&!slot.live){
         slot.records.push(source);
         if(dated(source.start)){
@@ -86,8 +92,8 @@ window.MMGToolingAnnual = (() => {
         }
       }
     }
-    // Sales records and stock pulls establish shutdown identity. Only archived
-    // timed rental records below provide a value for the occupancy average.
+    // Sales periods define the operating dates. Timed rental records establish
+    // the recorded averages. Snapshot observations are kept for planning.
     for(const source of data.consumable_usage?.history||[])include(source,'schedule');
     for(const source of snapshots)include(source,'snapshot');
     for(const source of records)include(source,'rental');
@@ -117,56 +123,117 @@ window.MMGToolingAnnual = (() => {
       lines.push(note);
     }
     if(stock?.source&&Number.isInteger(stock.on)){
-      let note=stock.source+' · '+(dated(stock.as_at)?'Captured '+stamp(stock.as_at)+' AEST.':'Capture time unrecorded.');
-      if(wholeFleet)note+=' '+stock.on+' distinct '+(stock.on===1?'asset listed':'assets listed')+' on hire.';
+      let note=stock.source+(dated(stock.as_at)?' · Captured '+stamp(stock.as_at)+' AEST':'');
+      if(wholeFleet)note+=' · '+stock.on+' distinct '+(stock.on===1?'asset listed':'assets listed')+' on hire.';
       lines.push(note);
     }
     return lines.join('\n');
   }
 
-  function years(slots,owner='',variant='',unsupported=false){
-    const wholeFleet=!owner&&!variant&&!unsupported;
-    const grouped=new Map();
-    for(const slot of slots){
-      if(!grouped.has(slot.year))grouped.set(slot.year,[]);
-      grouped.get(slot.year).push(slot);
+  function measuredInterval(slot,owner,variant){
+    const readings=slot.records.map(p=>({p,m:valueFor(p,owner,variant)})).filter(r=>r.m);
+    const first=readings[0];
+    if(!first)return null;
+    const same=readings.every(({p,m})=>p.start===first.p.start&&p.end===first.p.end&&
+      m.average===first.m.average&&m.peak===first.m.peak);
+    return same?first:null;
+  }
+
+  // SiteIQ snapshot times are local to Queensland, even when no offset is written.
+  const hour=3600000,day=24*hour;
+  function instant(at){
+    if(typeof at!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at))return NaN;
+    return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(at)?at:at+'+10:00');
+  }
+  function snapshotEstimate(slot){
+    if(!slot.observations?.length||!slot.operatingStart||!slot.operatingEnd)return null;
+    const instants=new Map(),days=new Map();
+    const dayCount=(Date.parse(slot.operatingEnd)-Date.parse(slot.operatingStart))/day+1;
+    for(const o of slot.observations){
+      const time=instant(o.as_at);
+      if(!Number.isFinite(time))continue;
+      // Convert to AEST (+10), then shift the 06:00 operating-day boundary back six hours.
+      const date=new Date(time+4*hour).toISOString().slice(0,10);
+      if(date<slot.operatingStart||date>slot.operatingEnd)continue;
+      if(o.agreement==='disagrees'){instants.set(time,null);continue;}
+      if(!valid(o.on))continue;
+      const on=o.on;
+      const prior=instants.get(time);
+      if(prior===undefined)instants.set(time,{date,on});
+      else if(prior?.on!==on)instants.set(time,null);
     }
-    if(!grouped.size)return [];
-    const keys=[...grouped.keys()].sort((a,b)=>a-b),rows=[];
-    for(let year=keys[0];year<=keys[keys.length-1];year++){
-      const scheduled=grouped.get(year)||[],shuts=[];
-      let count=0,total=0;
-      for(const slot of scheduled){
-        const evidence=text=>sourceDetail(slot.register,text,wholeFleet);
+    let samples=0;
+    for(const reading of instants.values()){
+      if(!reading)continue;
+      const group=days.get(reading.date)||{sum:0,count:0};
+      group.sum+=reading.on;group.count++;days.set(reading.date,group);samples++;
+    }
+    if(days.size<2)return null;
+    const average=[...days.values()].reduce((n,r)=>n+r.sum/r.count,0)/days.size;
+    return {value:average,estimate:'observed-days',detail:'Planning average from stock snapshots · '+samples+' distinct readings across '+days.size+
+      ' of '+dayCount+' operating days, '+slot.operatingStart+' to '+slot.operatingEnd+' AEST. Each observed day has equal weight. Operating days start at 06:00.'};
+  }
+
+  function referenceEstimate(slot,donors){
+    const at=Date.parse(slot.operatingStart);
+    if(!Number.isFinite(at))return null;
+    const targetMonth=new Date(at).getUTCMonth();
+    const nearest=donors.map(d=>{
+      const date=Date.parse(d.date),months=Math.abs(new Date(date).getUTCMonth()-targetMonth);
+      return {...d,season:Math.min(months,12-months),distance:Math.abs(date-at)};
+    }).sort((a,b)=>a.season-b.season||a.distance-b.distance||a.id-b.id||collator.compare(a.label,b.label)).slice(0,2);
+    if(nearest.length!==2)return null;
+    const format=new Intl.NumberFormat('en-AU',{maximumFractionDigits:2});
+    const sources=nearest.map(d=>d.label+' ('+format.format(d.value)+' on hire)').join(' and ');
+    return {value:(nearest[0].value+nearest[1].value)/2,estimate:'reference',
+      detail:'Seasonal planning average · '+sources+'. The two nearest operating-start months carry equal weight. For tied months, the closer shutdown date comes first.'};
+  }
+
+  function years(slots,owner='',variant='',unsupported=false){
+    if(!slots.length)return [];
+    const wholeFleet=!owner&&!variant&&!unsupported;
+    const readings=new Map(),donors=[];
+    for(const slot of slots){
+      const read=unsupported||slot.current?null:measuredInterval(slot,owner,variant);
+      readings.set(slot,read);
+      if(read)donors.push({label:slot.label,date:read.p.start.slice(0,10),value:read.m.average,id:slot.register?.id??Infinity});
+    }
+    const rows=[];
+    const firstYear=Math.min(...slots.map(s=>s.year)),lastYear=Math.max(...slots.map(s=>s.year));
+    for(let year=firstYear;year<=lastYear;year++){
+      const shuts=[];
+      let measuredCount=0,estimatedCount=0,total=0;
+      for(const slot of slots.filter(s=>s.year===year)){
+        const record=readings.get(slot),shut={label:slot.label,date:slot.date,value:null};
+        let detail;
         if(slot.live){
-          shuts.push({label:slot.label,date:slot.date,value:null,status:'In progress',detail:evidence('In progress. The finished shutdown average is pending.')});
-          continue;
+          shut.status='In progress';detail='In progress. The final comparison follows shutdown closeout.';
+        }else if(record){
+          const {p,m}=record;
+          shut.date=p.start;shut.value=m.average;measuredCount++;total+=m.average;
+          detail='Rental interval '+stamp(p.start)+' to '+stamp(p.end)+' AEST'+(valid(m.peak)?' · Peak '+m.peak+' on hire':'');
+        }else{
+          const eligible=wholeFleet&&!slot.current&&isEnded(slot.register?.status)&&slot.operatingStart&&
+            !slot.records.some(r=>r.quality==='recorded');
+          const estimate=eligible?(snapshotEstimate(slot)||referenceEstimate(slot,donors)):null;
+          if(estimate){
+            shut.value=estimate.value;shut.estimate=estimate.estimate;
+            estimatedCount++;total+=estimate.value;detail=estimate.detail;
+          }else if(unsupported){
+            shut.status='Choose a variant';detail='Select an exact product variant to compare its hire history.';
+          }else if(owner||variant){
+            shut.status='Fleet view';detail='Select All owners and All variants for the whole-fleet comparison.';
+          }else{
+            shut.status='Source history';detail='View the shutdown’s recorded source history.';
+          }
         }
-        const found=slot.records.map(p=>({p,m:valueFor(p,owner,variant)})).filter(r=>r.m);
-        const reference=found[0];
-        // A duplicate import supplies one result. A conflicting window or reading cannot enter the comparison.
-        const agrees=reference&&found.every(({p,m})=>p.start===reference.p.start&&p.end===reference.p.end&&
-          m.average===reference.m.average&&m.peak===reference.m.peak);
-        if(!unsupported && agrees){
-          const {p,m}=reference;
-          const detail='Rental interval '+stamp(p.start)+' to '+stamp(p.end)+' AEST'+(valid(m.peak)?' · Peak '+m.peak+' on hire':'');
-          shuts.push({label:slot.label,value:m.average,date:p.start,detail:evidence(detail)});
-          total+=m.average;count++;continue;
-        }
-        let detail='Timed rental issues and returns are unavailable for the full shutdown.';
-        if(unsupported&&slot.records.length)detail='Exact variant selection required.';
-        else if(reference)detail='Recorded comparison windows or readings conflict.';
-        else if(slot.records.some(p=>p.quality==='recorded')){
-          const missing=slot.records.some(p=>owner&&p.unassigned_owner>0||variant&&p.unassigned_variant>0);
-          detail=missing?'Some timed hires lack an attributable owner or variant.':'No verified measurement for this selection.';
-        }else if(slot.snapshot)detail='Stock snapshots are on file. '+detail;
-        shuts.push({label:slot.label,date:slot.date,value:null,detail:evidence(detail)});
+        shut.detail=sourceDetail(slot.register,detail,wholeFleet);
+        shuts.push(shut);
       }
       shuts.sort((a,b)=>a.date.localeCompare(b.date)||collator.compare(a.label,b.label));
-      const expected=scheduled.length;
-      const reason=unsupported?'Choose an exact variant.':expected===0?'No recorded shutdowns.':
-        owner||variant?'No complete match for this selection.':'No complete timed rental records.';
-      rows.push({year,count,expected,value:count?total/count:null,shutdowns:shuts,reason:count?'':reason});
+      const count=measuredCount+estimatedCount;
+      const reason=unsupported?'Choose an exact product variant.':owner||variant?'View the whole-fleet comparison.':'See shutdown source history.';
+      rows.push({year,count,measuredCount,estimatedCount,expected:shuts.length,value:count?total/count:null,shutdowns:shuts,reason:count?'':reason});
     }
     return rows;
   }
@@ -207,8 +274,7 @@ window.MMGToolingAnnual = (() => {
       const unsupported=Boolean(catalogueScope.keys&&!g);
       const scope=[owner.value||'All owners',g?[g.name||'Unnamed tool',g.variant].filter(Boolean).join(' · '):catalogueScope.family||((catalogueScope.keys)?'Matching catalogue products':'Whole rental fleet')].join(' · ');
       const note=unsupported?'Past rental exports support exact product variants. Select one to compare its recorded hires.':
-        'Each shutdown contributes one time-weighted average of assets simultaneously on hire. Years follow the shutdown start date. Only complete, comparable timed rental records contribute.'+
-          (owner.value||g?' Incomplete owner or variant assignments and unverified absences are excluded.':'');
+        'Each shutdown has equal weight. Timed rental issues and returns measure how many assets were out together. Earlier whole-fleet planning averages use stock snapshots or comparable shutdowns.';
       window.MMGAnnualUsage.render(chart,{title:'Average tools on hire per shutdown',scope,unit:'assets on hire',activeYear:yearInProgress,rows:years(slots,owner.value,variant.value,unsupported),note,detailsLabel:'Shutdowns, timed intervals and peaks'});
     }
     function sync(scope={}){

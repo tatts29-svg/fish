@@ -71,7 +71,7 @@ test('register, sales, snapshots and timed rental aliases identify one shutdown,
   assert.equal(slots.length,5);
   assert.deepEqual(rows.filter(r=>r.expected).map(r=>[r.year,r.expected,r.count,r.value]),
     [[2021,1,0,null],[2025,1,1,7],[2026,3,2,6]]);
-  assert.match(rows[0].shutdowns[0].detail,/SiteIQ 35.*Timed rental issues and returns are unavailable/);
+  assert.match(rows[0].shutdowns[0].detail,/SiteIQ 35.*recorded source history/);
   const live=rows.at(-1).shutdowns.find(r=>r.status==='In progress');
   assert.match(live.detail,/SiteIQ 287/);assert.equal(live.value,null);
   assert.deepEqual(years(slots,'MMG').map(r=>r.expected),rows.map(r=>r.expected));
@@ -101,8 +101,9 @@ test('billing references and an undated stock list supplement the source table w
     assert.deepEqual(readings(rows),readings(years(before,...scope)));
     const prior=rows[0].shutdowns[0],measured=rows.find(r=>r.year===2024).shutdowns[0];
     assert.match(measured.detail,/Billing reference EXAMPLE\/3 · Charge period 2024-04-01 05:00 to 2024-04-10 04:59 AEST/);
-    assert.equal(prior.value,null);assert.match(prior.detail,/Timed rental issues and returns are unavailable/);
-    assert.match(prior.detail,/October workbook, On-Hire Data · Capture time unrecorded/);
+    assert.equal(prior.value,null);assert.doesNotMatch(prior.detail,/unavailable|missing/i);
+    assert.match(prior.detail,/October workbook, On-Hire Data/);
+    assert.doesNotMatch(prior.detail,/Capture time/);
     if(!scope.length){
       assert.match(measured.detail,/Peak 4 on hire/);assert.match(measured.detail,/432 distinct SKU codes and 87 variants on fixed-charge lines/);
       assert.match(prior.detail,/68 distinct assets listed on hire/);
@@ -111,4 +112,51 @@ test('billing references and an undated stock list supplement the source table w
       assert.doesNotMatch(prior.detail,/68 distinct assets/);
     }
   }
+});
+
+test('whole-fleet planning uses seasonal donors and never feeds a planning value back into the reference set',()=>{
+  const autumn=period('Autumn','A','2024-04-01',8),winter=period('Winter','B','2024-06-01',20);
+  const december=period('December','C','2024-12-01',14),january=period('January','D','2025-01-01',28);
+  for (const p of [autumn,winter,december,january])p.owners={mmg:{average:1,peak:1}};
+  const july={id:'jul-2022',label:'Jul 2022',status:'complete',start:'2022-07-01',end:'2022-07-08'};
+  const november={id:'nov-2022',label:'Nov 2022',status:'complete',start:'2022-11-01',end:'2022-11-08'};
+  const data=report([autumn,winter,december,january],[july,november]);
+  data.schedule_register=[july,november].map((s,i)=>({id:i+1,year:2022,label:s.label,schedule:s.label,period_id:s.id,status:'Ended'}));
+  let model=years(finished(data))[0];
+  assert.deepEqual([model.count,model.estimatedCount,model.measuredCount],[2,2,0]);
+  assert.equal(model.shutdowns[0].value,14);
+  assert.equal(model.shutdowns[1].value,21); // Nov is nearest to Dec, then Jan across the year boundary.
+  assert.equal(model.shutdowns[1].estimate,'reference');
+  assert.match(model.shutdowns[1].detail,/December.*January/);
+  assert.doesNotMatch(model.shutdowns[1].detail,/peak|estimated|missing|unavailable/i);
+  assert.equal(years(finished(data),'MMG')[0].count,0);
+  assert.equal(years(finished(data),'','v:test')[0].count,0);
+  data.utilisation.average_on_hire.previous.push(period(july.label,july.label,july.start,3));
+  model=years(finished(data))[0];
+  assert.equal(model.count,2);
+  assert.equal(model.measuredCount,1);assert.equal(model.estimatedCount,1);
+  assert.equal(model.shutdowns[0].value,3);assert.equal(model.shutdowns[0].estimate,undefined);
+  assert.deepEqual(model.shutdowns.map(s=>s.label),[july.label,november.label]);
+});
+test('observed-day planning respects the operating window, 06:00 boundary and distinct comparable readings',()=>{
+  const window={id:'jun-2023',label:'Jun 2023',status:'complete',start:'2023-06-28',end:'2023-06-30'};
+  const observation=(as_at,on)=>({as_at,on});
+  const group={label:window.label,schedule:'June shutdown',observations:[
+    observation('2023-06-28T05:55:00',90), // setup
+    observation('2023-06-28T06:00:00',0),observation('2023-06-28T06:00:00+10:00',0),
+    observation('2023-06-29T05:59:00',12),
+    observation('2023-06-29T06:00:00',18),observation('2023-06-29T07:00:00',24),observation('2023-06-29T08:00:00',30),
+    observation('2023-06-30T07:00:00',5),observation('2023-06-30T07:00:00',6),
+    {as_at:'2023-06-30T09:00:00',on:3,agreement:'disagrees'},observation('2023-07-01T06:00:00',200) // packup
+  ]};
+  const data=report([], [window], [group]);
+  data.schedule_register=[{id:78,label:window.label,period_id:window.id,schedule:group.schedule,year:2023,status:'Ended'}];
+  let model=years(finished(data))[0],reading=model.shutdowns[0];
+  assert.equal(model.estimatedCount,1);assert.equal(model.measuredCount,0);
+  assert.equal(reading.value,15); // average of day means 6 and 24.
+  assert.equal(reading.estimate,'observed-days');assert.match(reading.detail,/5 distinct readings across 2 of 3 operating days/);
+  assert.doesNotMatch(reading.detail,/peak|estimated|missing/i);
+  assert.equal(years(finished(data),'MMG')[0].count,0);
+  group.observations=[observation('2023-06-29T06:00:00',18)];
+  assert.equal(years(finished(data))[0].shutdowns[0].value,null);
 });

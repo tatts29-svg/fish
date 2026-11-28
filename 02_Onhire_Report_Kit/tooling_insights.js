@@ -62,14 +62,16 @@
         '<span>'+num(record.fleet)+' registered</span></span><span class="ti-owner-values">'+['on','available','other'].map(k=>'<span><small>'+({on:'Out now',available:'Available',other:'Other status'}[k])+'</small><b>'+num(record[k])+'</b></span>').join('')+'</span>'+
         tube(use)+'<span class="ti-owner-share">'+share(use)+' on hire</span></button>';
     }).join('');
-    if(annualComparison){
+    if(annualComparison&&!isStatic){
       get('.ti-owners').hidden=true;
       get('.ti-head h3').textContent='Current variant demand';
       get('.ti-head p').textContent='Select a product variant to inspect its hire activity.';
+    }else if(annualComparison){
+      get('.ti-head p').textContent='Registered assets and current hires at the '+time(source.as_at||model.asat)+' AEST stock pull.';
     }
     const footer=get('.ti-fleet-foot');
     const all=source.total || {}, notes=[];
-    if(!annualComparison&&valid(all.fleet))notes.push('All owners · '+num(all.fleet)+' registered assets'+(valid(all.on)?', '+num(all.on)+' on hire':'')+'.');
+    if((!annualComparison||isStatic)&&valid(all.fleet))notes.push('All owners · '+num(all.fleet)+' registered assets'+(valid(all.on)?', '+num(all.on)+' on hire':'')+'.');
     if(valid(all.used) && model.period)notes.push(num(all.used)+' distinct assets had hire evidence · '+span(model.period)+'.');
     if(valid(radio?.on) && valid(radio?.fleet))notes.push('Radio equipment · '+num(radio.on)+' on hire from '+num(radio.fleet)+' registered.');
     footer.textContent=notes.join(' ');footer.hidden=!notes.length;
