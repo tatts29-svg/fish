@@ -1,11 +1,13 @@
 import json
 import sys
+import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import openpyxl
 import shift_movements as moves
 
 
@@ -21,7 +23,11 @@ def movement(key='11', item='A', day=DAY, issued='17:59:59', end=DAY, returned='
 def read(rows, lo='2026-11-25T17:45:00', hi='2026-11-26T06:00:00', pull='2026-11-26T06:00:00', prior=None, **extra):
     ref = dict(period=(datetime.fromisoformat(lo), datetime.fromisoformat(hi)),
                schedule=SCHEDULE, requested=datetime.fromisoformat(pull), **extra)
-    with patch.object(moves, 'rental_transactions', return_value=rows):
+    def source(path, *, required, source_tabs):
+        source_tabs.update(('TRANSACTION_CHARGES', 'TRANSACTION_WITHOUT_CHARGES', 'CUSTOMER_CONTRACTOR_EQUIP'))
+        return rows
+
+    with patch.object(moves, 'rental_transactions', side_effect=source):
         return moves.snapshot('file', ref, SCHEDULE, prior)
 
 
@@ -98,3 +104,120 @@ class ShiftMovements(unittest.TestCase):
         # authoritative replacement removes both the issue and its later return.
         removed, _ = read([],hi='2026-11-25T18:59:59',prior=later)
         self.assertEqual(self.render(removed)['2026-11-25','Night']['returned'],0)
+
+    def test_consumable_issue_per_receipt_deduplicates_skus_and_keeps_gross(self):
+        def sale(receipt, sku, qty, when, **fields):
+            return {**movement(receipt, sku, issued=when, quantity=qty), 'PRODUCT_CATEGORY': 'Consumable', **fields}
+
+        a = sale('sale-1', 'disc', 6, '17:59:29')
+        b = sale('sale-1', 'pen', 2, '17:59:29')
+        rows = [a, b, b, a, sale('sale-2', 'disc', 1.25, '18:00:04'),
+                sale('sale-3', 'tape', 2.5, '18:00:04'),
+                sale('credit', 'disc', -3, '18:01'), sale('return', 'tape', 8, '18:02', TRANSACTION_TYPE='Return'),
+                sale('void', 'mask', 5, '18:02', TRANSACTION_STATUS='Void'), movement('equipment')]
+        snapshot, reason = read(rows)
+        self.assertFalse(reason)
+        result = self.render(json.loads(json.dumps(snapshot)))
+        day, night = (result['2026-11-25', shift] for shift in ('Day', 'Night'))
+        self.assertEqual((day['consumable_issues'], day['consumable_units']), (1, 8))
+        self.assertEqual((night['consumable_issues'], night['consumable_units']), (2, 3.75))
+        self.assertEqual(night['first_consumable_issues'], '2026-11-25T18:00:04')
+        self.assertEqual(night['last_consumable_issues'], night['first_consumable_issues'])
+        self.assertEqual(night['bins'][0]['consumable_units'], 3.75)
+        at = next(e for e in night['events'] if e['at'] == night['first_consumable_issues'])
+        self.assertEqual((at['consumable_issues'], at['consumable_units'], at['issued']), (2, 3.75, 0))
+        self.assertEqual(night['bins'][1]['consumable_issues'], 0)
+        self.assertNotIn('sale-1', json.dumps(night))
+        self.assertEqual(night['returned'], 1)  # No consumable end time is a rental return.
+
+    def test_legacy_archives_and_refresh_retain_independent_draw_coverage(self):
+        def sale(receipt, when, qty=3):
+            return {**movement(receipt, issued=when, quantity=qty), 'PRODUCT_CATEGORY':'Consumable'}
+        old, _ = read([movement()], hi='2026-11-25T18:59:59')
+        legacy = {k:v for k,v in old.items() if not k.startswith('consumable')}
+        recovered, _ = read([sale('a','20:45'),sale('b','20:54')], lo='2026-11-25T20:30', hi='2026-11-25T21:59:59', prior=legacy)
+        night = self.render(recovered)['2026-11-25','Night']
+        self.assertIsNone(night['bins'][0]['consumable_issues'])
+        self.assertIsNone(night['events'][0]['consumable_issues'])
+        self.assertEqual(night['bins'][0]['returned'], 1)
+        self.assertEqual(night['consumable_covered_minutes'], 90)
+        self.assertEqual(night['consumable_issues'], 2)
+        self.assertEqual(night['bins'][6]['consumable_issues'], 0)
+        # A changed receipt moves time; a deleted receipt vanishes; replay is idempotent.
+        revised = [sale('a', '21:51', 2)]
+        corrected, _ = read(revised, lo='2026-11-25T20:50', hi='2026-11-25T21:59:59', prior=recovered)
+        replayed, _ = read(revised, lo='2026-11-25T20:50', hi='2026-11-25T21:59:59', prior=corrected)
+        self.assertEqual(replayed, corrected)
+        night = self.render(corrected)['2026-11-25','Night']
+        self.assertEqual((night['consumable_issues'],night['consumable_units']), (1, 2))
+        stale, why = read([], pull='2026-11-25T16:00', prior=corrected)
+        self.assertEqual(stale, corrected)
+        self.assertTrue(why)
+
+    def test_uncertain_consumable_receipts_do_not_create_false_zeros(self):
+        def sale(receipt, when, qty):
+            return {**movement(receipt, issued=when, quantity=qty), 'PRODUCT_CATEGORY':'Consumable'}
+        snapshot, _ = read([sale('bad','19:01', 4),sale('bad','19:01',3),
+                            sale('known','19:41',2),sale('other','20:00',1)],
+                           hi='2026-11-25T19:59:59', pull='2026-11-25T19:45:00')
+        night = self.render(snapshot)['2026-11-25','Night']
+        self.assertEqual(snapshot['consumable_excluded'], 1)
+        self.assertEqual(night['bins'][1]['consumable_issues'], 0)
+        self.assertIsNone(night['bins'][2]['consumable_issues'])
+        self.assertEqual(night['bins'][2]['consumable_covered_minutes'], 0)
+        self.assertEqual(night['bins'][3]['consumable_issues'], 1)
+        self.assertIsNone(night['bins'][4]['consumable_issues'])
+        self.assertEqual(night['consumable_covered_intervals'][-1]['end'], '2026-11-25T19:45:01')
+
+    def test_staggered_receipt_lines_cross_midnight_and_narrow_refresh(self):
+        def draw(sku, day, at, quantity):
+            return {**movement('same', sku, day=day, issued=at, end='',returned='',quantity=quantity),
+                    'PRODUCT_CATEGORY':'Consumable'}
+        before = draw('mask', DAY, '23:59:58', 2)
+        after = draw('disc', '26/11/2026', '00:00:01', 4)
+        before_shift = draw('pen', DAY, '17:50:00', 3)
+        # First two lines span midnight during the same operating night.
+        first, _ = read([before, after, after])
+        night = self.render(first)['2026-11-25','Night']
+        self.assertEqual((night['consumable_issues'], night['consumable_units']), (1, 6))
+        self.assertEqual(night['first_consumable_issues'], '2026-11-25T23:59:58')
+        self.assertEqual(night['last_consumable_units'], '2026-11-26T00:00:01')
+        self.assertEqual(night['bins'][12]['consumable_issues'], 0)
+        # An earlier newly evidenced line anchors issue count on day shift; all
+        # six night units still belong to their actual scan times.
+        revised, _ = read([before_shift], lo='2026-11-25T17:45', hi='2026-11-25T17:59:59', prior=first)
+        day, night = (self.render(revised)['2026-11-25', shift] for shift in ('Day', 'Night'))
+        self.assertEqual((day['consumable_issues'], day['consumable_units']), (1, 3))
+        self.assertEqual((night['consumable_issues'], night['consumable_units']), (0, 6))
+        # A fresh post-midnight pull removes only that line, keeping earlier
+        # lines of the same transaction intact. Reprocessing cannot double count.
+        removed, _ = read([],lo='2026-11-26T00:00', hi='2026-11-26T00:10:00',prior=revised)
+        night = self.render(removed)['2026-11-25','Night']
+        self.assertEqual((night['consumable_issues'], night['consumable_units']), (0, 2))
+
+    def test_real_partial_workbook_keeps_known_issues_without_claiming_zero(self):
+        known = {**movement('previous','old',issued='18:25'), 'PRODUCT_CATEGORY': 'Consumable'}
+        full, _ = read([known])
+        known2 = {**movement('current','fresh',issued='19:05',quantity=4), 'PRODUCT_CATEGORY': 'Consumable'}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'partial.xlsx'
+            wb = openpyxl.Workbook()
+            sheet = wb.active
+            sheet.title = 'TRANSACTION_CHARGES'
+            keys = sorted(known2)
+            sheet.append(keys)
+            sheet.append([known2[k] for k in keys])
+            wb.save(path)
+            wb.close()
+            reference = {'schedule': SCHEDULE, 'requested': datetime.fromisoformat('2026-11-26T06:00'),
+                         'period': (datetime.fromisoformat('2026-11-25T17:45'),
+                                    datetime.fromisoformat('2026-11-26T06:00'))}
+            partial, why = moves.snapshot(path, reference, SCHEDULE, full)
+        self.assertFalse(why)
+        self.assertTrue(partial['consumable_partial_source'])
+        night = self.render(partial)['2026-11-25', 'Night']
+        self.assertEqual((night['consumable_issues'], night['consumable_units']), (2, 5))
+        self.assertEqual(night['consumable_covered_minutes'], 0)
+        self.assertEqual(night['bins'][0]['consumable_issues'], 1)
+        self.assertIsNone(night['bins'][1]['consumable_issues'])
+        self.assertEqual(night['bins'][2]['consumable_units'], 4)

@@ -2569,12 +2569,14 @@ ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2
 const kn=[];const mh=Math.max(...D.hour_out),hi=D.hour_out.indexOf(mh);
 if(mmgDugaldRiver){
   const shift=window.MMGShiftTrends?.shiftAtReport?.(D.shift_movements);
-  const movements=bin=>(bin?.issued||0)+(bin?.returned||0);
-  const peak=shift?.bins.reduce((best,bin)=>movements(bin)>movements(best)?bin:best,null);
+  let busiest=0,peak=null;
+  for(const bin of shift?.bins||[]){
+    const total=window.MMGShiftTrends.counterTransactions(bin);
+    if(total>busiest){busiest=total;peak=bin;}
+  }
   if(peak){
-    const quantities=[['issued',peak.issued],['returned',peak.returned]].filter(([,n])=>Number.isFinite(n));
-    kn.push({c:'',i:ic.clock,t:`Peak recorded movements · ${peak.start.slice(11,16)}–${peak.end.slice(11,16)}`,
-      d:`${shift.shift} shift · ${quantities.map(([label,n])=>fmt(n)+' '+label).join(' · ')}.`,go:'rhythm'});
+    kn.push({c:'',i:ic.clock,t:`${plural(busiest,'counter transaction')} · ${peak.start.slice(11,16)}–${peak.end.slice(11,16)}`,
+      d:`Busiest recorded half hour on ${shift.shift.toLowerCase()} shift. ${fmt(peak.issued)} gear issued · ${fmt(peak.returned)} gear returned · ${plural(peak.consumable_issues,'consumable issue')}.`,go:'rhythm'});
   }
 }else if(mh>0)kn.push({c:'',i:ic.clock,t:`Busiest at ${D.hours[hi]}`,d:`${plural(mh,'item')} went out in that hour.`,go:'rhythm'});
 const C=D.companies;if(C.length>1)kn.push({c:'',i:ic.ppl,t:`${C[0].name} and ${C[1].name} hold ${fmt(C[0].n+C[1].n)} of the ${fmt(K.on)} items out`,d:`View the items currently listed against each company.`,go:'onhire'});
@@ -2598,7 +2600,7 @@ if(mmgDugaldRiver){
     window.MMGShiftTrends.mountOverview(host,D.shift_movements);
   }else{
     host.classList.add('card');
-    host.innerHTML='<h3>Gear issued and returned</h3><p class="sub">Shift movement data is unavailable for this report.</p>';
+    host.innerHTML='<h3>Counter activity</h3><p class="sub">Gear and consumable transaction data is unavailable for this shift.</p>';
   }
   if(!STATIC && D.shift_movements){host.append(link);link.hidden=false;}
 }else{
@@ -3104,7 +3106,7 @@ if(D.shift_movements&&window.MMGShiftTrends){
   const host=$('#gear-movement-trend');
   host.hidden=false;
   window.MMGShiftTrends.mount(host,'movement',D.shift_movements);
-  $('#op-lead').textContent='Select a date and shift to see when gear went out and when it came back.';
+  $('#op-lead').textContent='Select a date and shift to see when the store issued gear and consumables, and when gear came back.';
 }
 if(O&&O.hours&&O.hours.issue){const P=O.per_day;
 $('#op-average').textContent=`On an average operating day at ${CLIENT}, the store recorded ${whole(P.tx)} transactions across two shifts and served ${whole(P.people)} people from ${whole(P.companies)} companies.`;
@@ -3142,6 +3144,7 @@ $('#defs').innerHTML=[
 ['Tool names','Tools are named the Coates way: what it is, then its type, size and drive. The product variant is unchanged and ties each tool back to SiteIQ.'],
 ['Categories and sizes','Each item is placed in a category, grouped by kind, and its sizes are listed smallest to largest. A green dot marks a size with items out now.'],
 ['Consumable units',`Units on the shelf across ${CLIENT}'s consumable lines, from SiteIQ sales stock.`],
+...(D.shift_movements?[['Counter transactions','Shift totals include one movement per tool issued or returned, plus one issue per distinct outgoing SiteIQ transaction ID in the Consumable category. For example, 20 grinding discs on one issue count as one transaction and 20 units.']]:[]),
 ['Minimum and maximum',`Set per line from what recent ${CLIENT} shuts drew per day: the minimum is the busiest day seen or two days' use; the maximum is seven counter days.`],
 ['Busiest days on past shuts',`For each consumable line, the usual busiest day is the average of the busiest day in each past shut that drew it. The busiest day on record is the single highest day. Most in one shut is the highest total drawn across one shut's days on file.`],
 ['How the store runs',`Averages per whole shift day (05:00 to 04:59) across ${CLIENT} shuts. A transaction is one tool issued, one tool returned or one consumable issue. Day shift is 06:00 to 18:00 and night shift 18:00 to 06:00. People and companies are counted once a day.`],

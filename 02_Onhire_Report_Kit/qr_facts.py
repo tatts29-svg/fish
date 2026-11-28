@@ -21,12 +21,14 @@ def units(value):
     return n if math.isfinite(n) and n > 0 else 0
 
 
-def rental_transactions(path, *, required=()):
+def rental_transactions(path, *, required=(), source_tabs=None):
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True, keep_links=False)
     try:
         found = False
         for name in ('TRANSACTION_CHARGES', 'TRANSACTION_WITHOUT_CHARGES', 'CUSTOMER_CONTRACTOR_EQUIP'):
             if name in wb.sheetnames:
+                if source_tabs is not None:
+                    source_tabs.add(name)
                 found = True
                 sh = wb[name]
                 sh.reset_dimensions()

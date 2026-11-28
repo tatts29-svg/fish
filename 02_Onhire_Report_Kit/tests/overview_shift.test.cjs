@@ -23,3 +23,15 @@ test('a later report pull selects the new shift even when its Transactions expor
   assert.equal(shiftAtReport({...records, report_at:day.end}), null);
   assert.equal(shiftAtReport({report_at:night.start, shifts:[]}), null);
 });
+
+test('counter workload counts a consumable issue once regardless of quantity', () => {
+  const span = [{start:night.start, end:'2026-11-28T18:30:00'}];
+  const bin = {issued:3, returned:2, consumable_issues:1, consumable_units:20,
+    covered_intervals:span, consumable_covered_intervals:span};
+  const {counterTransactions} = window.MMGShiftTrends;
+  assert.equal(counterTransactions(bin), 6);
+  assert.equal(counterTransactions({...bin, issued:0, returned:0, consumable_issues:0, consumable_units:0}), 0);
+  assert.equal(counterTransactions({...bin, consumable_issues:null}), null);
+  assert.equal(counterTransactions({...bin, consumable_covered_intervals:[]}), null);
+  assert.equal(counterTransactions({...bin, consumable_covered_intervals:[{...span[0], end:'2026-11-28T18:20:00'}]}), null);
+});
