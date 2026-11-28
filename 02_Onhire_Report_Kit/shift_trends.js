@@ -94,6 +94,11 @@
             bin[field+'_stock_as_at'] = salesField(field)?stockSources?.sales_as_at:stockSources?.rental_as_at;
           }
         }
+        // These are totals for a half hour. All observed series share the same
+        // x coordinate, including the part of the current bin seen by all sources.
+        const cutoffs = [bin.issued_stock_as_at, bin.consumable_units_stock_as_at,
+          bin.returnSubset && local(millis(bin.returnSubsetEnd)-1000)].filter(t=>t && t>=start);
+        if (cutoffs.length) bin.observationMidpoint = (millis(start)+Math.min(millis(end),...cutoffs.map(millis)))/2;
         if ((bin.returnSubset || numeric(observed.issued) || numeric(observed.consumable_units)) && chartCoverage!=='full') bin.chartCoverage='partial';
         bins.push(bin);
       }
@@ -147,8 +152,8 @@
     return Array.from({length:count+1}, (_, i) => i*step);
   }
 
-  // Solid lines follow continuous coverage. Dashed lines join adjacent activity
-  // observations only. A blank half hour always breaks both lines.
+  // Join adjacent measured intervals or adjacent stock observations. An unknown
+  // half hour breaks the trace, even when the bins on either side have values.
   function seriesGeometry(bins, field, x, y) {
     const segments = [], observedSegments = [], points = [];
     let previous = null, active = null, activeObserved = null;
@@ -159,17 +164,17 @@
       const covered = (salesField(field) ? b.consumableCovered : b.covered) || [];
       let at = (millis(b.start)+millis(b.end))/2;
       if (coverage !== 'full' && !b.day) {
-        const snapshotValue = numeric(b.stock_evidence?.[field]);
-        const recorded = snapshotValue ? b.stock_evidence['last_'+field] : b.events?.filter(ev=>ev[field]>0).at(-1)?.at || b.last;
-        const observationEnd = b[field+'_stock_as_at'] || (field==='returned' && b.returnSubsetEnd);
-        if (recorded) at = millis(recorded);
-        else if (observationEnd) at = (millis(b.start)+Math.min(millis(b.end),millis(observationEnd)))/2;
+        const observedSeries = numeric(b.stock_evidence?.[field]) || (field==='returned' && b.returnSubset);
+        const recorded = b.events?.filter(ev=>ev[field]>0).at(-1)?.at || b.last;
+        if (observedSeries && numeric(b.observationMidpoint)) at = b.observationMidpoint;
+        else if (recorded) at = millis(recorded);
         else if (covered.length) at = (millis(covered[0].start) + millis(covered[0].end))/2;
         else if (b.elapsed_end) at = (millis(b.start)+millis(b.elapsed_end))/2;
       }
       const span = covered.find(r=>millis(r.start)<=at && at<millis(r.end));
       const point = {x:x(at), y:y(value), value, i, span, full:coverage==='full',
-        observedOnly:field!=='count_events' && coverage!=='full' && !covered.length};
+        observedOnly:coverage!=='full' && !covered.length &&
+          (numeric(b.stock_evidence?.[field]) || (field==='returned' && b.returnSubset))};
       points.push(point);
       const adjacent = previous && bins[previous.i].end===b.start;
       const leftCovered = previous && (previous.full || previous.span?.end===b.start);
@@ -186,6 +191,28 @@
       previous=point;
     }
     return {points, segments, observedSegments};
+  }
+
+  function movementPath(points) {
+    if (!points.length) return '';
+    const coords = (x,y)=>x.toFixed(2)+' '+y.toFixed(2);
+    let d = 'M '+coords(points[0].x,points[0].y);
+    if (points.length === 1) return d;
+    if (points.length === 2) return d+' L '+coords(points[1].x,points[1].y);
+    const slopes = points.slice(1).map((p,i)=>(p.y-points[i].y)/(p.x-points[i].x));
+    // Bound the tangents by both neighbouring slopes. Peaks and plateaus have
+    // horizontal tangents, and the curve stays inside each measured y range.
+    const tangent = i=>{
+      if (i===0) return slopes[0];
+      if (i===slopes.length) return slopes[i-1];
+      const before=slopes[i-1], after=slopes[i];
+      return before*after>0 ? Math.sign(after)*Math.min(Math.abs(before),Math.abs(after)) : 0;
+    };
+    for (let i=1;i<points.length;i++) {
+      const a=points[i-1], b=points[i], step=(b.x-a.x)/3;
+      d+=' C '+coords(a.x+step,a.y+step*tangent(i-1))+' '+coords(b.x-step,b.y-step*tangent(i))+' '+coords(b.x,b.y);
+    }
+    return d;
   }
 
   function quietPeriod(bins, fields) {
@@ -348,7 +375,9 @@
         '<div class="stx-legend">'+series.map(([,label,tone])=>'<span class="tone-'+tone+'"><i></i>'+label+'</span>').join('')+'</div>'+
         '<div class="stx-coordinate"><div class="stx-y" aria-hidden="true"></div><div><div class="stx-plot"></div><div class="stx-x" aria-hidden="true"></div></div></div>'+
         '<div class="stx-inspector"><div class="stx-selected" data-bucket></div><label class="stx-slider"><span>'+(daily?'Explore dates':'Explore time')+'</span><input type="range" min="0" max="'+(bins.length-1)+'" step="1"></label></div>'+
-        '<p class="stx-evidence" data-notes></p><details class="stx-detail"><summary>'+(daily?'Selected day details':'Half-hour detail')+'</summary><div data-detail></div></details></div>';
+        (isCount?'<p class="stx-evidence" data-notes></p>':'')+
+        '<details class="stx-detail"><summary>'+(daily?'Selected day details':'Half-hour detail')+'</summary><div data-detail></div>'+
+        (isCount?'':'<p class="stx-evidence" data-notes></p>')+'</details></div>';
       const notes = [];
       if (!isCount) {
         const workload = document.createElement('p');
@@ -358,10 +387,10 @@
         let evidenceText = ' · Issue and return records cover different periods.';
         if (profile.stockIssues || profile.stockUnits) {
           const sources=[];
-          if (profile.stockIssues) sources.push('asset issues observed in Rental Stock');
-          if (profile.stockUnits) sources.push('units issued in Sales Stock');
-          evidenceText = ' includes '+sources.join(' and ')+'.';
-          if (profile.stockUnits) evidenceText+=' A consumable issue can contain several units.';
+          if (profile.stockIssues) sources.push('gear issues from Rental Stock');
+          if (profile.stockUnits) sources.push('consumable units from Sales Stock');
+          if (profile.returnSubset) sources.push('returns from earlier hires');
+          evidenceText = ' · '+sources.join(' · ')+'.';
         }
         workload.append(strong, document.createTextNode(numeric(profile.counter) ?
           ' · One per tool issued, tool returned or consumable issue.' : evidenceText));
@@ -387,7 +416,6 @@
       if (profile.stockIssues && data.stock_evidence?.rental_as_at) stockTimes.push('Rental Stock at '+stamp(data.stock_evidence.rental_as_at)+' AEST');
       if (profile.stockUnits && data.stock_evidence?.sales_as_at) stockTimes.push('Sales Stock at '+stamp(data.stock_evidence.sales_as_at)+' AEST');
       if (stockTimes.length) notes.push(stockTimes.join(' · ')+'.');
-      if(profile.stockIssues || profile.stockUnits || profile.returnSubset) notes.push('Dashed segments join adjacent half-hours with recorded observations. Gaps have no reading.');
       if (isCount && profile.unattributed_counts) notes.push(fmt(profile.unattributed_counts)+' additional '+(profile.unattributed_counts===1?'check has':'checks have')+' no recorded operator.');
       if(isCount && profile.unconfirmed_counts) notes.push(fmt(profile.unconfirmed_counts)+' additional records have an unconfirmed quantity.');
       if(!isCount && data.reason) notes.push(data.reason);
@@ -396,7 +424,7 @@
       if(!isCount && !overview && data.excluded) notes.push(fmt(data.excluded)+' rental records excluded due to incomplete or conflicting evidence.');
       if (bins.some(b=>['unknown','partial'].includes(b.chartCoverage || b.coverage))) notes.push(isCount ?
         (daily?'Hatched days have partial or unavailable source coverage.':'Hatching marks gaps in source coverage.') :
-        'Hatching marks incomplete coverage across the three series.');
+        'Gaps in a line mark intervals without a reading for that series.');
       if (bins.some(b=>(b.chartCoverage || b.coverage)==='future')) notes.push('Shading marks time after the data cutoff.');
       const quiet = quietPeriod(bins,names);
       if (!overview && !daily && quiet) notes.push('Longest covered run of half hours with no recorded '+(isCount?'counts':'movements')+' · '+interval(quiet)+' AEST.');
@@ -433,6 +461,12 @@
         }
         if (!daily && coverage==='partial') {
           const cap=chartAsat?Math.min(high,Math.max(low,millis(chartAsat))):high;
+          // The source is identified in the card. Keep the plot clear wherever
+          // a register or a return record supplies an observed value.
+          if (!isCount && (b.stock_evidence || b.returnSubset)) {
+            shapes+=rect(cap,high,'class="stx-future"');
+            continue;
+          }
           let at=low;
           for(const band of b.chartCovered || b.covered || []) {
             const start=Math.max(low,millis(band.start)),end=Math.min(high,millis(band.end));
@@ -448,22 +482,19 @@
       }
       const allGeometry=series.map(([field])=>seriesGeometry(bins,field,x,y));
       const dots=[];
+      const fills=[], halos=[], traces=[];
       series.forEach(([field,,tone],s)=>{
         const {points,segments,observedSegments}=allGeometry[s];
         const col='tone-'+tone;
-        for(const seg of segments){
-          const d=seg.map((p,i)=>(i?'L':'M')+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
+        for(const seg of [...segments,...observedSegments]){
           if(seg.length>1){
+            const d=isCount ? seg.map((p,i)=>(i?'L':'M')+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ') : movementPath(seg);
             const area=d+' V194 H'+seg[0].x.toFixed(2)+' Z';
-            shapes+='<path class="stx-wash '+col+'" fill="url(#'+uid+'-'+tone+'-area)" d="'+area+'"/>'+
-              '<path class="stx-aura '+col+'" d="'+d+'"/><path class="stx-line '+col+'" d="'+d+'"/>';
-            if(seg.some(p=>p.value>0)) shapes+='<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>';
+            fills.push('<path class="stx-wash '+col+'" fill="url(#'+uid+'-'+tone+'-area)" d="'+area+'"/>');
+            halos.push('<path class="stx-aura '+col+'" d="'+d+'"/>');
+            traces.push('<path class="stx-line '+col+'" d="'+d+'"/>');
+            if(seg.some(p=>p.value>0)) traces.push('<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>');
           }
-        }
-        for(const seg of observedSegments){
-          const d=seg.map((p,i)=>(i?'L':'M')+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
-          shapes+='<path class="stx-line stx-observed '+col+'" d="'+d+'"/>';
-          if(seg.some(p=>p.value>0)) shapes+='<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>';
         }
         const high=points.reduce((best,p)=>p.value>0 && (!best || p.value>best.value)?p:best,null);
         if(high) dots.push('<i class="stx-peak '+col+'" style="left:'+high.x/10+'%;top:'+high.y/2+'%"></i>');
@@ -472,6 +503,10 @@
             dots.push('<i class="stx-dot '+col+'" style="left:'+p.x/10+'%;top:'+p.y/2+'%"></i>');
         }
       });
+      shapes+=fills.join('')+halos.join('')+traces.join('');
+      if (!isCount) {
+        for (const [,,tone] of series) dots.push('<i class="stx-focus-dot tone-'+tone+'" hidden></i>');
+      }
       plot.innerHTML='<svg role="img" aria-labelledby="'+uid+'-graph-title" viewBox="0 0 1000 200" preserveAspectRatio="none"><title id="'+uid+'-graph-title">'+
         esc(model.title+(daily?' by operating day · ':' per half hour · ')+(daily?'All dates':date(state.day))+(state.shift?' · '+state.shift+' shift':' · Full day')+(state.person?' · '+state.person:''))+
         '</title>'+shapes+'</svg><div class="stx-marks" aria-hidden="true">'+dots.join('')+'</div><div class="stx-picker" aria-hidden="true"><i></i></div>';
@@ -486,6 +521,7 @@
       motion.onclick=()=>{state.paused=!state.paused;setPaused();};
       setPaused();
       const slider=find('.stx-slider input'),bucket=find('[data-bucket]'),pick=find('.stx-picker'),detail=find('[data-detail]');
+      const focusDots = plot.querySelectorAll('.stx-focus-dot');
       const lastEvent = bins.reduce((last,b,i)=>(names.some(f=>b[f]>0) || (!isCount && b.consumable_units>0))?i:last,-1);
       const lastMeasured = bins.reduce((last,b,i)=>names.some(f=>numeric(b[f]))?i:last,-1);
       let displayed = -1;
@@ -508,6 +544,17 @@
         slider.setAttribute('aria-valuetext',dateStamp+' · '+labels.join(' · ')+(condition?' · '+condition:''));
         pick.style.left=x(millis(b.start))/10+'%';
         pick.style.width=(x(millis(b.end))-x(millis(b.start)))/10+'%';
+        if (numeric(b.observationMidpoint)) {
+          pick.firstElementChild.style.left=100*(b.observationMidpoint-millis(b.start))/(millis(b.end)-millis(b.start))+'%';
+        } else pick.firstElementChild.style.removeProperty('left');
+        focusDots.forEach((dot,s)=>{
+          const point=allGeometry[s].points.find(p=>p.i===i);
+          dot.hidden=!point;
+          if (point) {
+            dot.style.left=point.x/10+'%';
+            dot.style.top=point.y/2+'%';
+          }
+        });
         bucket.innerHTML='<div class="stx-bucket-time"><strong>'+esc(period)+'</strong><small>'+esc(daily?(state.shift?state.shift+' shift':'All shifts'):afterMidnight?date(b.start):date(state.day))+(condition?' · '+condition:'')+'</small></div>'+
           '<div class="stx-bucket-values">'+series.map(([field,label,tone])=>'<span class="tone-'+tone+'"><i></i><b>'+fmt(b[field])+'</b> '+label.toLowerCase()+'</span>').join('')+(extraUnits?'<span class="stx-extra-units">'+esc(extraUnits)+'</span>':'')+'</div>';
         const row=(value,label)=>'<tr><th scope="row">'+esc(value)+'</th><td>'+esc(label)+'</td></tr>';
@@ -562,14 +609,15 @@
         const bin=bins[peakBin], period=daily?date(bin.day):interval(bin)+' AEST';
         return '<button class="stx-peak-jump tone-'+tone+'" type="button" data-peak="'+peakBin+'" title="'+esc('Inspect '+label.toLowerCase()+' peak · '+period)+'"><i></i>'+label+' <small>Peak '+fmt(bin[field])+'</small></button>';
       }).join('');
-      for(const btn of legend.querySelectorAll('[data-peak]'))btn.onclick=()=>{select(Number(btn.dataset.peak));slider.focus({preventScroll:true});};
-      slider.oninput=()=>select(Number(slider.value));
+      const inspect = i=>{plot.classList.add('is-inspecting');select(i);};
+      for(const btn of legend.querySelectorAll('[data-peak]'))btn.onclick=()=>{inspect(Number(btn.dataset.peak));slider.focus({preventScroll:true});};
+      slider.oninput=()=>inspect(Number(slider.value));
       function pointer(event){
         const box=plot.getBoundingClientRect();
         if(!box.width)return;
         const at=origin+Math.max(0,Math.min(1,(event.clientX-box.left)/box.width))*(finish-origin);
         const pos=bins.findIndex(b=>at<millis(b.end));
-        select(pos<0?bins.length-1:pos);
+        inspect(pos<0?bins.length-1:pos);
       }
       plot.onpointerdown=pointer;
       plot.onpointermove=e=>{if(e.pointerType==='mouse' || e.buttons===1)pointer(e);};
@@ -588,5 +636,5 @@
     host.classList.remove('shift-trend','is-count','stx-visible','is-paused','stx-overview');
   }
   const mountOverview = (host, movements) => mount(host, 'movement', movements, true);
-  window.MMGShiftTrends={mount,unmount,mountOverview,shiftAtReport,counterTransactions,movementProfile,seriesGeometry,priorCoveredShift,issueCoverageEnd};
+  window.MMGShiftTrends={mount,unmount,mountOverview,shiftAtReport,counterTransactions,movementProfile,seriesGeometry,movementPath,priorCoveredShift,issueCoverageEnd};
 })();

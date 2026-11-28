@@ -99,3 +99,71 @@ test('previous-shift shortcut and issue cutoff use measured rental and sales cov
   assert.equal(issueCoverageEnd(data,true),'2026-11-29T05:29:59');
   assert.equal(priorCoveredShift(data,first.start),undefined);
 });
+
+test('movement curves interpolate every reading without reversing or overshooting between readings', () => {
+  const {movementPath} = window.MMGShiftTrends;
+  const points = [[5, 22], [23, 11], [50, 11], [52, 0], [88, 8], [99, 3]]
+    .map(([x, y]) => ({x, y}));
+  function commands(series) {
+    return movementPath(series).match(/[MLC][^MLC]*/g).map(command => ({
+      type: command[0],
+      values: command.slice(1).trim().split(/[\s,]+/).map(Number),
+    }));
+  }
+  assert.deepEqual(commands(points.slice(0, 1)), [{type: 'M', values: [5, 22]}]);
+  assert.deepEqual(commands(points.slice(0, 2)).at(-1), {type: 'L', values: [23, 11]});
+
+  const [start, ...segments] = commands(points);
+  assert.deepEqual(start, {type: 'M', values: [5, 22]});
+  assert.equal(segments.length, points.length - 1);
+  for (const [i, segment] of segments.entries()) {
+    const a = points[i], b = points[i + 1];
+    const [cx1, cy1, cx2, cy2, x, y] = segment.values;
+    assert.equal(segment.type, 'C');
+    assert.deepEqual([x, y], [b.x, b.y]);
+    assert.ok(a.x <= cx1 && cx1 <= cx2 && cx2 <= x, 'time must advance');
+    const direction = Math.sign(y - a.y);
+    let previous = a.y;
+    for (let n = 1; n <= 50; n++) {
+      const t = n / 50, u = 1 - t;
+      const value = u**3 * a.y + 3*u**2*t * cy1 + 3*u*t**2 * cy2 + t**3 * y;
+      assert.ok(Math.min(a.y, y) - 1e-8 <= value && value <= Math.max(a.y, y) + 1e-8);
+      assert.ok(direction * (value - previous) >= -1e-8, 'no invented turning points');
+      previous = value;
+    }
+  }
+});
+
+test('all Sunday traces use common half-hour positions across staggered stock and return timestamps', () => {
+  const bins = shiftBins(day, false).slice(0, 4);
+  const issued = [11, 11, 4, 0], returned = [4, 0, 2, 2], units = [22, 11, 6, 2];
+  const rentalAsAt = offset(day.start, 100), salesAsAt = offset(day.start, 111);
+  const returnWindow = {start: offset(day.start, -60), end: '2026-11-29T07:50:01'};
+  const events = [];
+  for (const [i, bin] of bins.entries()) {
+    bin.stock_evidence = {issued: issued[i], consumable_units: units[i],
+      last_consumable_units: offset(bin.start, i === 3 ? 10 : 22)};
+    if (issued[i]) bin.stock_evidence.last_issued = offset(bin.start, 17);
+    if (returned[i]) {
+      bin.returned = returned[i];
+      events.push({at: offset(bin.start, i === 3 ? 19 : 5), returned: returned[i]});
+    }
+  }
+  const toMinutes = at => (at - Date.parse(day.start + 'Z')) / 60000;
+  const profile = movementProfile({shifts: [{...day, bins, events}]}, 'Day',
+    offset(day.start, 110), offset(day.start, 110), returnWindow,
+    {rental_as_at: rentalAsAt, sales_as_at: salesAsAt});
+  for (const [field, expected] of [['issued', issued], ['returned', returned], ['consumable_units', units]]) {
+    const {points} = seriesGeometry(profile.bins, field, toMinutes, identity);
+    assert.deepEqual(Array.from(points, point => point.x), [15, 45, 75, 95]);
+    assert.deepEqual(Array.from(points, point => point.y), expected);
+  }
+
+  // Suppressing one unsupported sales half hour must split that trace, while
+  // the gear returns still have a supported zero in that same half hour.
+  const withGap = profile.bins.map((b, i) => i === 1 ? {...b, consumable_units: null} : b);
+  const sales = seriesGeometry(withGap, 'consumable_units', toMinutes, identity);
+  assert.deepEqual(Array.from(sales.observedSegments, segment => Array.from(segment, p => p.i)), [[2, 3]]);
+  const gear = seriesGeometry(withGap, 'returned', toMinutes, identity);
+  assert.deepEqual(Array.from(gear.observedSegments[0], p => p.i), [0, 1, 2, 3]);
+});
