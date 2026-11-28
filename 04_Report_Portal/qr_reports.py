@@ -144,6 +144,17 @@ def _return_instruction(data):
     return None
 
 
+def _shift_comparison(current, earlier):
+    """Compare this subject's completed hires across its already scoped shutdown stories."""
+    samples = [chapter['return_patterns']['shift'] for chapter in earlier
+               if chapter['return_patterns']['shift']['eligible']]
+    if not samples:
+        return None
+    return {'current': current['return_patterns']['shift'],
+            'earlier': {field: sum(pair[field] for pair in samples) for field in ('same', 'eligible')},
+            'shutdowns': len(samples)}
+
+
 def company(data_dir, company_id):
     data = _facts(data_dir)
     archives = _archives(data_dir, data)
@@ -172,7 +183,8 @@ def company(data_dir, company_id):
     return {'kind': 'company', 'name': name, 'company': name, 'asat': data['asat'], 'hires': hires,
             'hire_count': sum(g['count'] for g in hires), 'coverage': story[0]['coverage'], 'story': story,
             'return_groups': return_groups, 'return_list_revision': revision, 'return_instruction': instruction,
-            'return_rating': {k: metrics['returns'][k] for k in ('score', 'eligible', 'same_day')},
+            'shift_comparison': _shift_comparison(story[0], story[1:]),
+            'return_rating': {k: metrics['returns'][k] for k in ('score', 'rating_eligible', 'same_shift', 'eligible', 'same_day')},
             'store_activity': _store_activity(data, records, profiles), 'return_patterns': metrics['return_patterns'],
             'handover': _company_handover(data, records, metrics, assigned)}
 
@@ -348,10 +360,13 @@ def _metrics(data, records):
                     due_assessed += 1
                     returned_by_due += int(r['end'] <= r['due'])
             rentals.append(dict(name=r['name'], item=r['item'], issued_at=start, returned_at=end))
+    patterns = return_patterns(data, records['movements'])
+    rating_eligible = patterns['shift']['eligible']
+    same_shift = patterns['shift']['same']
     score = None
-    if eligible >= 5:
-        # Integer half-up rounding of 1 + 4 × same-day share to the nearest half point.
-        score = 1 + ((16 * same + eligible) // (2 * eligible)) / 2
+    if rating_eligible >= 5:
+        # Integer half-up rounding of 1 + 4 × the same-shift share to half stars.
+        score = 1 + ((16 * same_shift + rating_eligible) // (2 * rating_eligible)) / 2
     lines, usage = _usage(records['draws'], data.get('sales_asat') or data.get('consumable_issues_asat', ''), activity)
     if data.get('transaction_only') and not data.get('sales_asat'):
         usage['returned_units'] = None
@@ -362,9 +377,10 @@ def _metrics(data, records):
     return {'activity': [dict(date=d, **activity[d]) for d in sorted(activity, reverse=True)],
             'equipment': [dict(name=n, **totals) for n, totals in sorted(equipment.items(), key=lambda row: row[0].casefold())],
             'rental_history': sorted(rentals, key=lambda r: r['issued_at'], reverse=True),
-            'consumables': lines, 'consumable_summary': usage, 'return_patterns': return_patterns(data, records['movements']),
-            'returns': dict(issues=issues, returned=returned, eligible=eligible, same_day=same, score=score,
-                            method='1 + 4 × same-day share, rounded to the nearest half point. At least five completed hire records with both dates in the transaction period are needed.',
+            'consumables': lines, 'consumable_summary': usage, 'return_patterns': patterns,
+            'returns': dict(issues=issues, returned=returned, eligible=eligible, same_day=same,
+                            rating_eligible=rating_eligible, same_shift=same_shift, score=score,
+                            method='The score is one plus four times the share returned in the issue shift, rounded to the nearest half star. Five completed hires with recorded issue and return times are needed.',
                             due_dates_available=bool(due_recorded), due_recorded=due_recorded,
                             due_assessed=due_assessed, returned_by_due=returned_by_due)}
 
@@ -633,32 +649,38 @@ def _story(data, records, stats, current):
                 **{field: stats['returns'][field] for field in ('issues', 'returned', 'same_day', 'eligible')})
 
 
-def _history(data_dir, who, roster, current):
-    history = []
+def linked_history(archives, who, roster):
+    """Yield only archived records linked to one verified roster subject for that schedule."""
     if not who.get('person_id'):
-        return history
+        return
     linked = who.get('history', [])
     if not linked:
-        return history
-    archives = {archive['schedule']: archive for archive in _archives(data_dir, current)}
-    used = set()
+        return
+    links_by_schedule = defaultdict(list)
     for link in linked:
-        schedule = link.get('schedule')
-        if not schedule or schedule == MMG_SCHEDULE or schedule in used:
-            continue
-        used.add(schedule)
+        if isinstance(link, dict) and link.get('schedule') in archives:
+            links_by_schedule[link['schedule']].append(link)
+    for schedule, links in links_by_schedule.items():
+        link = links[0]
         pairs = _pairs(link)
+        if any(_pairs(other) != pairs or other.get('hirer_id') != link.get('hirer_id') for other in links[1:]):
+            continue
         if not pairs or any(_pairs(h) & pairs for p in roster if p is not who
-                            for h in p.get('history', []) if h.get('schedule') == schedule):
+                            for h in p.get('history', []) if isinstance(h, dict) and h.get('schedule') == schedule):
             continue
-        data = archives.get(schedule)
-        if data is None:
-            continue
+        data = archives[schedule]
         rows = _scope(data, link)
         if not rows or not any(rows.values()):
             continue
-        stats = _metrics(data, rows)
-        history.append(_story(data, rows, stats, current=False))
+        yield data, rows
+
+
+def _history(data_dir, who, roster, current):
+    if not who.get('person_id') or not who.get('history'):
+        return []
+    archives = {archive['schedule']: archive for archive in _archives(data_dir, current)}
+    history = [_story(data, rows, _metrics(data, rows), current=False)
+               for data, rows in linked_history(archives, who, roster)]
     return sorted(history, key=lambda s: (s['last_date'], s['coverage']['rental_asat']), reverse=True)
 
 
@@ -683,4 +705,5 @@ def personal(data_dir, exact_barcode):
     handover = dict(latest_return=_latest_return(data, metrics), last_activity_date=(store['last_at'] or '')[:10] or None)
     return dict(kind='person', name=who['name'], company=who['company'], asat=data['asat'], hires=hires,
                 hire_count=sum(g['count'] for g in hires), coverage=first['coverage'], return_instruction=_return_instruction(data),
-                history=history, story=[first, *history], handover=handover, store_activity=store, **metrics)
+                history=history, story=[first, *history], shift_comparison=_shift_comparison(first, history),
+                handover=handover, store_activity=store, **metrics)

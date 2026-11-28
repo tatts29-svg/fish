@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from rental_return_patterns import holder_summaries, summarise
+from rental_return_patterns import holder_summaries, period_summary, staff_report, summarise
 
 
 def hire(start, end, **identity):
@@ -29,6 +29,26 @@ class ReturnPatterns(unittest.TestCase):
         self.assertEqual(got["shift"], {"eligible": 4, "same": 2})
         self.assertEqual((got["first_issue_date"], got["last_issue_date"]), ("2026-11-25", "2026-11-26"))
         self.assertEqual(got["by_issue_date"][0]["shift"], {"eligible": 2, "same": 1})
+
+    def test_rankable_evidence_uses_exact_night_boundary_and_verified_due_dates(self):
+        rows = [hire("2026-11-25T18:00", "2026-11-26T05:59:59", due="2026-11-26"),
+                hire("2026-11-25T18:00", "2026-11-26T06:00", due="2026-11-25"),
+                hire("2026-11-26", "2026-11-26", due="2026-11-24"),
+                hire("2026-11-26", "2026-11-27", due=""),
+                hire("2026-11-26T18:00", "", due="2026-11-26")]
+        period = period_summary(dict(self.period, schedule="Test shutdown"), rows)
+        self.assertEqual(period["shift"], {"same": 1, "eligible": 2})
+        self.assertEqual(period["calendar_day"], {"same": 1, "eligible": 4})
+        self.assertEqual(period["by_due"], {"same": 1, "eligible": 2})
+
+    def test_shared_native_identity_with_another_name_prevents_personal_ranking(self):
+        a = dict(company="A Ltd", employer="A LIMITED", hirer="Alex Green", hirer_id="100")
+        b = dict(a, hirer="Pat Brown")
+        facts = dict(self.period, schedule="Test shutdown", hires=[a], draws=[],
+                     movements=[hire("2026-11-26T09:00", "2026-11-26T12:00", **a)], workers=[a, b])
+        report = staff_report(facts, str.title)
+        self.assertEqual(report["companies"][0]["current"]["shift"]["eligible"], 1)
+        self.assertIsNone(report["companies"][0]["holders"][0]["current"])
 
     def test_contiguous_exports_are_one_window_but_gaps_and_post_pull_returns_are_excluded(self):
         day1 = {"start": "2026-11-25T05:00:00", "end": "2026-11-26T04:59:59"}

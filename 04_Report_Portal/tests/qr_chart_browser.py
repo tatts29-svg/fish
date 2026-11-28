@@ -19,7 +19,7 @@ def check(browser, fixture):
     page = bp.new_page()
     badge = fixture.person["barcode"]
     report = qr_reports.personal(fixture.dir, badge)
-    report["returns"].update(score=None, eligible=3, same_day=2)
+    report["returns"].update(score=None, rating_eligible=3, same_shift=2, eligible=6, same_day=1)
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     def route(req):
@@ -162,11 +162,13 @@ def check(browser, fixture):
     page.emulate_media(reduced_motion="reduce")
     # Exercise the complete report renderer and its actual daily series and star graphics.
     page.locator("#finish-report").click()
-    report["returns"].update(score=2.5, eligible=8, same_day=3)
+    report["returns"].update(score=2.5, rating_eligible=8, same_shift=3, eligible=9, same_day=1)
     source = next(ch for ch in report["story"] if ch["current"])
     source["activity"] = [{"date":"2026-11-26","issued":1,"returned":100000},
                           {"date":"2026-11-27","issued":None,"returned":-2}]
     lookup()
+    expect(page.locator("#name-rating")).to_contain_text("2.5 / 5 · same-shift returns")
+    expect(page.locator("#return-rating .rating-evidence")).to_contain_text("3 of 8 timed hires")
     for selector in ("#name-rating", "#return-rating"):
         assert page.locator(selector+" .rating-fill").count() == 3
         fills = page.locator(selector+" .rating-fill")
@@ -183,7 +185,7 @@ def check(browser, fixture):
     bounds=page.locator(".movement-figure defs clipPath rect").evaluate_all("(rows)=>rows.map(r=>+r.getAttribute('height'))")
     assert len(bounds)==2 and abs(bounds[0]/bounds[1]-1/100000)<1e-8, bounds
     page.locator("#finish-report").click()
-    report["returns"].update(score=7,eligible=8)
+    report["returns"].update(score=7,rating_eligible=8)
     lookup()
     assert not page.locator(".rating-fill,.qualifying-track").count()
     expect(page.locator("#return-rating")).to_contain_text("Rating unavailable")

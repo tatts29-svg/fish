@@ -7,6 +7,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import qr_reports as qr
+from functools import partial
+from qr_staff_returns import historical_projection
+from rental_return_patterns import staff_report
 
 
 class ScopedReports(unittest.TestCase):
@@ -65,6 +68,34 @@ class ScopedReports(unittest.TestCase):
             self.assertEqual(report['return_patterns'], report['story'][0]['return_patterns'])
             self.assertNotIn('A-extra', json.dumps(report['return_patterns']))
 
+    def test_shift_stars_include_overnight_hires_and_exclude_date_only_and_next_shift(self):
+        # Both handovers belong to the new shift, while midnight stays inside the night shift.
+        times = [
+            ("25", "18:00:00", "26", "05:59:59"),
+            ("25", "23:00:00", "26", "00:10:00"),
+            ("26", "06:00:00", "26", "17:59:59"),
+            ("26", "17:59:59", "26", "18:00:00"),
+            ("26", "05:59:59", "26", "06:00:00"),
+            ("25", "", "25", ""),
+            ("25", "07:30", "25", ""),
+        ]
+        self.facts["movements"] = [
+            dict(self.a, item=str(index), name="Light",
+                 start="2026-11-"+start, start_time=issued, end="2026-11-"+end, end_time=returned)
+            for index, (start, issued, end, returned) in enumerate(times)]
+        def results():
+            self.save()
+            worker = qr.personal(self.dir, self.person["barcode"])
+            company_id = next(row["id"] for row in qr.companies(self.dir)["companies"] if row["name"] == "A Ltd")
+            return worker["returns"], qr.company(self.dir, company_id)["return_rating"]
+        for rating in results():
+            self.assertEqual((rating["same_shift"], rating["rating_eligible"], rating["score"]), (3, 5, 3.5))
+            self.assertEqual((rating["same_day"], rating["eligible"]), (5, 7))
+        self.facts["movements"][0]["start_time"] = ""
+        for rating in results():
+            self.assertEqual((rating["same_shift"], rating["rating_eligible"], rating["score"]), (2, 4, None))
+            self.assertEqual(rating["eligible"], 7)
+
     def test_crew_return_list_revision_tracks_published_shift_instructions(self):
         company_id = qr.companies(self.dir)['companies'][0]['id']
         before = qr.company(self.dir, company_id)
@@ -112,6 +143,36 @@ class ScopedReports(unittest.TestCase):
         self.facts['workers'] += [dict(self.a,hirer_id='123'),dict(self.a,hirer_id='321')]; self.save()
         self.assertIsNone(qr.personal(self.dir,'00-aA'))
 
+    def test_staff_projection_compares_matching_employer_and_verified_prior_worker(self):
+        past = 'September shutdown'
+        path = self.dir / 'qr_history' / (hashlib.sha256(past.encode()).hexdigest() + '.json')
+        path.parent.mkdir()
+        a = dict(self.facts['movements'][0], hirer='Alex Before', company='Old trading name', due='2026-11-25')
+        b = dict(a, hirer='Other Alex', employer='ANOTHER EMPLOYER', company='A Ltd')
+        path.write_text(json.dumps(dict(self.facts, schedule=past, hires=[], draws=[], workers=[a,b], movements=[a,b],
+                                        transaction_only=True, asat='')), encoding='utf-8')
+        build = lambda: staff_report(self.facts, str.title, partial(historical_projection, self.dir))
+        company = build()['companies'][0]
+        self.assertEqual(company['previous'][0]['shift'], {'eligible': 1, 'same': 1})
+        self.assertEqual(company['previous'][0]['by_due'], {'eligible': 1, 'same': 1})
+        self.assertEqual(company['holders'][0]['previous'], [])
+        self.person['history'] = [dict(schedule=past, hirer='Alex Before', company='A LTD')]
+        self.save()
+        worker = build()['companies'][0]['holders'][0]
+        self.assertEqual(worker['previous'][0]['shift'], {'eligible': 1, 'same': 1})
+        for private in ('barcode', 'stable-A', '00-aA', 'Alex Before', 'A-1'):
+            self.assertNotIn(private, json.dumps(build()))
+        self.person['history'].append(dict(schedule=past, hirer='Other Alex', company='ANOTHER EMPLOYER'))
+        self.save()
+        self.assertEqual(build()['companies'][0]['holders'][0]['previous'], [])
+        self.person['history'] = [dict(schedule=past, hirer='Other Alex', company='ANOTHER EMPLOYER')]
+        self.save()
+        self.assertEqual(build()['companies'][0]['holders'][0]['previous'], [])
+        self.person['history'] = [dict(schedule=past, hirer='Alex Before', company='A LTD')]
+        self.roster['people'].append(dict(self.person, hirer='Someone Else', person_id='someone-else', barcode='111'))
+        self.save()
+        self.assertEqual(build()['companies'][0]['holders'][0]['previous'], [])
+
     def test_prior_history_requires_an_explicit_verified_link_to_matching_snapshot(self):
         old='MMG Shutdown September'; folder=self.dir/'qr_history';folder.mkdir()
         filename=hashlib.sha256(old.encode()).hexdigest()+'.json'
@@ -122,6 +183,16 @@ class ScopedReports(unittest.TestCase):
         self.assertEqual([(row['schedule'],row['eligible']) for row in history],[(old,5)])
         self.roster['people'].append(dict(name='Other',hirer='Other Worker',company='A LTD',person_id='other',barcode='123',history=self.person['history']))
         self.save(); self.assertEqual(qr.personal(self.dir,'00-aA')['history'],[])
+
+    def test_shift_comparison_weights_completed_hires_and_uses_only_scoped_history(self):
+        def chapter(same, eligible):
+            return {'return_patterns': {'shift': {'same': same, 'eligible': eligible}}}
+        current = chapter(2, 4)
+        self.assertIsNone(qr._shift_comparison(current, [chapter(0, 0)]))
+        self.assertEqual(qr._shift_comparison(current, [chapter(1, 2), chapter(9, 10), chapter(0, 0)]),
+                         {'current': {'same': 2, 'eligible': 4}, 'earlier': {'same': 10, 'eligible': 12},
+                          'shutdowns': 2})
+        self.assertIsNone(qr.personal(self.dir, '00-aA')['shift_comparison'])
 
     def test_high_usage_requires_anonymised_comparators_in_same_period(self):
         self.assertEqual(qr.personal(self.dir,'00-aA')['consumable_summary']['benchmark']['status'],'insufficient')

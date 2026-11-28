@@ -1772,6 +1772,7 @@ html[data-theme=light] .site-overview :is(.feat-link,#overview-actions .ghost){c
 /*__SHIFT_TRENDS_CSS__*/
 /*__HISTORICAL_CHARTS_CSS__*/
 /*__TOOLING_INSIGHTS_CSS__*/
+/*__RETURN_FOLLOWUP_CSS__*/
 </style>
 </head>
 <body>
@@ -1835,15 +1836,18 @@ __CONTACTS__
 <div id="oh-final" hidden>
 <p id="oh-final-times"></p><p id="oh-final-asat"></p>
 </div>
+<div id="oh-views" class="seg noprint" role="group" aria-label="On hire view" hidden><button type="button" class="on" aria-pressed="true" data-oh-view="groups">Company handover</button><button type="button" aria-pressed="false" data-oh-view="assets">Asset list</button></div>
+<details id="oh-filter-block" open><summary id="oh-filter-summary" hidden>Find gear or open a return list</summary>
 <div class="tools noprint" id="oh-filters">
 <label for="oh-company" class="oh-company-label" hidden>Company<select id="oh-company"></select></label>
 <label for="oh-holder" class="oh-holder-label" hidden>Holder<select id="oh-holder"></select></label>
 <label for="oh-q" class="oh-search-label">Find gear or a holder<input class="search" id="oh-q" type="search" placeholder="Name, tool or asset number" autocomplete="off"></label>
-<label for="oh-sort" hidden>Sort assets<select id="oh-sort"><option value="oldest">Oldest issue first</option><option value="holder">Company and holder</option></select></label>
+<label id="oh-sort-label" for="oh-sort" hidden>Sort assets<select id="oh-sort"><option value="oldest">Oldest issue first</option><option value="holder">Company and holder</option></select></label>
 <button type="button" class="btn" id="oh-collection-report" data-ohreport="collection" hidden>Open return list</button>
-</div>
+</div></details>
 <div class="dl" id="dl2"></div>
 <div id="oh-context" hidden><h4 id="oh-context-title"></h4><button type="button" id="oh-reset" class="more" hidden>Clear filters</button></div>
+<section id="oh-handover" aria-label="Company handover" hidden></section>
 <div id="oh-person-pattern" hidden></div>
 <div id="oh-list"></div><div class="foot" id="oh-foot" aria-live="polite"></div><button type="button" class="btn ghost" id="oh-more" aria-controls="oh-list" hidden></button></div>
 <details class="card oh-pattern-directory noprint" id="oh-pattern-directory" hidden><summary>Return history for current holders</summary><p class="sub">Select a holder to see their outstanding assets. Same-date counts use completed hires with both dates recorded. Same-shift counts also require both times.</p><div id="oh-pattern-list"></div></details>
@@ -2131,6 +2135,7 @@ __CONTACTS__
 <script data-shift-trends>/*__SHIFT_TRENDS_JS__*/</script>
 <script data-historical-charts>/*__HISTORICAL_CHARTS_JS__*/</script>
 <script data-tooling-insights>/*__TOOLING_INSIGHTS_JS__*/</script>
+<script data-return-followup>/*__RETURN_FOLLOWUP_JS__*/</script>
 <script>
 const D=__DATA__, LOGO="__LOGO__", CLIENT="__CLIENT__";
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
@@ -2708,6 +2713,20 @@ $('#dlfoot').textContent=`${fmt(D.onhire.length)} items as at ${D.asat}. Filter 
 function initOnHire(){
 const action=CLIENT==='MMG', companyFilter=$('#oh-company'), holderFilter=$('#oh-holder'), search=$('#oh-q'), sort=$('#oh-sort'), more=$('#oh-more');
 const R=D.onhire.slice();
+const handoverHost=$('#oh-handover');
+const handover=action && !STATIC && Array.isArray(D.return_followup?.companies) && window.MMGReturnFollowup?.mount(handoverHost,D.return_followup,R,D.asat);
+let view=handover?'groups':'assets';
+const phoneFilters=matchMedia('(max-width:660px)');
+let compactFilters;
+function filterLayout(){
+ const compact=!!handover && view==='groups' && phoneFilters.matches;
+ if(compact===compactFilters)return;
+ compactFilters=compact;
+ $('#oh-filter-summary').hidden=!compact;
+ $('#oh-filter-block').open=!compact;
+}
+if(handover)phoneFilters.addEventListener('change',filterLayout);
+if(handover)$('#oh-views').hidden=false;
 const holderKey=r=>JSON.stringify([r.co||'',r.who||'']);
 const named=r=>Boolean(r.who&&r.who.trim()&&r.who!=='—');
 const holders=new Map();
@@ -2725,7 +2744,7 @@ if(action){
  $('#v-onhire').classList.add('hire-action');
  $('#oh-stats').style.setProperty('--n',3);
  $('#oh-list-title').textContent='Gear to collect';
- $('#oh-list-title + .sub').textContent='Choose a company or holder to prepare a return list.';
+ $('#oh-list-title + .sub').textContent=handover?'Open a company to see its workers, return history and gear to collect.':'Choose a company or holder to prepare a return list.';
  $('#oh-context').hidden=false;
  $('#oh-q').closest('label').firstChild.textContent='Search assets';
  $('#oh-q').placeholder='Asset, name or number';
@@ -2786,6 +2805,19 @@ function showHistory(rs){
   const stamp=String(fact.as_at||'').replace('T',' ').slice(0,16);
   box.innerHTML=`<b>Completed hires this shutdown</b><p>${measures.join(' · ')}</p><p>Day shift 06:00–18:00. Night shift 18:00–06:00 AEST.${stamp?' Transactions to '+esc(stamp)+' AEST.':''}</p>`;
  }else if(!box.hidden)box.textContent='A verified return comparison is unavailable for this holder in the current transaction record.';
+ if(handover){
+  $('#oh-pattern-directory').hidden=true;
+  const fact=handover.holderFact(holderFilter.value);
+  if(person){
+   box.hidden=false;
+   if(fact?.previous?.length){
+    const note=document.createElement('p');
+    note.innerHTML='<b>Earlier shutdowns</b> · '+handover.earlierShift(fact);
+    box.appendChild(note);
+   }
+  }
+  return;
+ }
  const keys=new Set(rs.map(holderKey)),covered=sortedHolders.filter(h=>keys.has(h.key)&&hasHistory(histories.get(h.key)));
  const directory=$('#oh-pattern-directory');
  directory.hidden=!!person||!covered.length;
@@ -2803,6 +2835,20 @@ function list(){
  const shown=expanded||STATIC?rs:rs.slice(0,10);
  const oldRow=r=>`<tr data-open="t:${esc(r.dk)}"><td>${recordLink(r.co&&'co:'+r.co,r.co)}</td><td><b>${recordLink(r.pk&&'p:'+r.pk,r.who)}</b></td><td>${recordLink(r.dk&&'t:'+r.dk,r.desc)}${tgd(r.tag)}</td><td>${esc(r.item)}</td><td>${esc(r.date)}</td><td>${esc(r.time)}</td><td>${days(r)}</td></tr>`;
  const heading=action?['Asset / item number','Holder / company','Issued (AEST)','Calendar days on hire']:['Company','Person','Item','Item number','Date of hire','Time','Days on hire'];
+ const grouped=handover && view==='groups';
+ if(handover){
+  filterLayout();
+  for(const choice of $$('#oh-views [data-oh-view]')){
+   const selected=choice.dataset.ohView===view;
+   choice.setAttribute('aria-pressed',String(selected));
+   choice.classList.toggle('on',selected);
+  }
+  handoverHost.hidden=!grouped;
+  $('#oh-list').hidden=grouped;
+  $('#oh-foot').hidden=grouped;
+  sort.closest('label').hidden=grouped;
+  if(grouped)handover.render(rs,companyFilter.value);
+ }
  $('#oh-list').innerHTML=rs.length?`<div class="tscroll"><table class="t ${action?'oh-asset-record':''}"><thead><tr>${heading.map(h=>'<th scope="col">'+h+'</th>').join('')}</tr></thead><tbody>${shown.map(action?assetRow:oldRow).join('')}</tbody></table></div>`:`<div class="empty">${R.length?'No assets match these filters.':'No assets are on hire in this rental snapshot.'}</div>`;
  if(action){
   const scope=person?person.who:companyFilter.value;
@@ -2810,25 +2856,39 @@ function list(){
   $('#oh-reset').hidden=!person&&!companyFilter.value&&!q;
   $('#oh-context').dataset.filtered=String(!$('#oh-reset').hidden);
   $('#oh-collection-report').disabled=!!R.length&&!rs.length;
-  showHistory(rs);
+  if(grouped){
+   $('#oh-person-pattern').hidden=true;
+   $('#oh-pattern-directory').hidden=true;
+  }else showHistory(rs);
  }
- more.hidden=rs.length<=10;
+ more.hidden=!!grouped||rs.length<=10;
  more.textContent=expanded?'Show first 10 items':'Show all '+fmt(rs.length)+' items';
  more.setAttribute('aria-expanded',String(expanded));
  $('#oh-foot').innerHTML=`Showing ${fmt(shown.length)} of ${fmt(rs.length)} matching items.${rs.some(r=>r.tag)?` ${tgd(1)} = tested by Coates, ${esc(TG.name.toLowerCase())} tag (${esc(TG.span)}).`:''}`;
 }
 function filter(){expanded=false;list()}
 companyFilter.addEventListener('change',()=>{holderOptions();filter()});
-search.addEventListener('input',filter);
-holderFilter.addEventListener('change',filter);
+search.addEventListener('input',()=>{if(search.value.trim())view='assets';filter()});
+holderFilter.addEventListener('change',()=>{if(holderFilter.value)view='assets';filter()});
+$('#oh-views').addEventListener('click',e=>{
+ const button=e.target.closest('[data-oh-view]');
+ if(!button)return;
+ view=button.dataset.ohView;
+ if(view==='groups'){holderFilter.value='';search.value=''}
+ filter();
+});
 sort.addEventListener('change',filter);
-$('#oh-reset').onclick=()=>{companyFilter.value='';holderFilter.value='';search.value='';holderOptions();filter();companyFilter.focus()};
+$('#oh-reset').onclick=()=>{companyFilter.value='';holderFilter.value='';search.value='';holderOptions();filter();($('#oh-filter-block').open?companyFilter:$('#oh-filter-summary')).focus()};
 $('#v-onhire').addEventListener('click',e=>{
+ const co=e.target.closest('[data-hire-company]');
+ if(co){
+  view='assets';companyFilter.value=co.dataset.hireCompany;holderOptions();holderFilter.value='';search.value='';filter();companyFilter.focus();return;
+ }
  const button=e.target.closest('[data-hire-holder]');
  if(!button)return;
  const holder=holders.get(button.dataset.hireHolder);
  if(!holder)return;
- companyFilter.value=holder.co||'';holderOptions();holderFilter.value=holder.key;search.value='';filter();
+ view='assets';companyFilter.value=holder.co||'';holderOptions();holderFilter.value=holder.key;search.value='';filter();
  holderFilter.focus();
 });
 more.addEventListener('click',()=>{expanded=!expanded;list();if(!expanded)search.focus()});
@@ -3569,7 +3629,7 @@ const keys=[...G.keys()].sort((a,b)=>g=='tool'?(key(a.split('\u0001')[0])[0].loc
 const noun=(n,w,ws)=>`${n} ${n==1?w:ws||w+'s'}`;
 const sec=keys.map(k=>{const v=G.get(k),[a,b]=k.split('\u0001');let head,body;
 const ordered=compare=>v.sort(st.oldest?(a,b)=>onHireAgeOrder(a,b)||compare(a,b):compare);
-if(g=='co'){ordered(byWho);let last='';head=['Person:17','Item:30','Item number:20','Date of hire:11','Time:6','Days on hire:8',':8'];body=v.map(r=>{const first=r.who!=last;last=r.who;return `<tr><td class="w">${first?esc(r.who):''}</td><td>${esc(r.desc.replace(/\s*\([^)]*Owned\)$/,''))}${tgd(r.tag)}</td><td class="m">${esc(r.item)}</td>${when(r)}${own(r)||'<td></td>'}</tr>`})}
+if(g=='co'){v.sort((a,b)=>a.who.localeCompare(b.who)||(st.oldest?onHireAgeOrder(a,b):0)||byItem(a,b));let last='';head=['Person:17','Item:30','Item number:20','Date of hire:11','Time:6','Days on hire:8',':8'];body=v.map(r=>{const first=r.who!=last;last=r.who;return `<tr><td class="w">${first?esc(r.who):''}</td><td>${esc(r.desc.replace(/\s*\([^)]*Owned\)$/,''))}${tgd(r.tag)}</td><td class="m">${esc(r.item)}</td>${when(r)}${own(r)||'<td></td>'}</tr>`})}
 else if(g=='who'){ordered(byItem);head=['Item:42','Item number:22','Date of hire:12','Time:7','Days on hire:9',':8'];body=v.map(r=>`<tr><td>${esc(r.desc.replace(/\s*\([^)]*Owned\)$/,''))}${tgd(r.tag)}</td><td class="m">${esc(r.item)}</td>${when(r)}${own(r)||'<td></td>'}</tr>`)}
 else{ordered((x,y)=>x.co.localeCompare(y.co)||x.who.localeCompare(y.who));head=['Company:22','Person:26','Item number:22','Date of hire:12','Time:8','Days on hire:10'];body=v.map(r=>`<tr><td>${esc(r.co)}</td><td class="w">${esc(r.who)}</td><td class="m">${esc(r.item)}</td>${when(r)}</tr>`)}
 const people=new Set(v.map(r=>r.pk)).size;
@@ -3580,7 +3640,7 @@ $('#paper').innerHTML=`<div class="ph"><div class="phl"><span class="pb">COATES<
 <div class="pstats"><div><b>${fmt(rs.length)}</b><span>Items on hire</span></div><div><b>${nco}</b><span>${nco==1?'Company':'Companies'}</span></div><div><b>${npe}</b><span>${npe==1?'Person':'People'}</span></div><div><b>${fmt(nc)}</b><span>Coates items</span></div><div><b>${fmt(rs.length-nc)}</b><span>${esc(K.other_owner)}-owned items</span></div></div>
 <div class="pask"><div>${returnPlan?`<b>Final worker shifts · ${esc(shiftDate(returnPlan.day_shift_date))}</b>${esc(finalRequest)} ${esc(returnTiming)}`:'<b>Not using it? Bring it back.</b>Return equipment you are not using to the Coates tool store, please.'}</div><div><b>Check your gear each day before use.</b>Anything damaged or not right, bring it to the tool store.</div></div>
 <div class="pcare"><b>Why it comes back to Coates:</b> every item returned is checked for safe use and cleaned by the Coates tool store team, so it is ready for the next person.</div>
-<div class="pf"><b>Showing:</b> ${esc(says().join(' · '))}. ${st.oldest?'Oldest recorded issues appear first within each group.':'Groups appear in alphabetical order, with sizes from smallest to largest.'} Days on hire counts from the date of hire to the SiteIQ pull.${rs.some(r=>r.tag)?` <span style="white-space:nowrap">${tgd(1)} = tested by Coates, ${esc(TG.name.toLowerCase())} tag (${esc(TG.span)}).</span>`:''}</div>
+<div class="pf"><b>Showing:</b> ${esc(says().join(' · '))}. ${st.oldest?(g==='co'?'Workers are grouped within each company, with their oldest issues first.':'Oldest recorded issues appear first within each group.'):'Groups appear in alphabetical order, with sizes from smallest to largest.'} Days on hire counts from the date of hire to the SiteIQ pull.${rs.some(r=>r.tag)?` <span style="white-space:nowrap">${tgd(1)} = tested by Coates, ${esc(TG.name.toLowerCase())} tag (${esc(TG.span)}).</span>`:''}</div>
 ${sec||'<div class="none">Nothing on hire matches these filters.</div>'}
 <div class="pend"><span>Author: Andrew Fisher | POWERED BY SITEIQ · © 2026 Andrew Fisher. All rights reserved.</span><span>${esc(D.job.title)} · SiteIQ pull ${esc(D.asat)}</span></div>`;
 // Keep complete asset numbers in smaller drafts. Larger filtered reports travel as an attached PDF.
@@ -3608,7 +3668,7 @@ const openR=source=>{
  if(source?.dataset.ohreport==='collection'){
    st.holder=$('#oh-holder').value;st.oldest=CLIENT==='MMG'&&$('#oh-sort').value==='oldest';
    const company=$('#oh-company').value||(st.holder?JSON.parse(st.holder)[0]:'');
-   st.cos=new Set(company?[company]:[]);st.group='who';st.own='all';st.q=$('#oh-q').value;
+   st.cos=new Set(company?[company]:[]);st.group=st.holder?'who':'co';st.own='all';st.q=$('#oh-q').value;
    $('#oh-f').value=st.q;
    $$('#oh-g button').forEach(b=>b.classList.toggle('on',b.dataset.k===st.group));
    $$('#oh-o button').forEach(b=>b.classList.toggle('on',b.dataset.k===st.own));

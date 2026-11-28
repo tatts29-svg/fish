@@ -59,7 +59,7 @@ class Handover(unittest.TestCase):
         self.assertEqual((h['oldest']['issued_at'],h['oldest']['elapsed_minutes'],h['oldest']['tied_count']),
                          ('2026-09-02T07:15:01',4320,1))
         self.assertEqual((h['current_holders'],h['unassigned_assets'],h['oldest']['holder']), (2,0,'Crew B'))
-        self.assertEqual(company['return_rating'],dict(score=None,eligible=2,same_day=2))
+        self.assertEqual(company['return_rating'],dict(score=None,rating_eligible=2,same_shift=2,eligible=2,same_day=2))
         self.assertEqual(company['handover']['latest_return'],worker['handover']['latest_return'])
         self.assertEqual(worker['handover']['last_activity_date'],'2026-09-05')
         self.assertEqual(worker['handover']['latest_return']['count'],2)

@@ -574,7 +574,8 @@
   }
   const validCount = n => Number.isSafeInteger(n) && n >= 0;
   function earnedRating(record) {
-    return validCount(record?.eligible) && record.eligible >= 5 && finite(record.score) &&
+    return validCount(record?.rating_eligible) && record.rating_eligible >= 5 &&
+      validCount(record.same_shift) && record.same_shift <= record.rating_eligible && finite(record.score) &&
       record.score >= 1 && record.score <= 5;
   }
   function stars(value, prefix="rating") {
@@ -620,17 +621,17 @@
       panel.append(el("p","empty","A tool transaction export with a dated reporting period is needed to show your return record."));return;
     }
     panel.append(el("p","note","Tool transaction export · "+when(r.coverage.transactions_asat)+" AEST"));
-    const earned=earnedRating(ret), qualifying=validCount(ret.eligible) && ret.eligible<5;
+    const earned=earnedRating(ret), qualifying=validCount(ret.rating_eligible) && ret.rating_eligible<5;
     const stage=el("div","rating-stage");
     const art=el("div","rating-display");
     if(earned){
       const score=el("strong","rating-value",fmt(ret.score));
       score.append(el("span",""," / 5"));
-      art.append(el("p","rating-label","Same-day return rating"),score,stars(ret.score));
+      art.append(el("p","rating-label","Same-shift return rating"),score,stars(ret.score));
     } else if(qualifying) {
-      art.append(el("p","rating-label","Same-day return rating"),el("strong","qualifying-label",personal ? "Building your rating" : "Building the crew rating"));
+      art.append(el("p","rating-label","Same-shift return rating"),el("strong","qualifying-label",personal ? "Building your rating" : "Building the crew rating"));
       const progress=el("div","qualifying-track");progress.setAttribute("aria-hidden","true");
-      for(let i=0;i<5;i++)progress.append(el("span",i<ret.eligible?"qualified":""));
+      for(let i=0;i<5;i++)progress.append(el("span",i<ret.rating_eligible?"qualified":""));
       art.append(progress);
     } else {
       art.append(el("strong","qualifying-label","Rating unavailable"));
@@ -638,19 +639,33 @@
     stage.append(art);
     const evidence=el("div","rating-evidence");
     if(earned){
-      evidence.append(el("strong","",fmt(ret.same_day)+" of "+fmt(ret.eligible)+" eligible hires"),el("p","","returned on their issue date."));
+      evidence.append(el("strong","",fmt(ret.same_shift)+" of "+fmt(ret.rating_eligible)+" timed hires"),el("p","","returned in the shift they were issued."));
     } else if(qualifying) {
-      evidence.append(el("strong","",fmt(ret.eligible)+" of 5 eligible completed hires"),el("p","","A score appears once five hires have a recorded issue and return in the same export period."));
+      evidence.append(el("strong","",fmt(ret.rating_eligible)+" of 5 eligible completed hires"),el("p","","A score appears after five completed hires with recorded issue and return times."));
     }
     stage.append(evidence);panel.append(stage);
-    panel.append(el("p","note","Same-day means the issue and return share a calendar date in Queensland. Gear issued before midnight and returned after midnight counts as a next-day return, even on the same night shift. The rating measures timing, and due dates are assessed separately when recorded."));
+    panel.append(el("p","note","Day shift runs from 06:00 to 18:00 AEST. Night shift runs from 18:00 to 06:00 the following morning. A return at either handover belongs to the new shift. Due dates are assessed separately when recorded."));
+    const comparison=r.shift_comparison;
+    if (comparison?.earlier?.eligible) {
+      const percent=new Intl.NumberFormat("en-AU",{style:"percent",maximumFractionDigits:1});
+      function format(pair) {
+        if (!pair.eligible) return "Awaiting timed returns";
+        return fmt(pair.same)+" of "+fmt(pair.eligible)+" ("+percent.format(pair.same/pair.eligible)+")";
+      }
+      panel.append(el("h3","",personal ? "Your same-shift returns across shutdowns" : "Crew same-shift returns across shutdowns"));
+      table(panel,["Shutdown","Returned in the issue shift"],[
+        ["This shutdown",format(comparison.current)],
+        [units(comparison.shutdowns,"earlier shutdown"),format(comparison.earlier)]
+      ]);
+      panel.append(el("p","note","Each completed hire with issue and return times counts once in its shutdown."));
+    }
     if (!personal) {
-      panel.append(el("p","explain","The crew score combines eligible completed hires for this company. It uses one plus four times the share returned on their issue date, rounded to the nearest half star."));
+      panel.append(el("p","explain","The crew score combines eligible completed hires for this company. It uses one plus four times the share returned in the shift of issue, rounded to the nearest half star."));
       return;
     }
     const details=group("How your return record is calculated",null);
     details.append(factList([["Tool issues in the records",fmt(ret.issues)],["Tool returns in the records",fmt(ret.returned)]]));
-    if(ret.method)details.append(el("p","explain",ret.method));
+    if(validCount(ret.rating_eligible) && ret.method)details.append(el("p","explain",ret.method));
     if(ret.due_assessed>0){
       details.append(el("p","explain",fmt(ret.returned_by_due)+" of "+fmt(ret.due_assessed)+" completed hires with recorded due dates were returned by the due date."));
     } else details.append(el("p","explain",ret.due_dates_available ? "No completed returns have a due date available for assessment." : "SiteIQ supplies no due dates for these hires."));
@@ -959,17 +974,17 @@
     $("hero-label").textContent=!holdingsAvailable ? "Rental balance unavailable" : !r.hire_count ? "Nothing outstanding at this snapshot" :
       personal ? (r.hire_count===1 ? "asset" : "assets") + " on your card" :
       (finite(handover.current_holders) ? units(handover.current_holders,"identified holder") : units(r.hires.length,"equipment type"));
-    const eligible=personal ? r.returns?.eligible : r.return_rating?.eligible;
+    const eligible=personal ? r.returns?.rating_eligible : r.return_rating?.rating_eligible;
     const score=personal ? r.returns?.score : r.return_rating?.score;
     const earned=tools && earnedRating(personal ? r.returns : r.return_rating);
     const rating=$("name-rating");
     if (earned) {
-      rating.append(stars(score,"identity"),el("span","rating-status",fmt(score)+" / 5 · same-day returns"));
+      rating.append(stars(score,"identity"),el("span","rating-status",fmt(score)+" / 5 · same-shift returns"));
     } else if (tools && validCount(eligible) && eligible<5) {
       rating.append(el("strong","rating-progress",fmt(eligible)+" of 5 qualifying hires"),
-        el("span","rating-status","Return rating pending"));
+        el("span","rating-status","Same-shift rating pending"));
     } else {
-      rating.append(el("span","rating-status","Return rating awaiting records"));
+      rating.append(el("span","rating-status","Same-shift rating awaiting timed returns"));
     }
     $("direction-strap").classList.toggle("follow-up",!personal && handover.unassigned_assets>0);
     $("direction-strap").textContent=personal ?

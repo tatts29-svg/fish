@@ -30,7 +30,7 @@ class ScopedPdfTests(unittest.TestCase):
         for score, filled, clips in ((None, 0, 0), (2.5, 3, 1), (5, 5, 0)):
             with self.subTest(score=score):
                 canvas = Canvas(BytesIO(), pageCompression=0)
-                ReturnStars(score, "Same-day returns", "Rating", "Helvetica").drawOn(canvas, 0, 0)
+                ReturnStars(score, "Same-shift returns", "Rating", "Helvetica").drawOn(canvas, 0, 0)
                 stream = canvas.getCurrentPageContent()
                 # ReportLab's RGB command for the brand swatch, #F26222.
                 self.assertEqual(stream.count(".94902 .384314 .133333 rg"), filled)
@@ -69,8 +69,11 @@ class ScopedPdfTests(unittest.TestCase):
                 {"date": "2026-11-25", "shift": {"same": 2, "eligible": 3}, "calendar_day": {"same": 2, "eligible": 3}},
             ],
         }
+        report["shift_comparison"] = {"current": {"same": 2, "eligible": 3},
+                                      "earlier": {"same": 10, "eligible": 12}, "shutdowns": 2}
         pdf = self.output(report)
-        for value in (b"When the crew returned gear", b"2 of 3", b"3 of 4", b"1 of 1", b"24 Nov 2026", b"Unavailable"):
+        for value in (b"When the crew returned gear", b"2 of 3", b"3 of 4", b"1 of 1", b"24 Nov 2026", b"Unavailable",
+                      b"Crew same-shift returns across shutdowns", b"2 earlier shutdowns", b"10 of 12", b"83.3%"):
             self.assertIn(value, pdf)
         self.assertNotIn(b"0 of 0", pdf)
 
@@ -141,7 +144,7 @@ class ScopedPdfTests(unittest.TestCase):
                  consumables=[{"name": "Disposable gloves", "quantity": 3}],
                  consumable_summary={"units": 3, "active_days": 1, "units_per_draw_day": 3},
                  returns={"issues": 1, "returned": 1, "same_day": 1, "eligible": 1, "score": None,
-                          "method": "same_day", "due_dates_available": False},
+                          "rating_eligible": 1, "same_shift": 1, "method": "Same-shift formula.", "due_dates_available": False},
                  coverage={"period_start": "2026-11-20", "period_end": "2026-11-28",
                            "transaction_periods": [{"start": "2026-11-20", "end": "2026-11-22"},
                                                    {"start": "2026-11-26", "end": "2026-11-28"}]},
@@ -150,7 +153,7 @@ class ScopedPdfTests(unittest.TestCase):
         r["hires"][0]["items"][0]["holder"] = "DO NOT EXPORT"
         pdf = self.output(r)
         for part in [b"Pat Example", b"Creek & Valley", b"Disposable gloves", b"3 units per draw day",
-                     b"measure unavailable", b"Due dates were unavailable", b"Daily activity"]:
+                     b"Same-shift rating pending", b"Due dates were unavailable", b"Daily activity"]:
             self.assertIn(part, pdf)
         self.assertNotIn(b"DO NOT EXPORT", pdf)
         self.assertNotIn(b"PRIVATE COMPANY NOTE", pdf)
@@ -166,17 +169,17 @@ class ScopedPdfTests(unittest.TestCase):
         self.assertLess(zero.index(b"You have no equipment currently on hire"), zero.index(b"This shutdown"))
 
         self.assertNotIn(b"/ 5", pdf)
-        self.assertIn(b"same Queensland calendar date", pdf)
-        self.assertIn(b"night shift", pdf)
+        self.assertIn(b"06:00 to 18:00 AEST", pdf)
+        self.assertIn(b"Night shift", pdf)
         self.assertIn(b"Before you leave site", pdf)
         self.assertIn(b"1 of 5 eligible completed", pdf)
-        self.assertNotIn(b"SAME-DAY RETURN SCORE", pdf)
-        qualifying = dict(r, returns={**r["returns"], "score": 3.5, "eligible": 8, "same_day": 5})
+        self.assertNotIn(b"SAME-SHIFT RETURN SCORE", pdf)
+        qualifying = dict(r, returns={**r["returns"], "score": 3.5, "rating_eligible": 8, "same_shift": 5, "eligible": 10, "same_day": 1})
         rated = self.output(qualifying)
-        self.assertIn(b"SAME-DAY RETURN SCORE", rated)
+        self.assertIn(b"SAME-SHIFT RETURN SCORE", rated)
         self.assertIn(b"3.5 / 5", rated)
         self.assertRegex(rated, rb"re W\*? n")  # clip a genuine half-filled vector star
-        self.assertLess(rated.index(b"SAME-DAY RETURN SCORE"), rated.index(b"ITEM-0000"))
+        self.assertLess(rated.index(b"SAME-SHIFT RETURN SCORE"), rated.index(b"ITEM-0000"))
         self.assertIn(b"20 Nov 2026 to 22 Nov 2026", pdf)
         self.assertIn(b"26 Nov 2026 to 28 Nov 2026", pdf)
         self.assertNotIn(b"20 Nov 2026 to 28 Nov 2026", pdf)
@@ -243,7 +246,7 @@ class ScopedPdfTests(unittest.TestCase):
         receipt = {"returned_at": stamp, "precision": "second", "count": 2,
                    "items": [{"name": "Ratchet", "item": "RET-A", "worker": "PRIVATE"}]}
         worker = dict(projection(0), name="Alex Example", kind="person", coverage=coverage,
-                      handover={"latest_return": receipt}, returns={"eligible": 2, "score": None,
+                      handover={"latest_return": receipt}, returns={"eligible": 2, "rating_eligible": 2, "same_shift": 2, "score": None,
                       "same_day": 2, "issues": 2, "returned": 2}, activity=[], consumables=[],
                       consumable_summary={"units": 3}, history=[])
         pdf = self.output(worker)
@@ -256,7 +259,7 @@ class ScopedPdfTests(unittest.TestCase):
         self.assertNotIn(b"17:10:07", by_date)
         start = "2026-10-03T18:00"
         company = dict(projection(1), coverage=coverage,
-                       return_rating={"score": 4, "eligible": 8, "same_day": 6, "worker": "PRIVATE"},
+                       return_rating={"score": 4, "rating_eligible": 8, "same_shift": 6, "eligible": 10, "same_day": 2, "worker": "PRIVATE"},
                        handover={"current_holders": 1, "unassigned_assets": 0, "latest_return": receipt, "oldest":
                                  {"name": "Impact socket", "item": "ITEM-0000", "issued_at": stamp,
                                   "elapsed_minutes": 768, "tied_count": 1, "holder": "Example Crew Holder"},
@@ -265,7 +268,7 @@ class ScopedPdfTests(unittest.TestCase):
                                                {"start": start, "issued": 3, "returned": 2}],
                                            "peak_issue_hours": [start], "peak_return_hours": [start]}})
         crew = self.output(company)
-        for fragment in (b"CREW SAME-DAY RETURNS", b"4 / 5", b"6 of 8 same day", b"Current holders",
+        for fragment in (b"CREW SAME-SHIFT RETURNS", b"4 / 5", b"6 of 8 same shift", b"Current holders",
                          b"Last fully covered shift", b"Tools issued: 3", b"Tools returned: 2",
                          b"Peak issue hour", b"Peak return hour", b"Longest-held equipment",
                          b"12h 48m held", b"Latest crew return", b"Example Crew Holder"):

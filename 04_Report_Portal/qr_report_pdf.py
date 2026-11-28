@@ -260,19 +260,18 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     if rating is None or returns_only:
         flow.append(para(name, 23, bold, spaceAfter=3))
     else:
-        eligible = rating.get("eligible") or 0
+        eligible, same_shift = rating.get("rating_eligible"), rating.get("same_shift")
+        paired = type(eligible) is int and type(same_shift) is int and 0 <= same_shift <= eligible
         score = rating.get("score")
-        qualified_score = score if tools_covered and eligible >= 5 and score is not None and 1 <= score <= 5 else None
+        qualified_score = score if tools_covered and paired and eligible >= 5 and score is not None and 1 <= score <= 5 else None
         if qualified_score is not None:
-            caption = f"{number(score)} / 5"
-            if rating.get("same_day") is not None:
-                caption += f" · {number(rating['same_day'])} of {number(eligible)} same day"
-        elif tools_covered and rating.get("eligible") is not None and 0 <= eligible < 5:
-            caption = f"Pending · {number(eligible)} of 5 eligible"
+            caption = f"{number(score)} / 5 · {number(same_shift)} of {number(eligible)} same shift"
+        elif tools_covered and paired and eligible < 5:
+            caption = f"Pending · {number(eligible)} of 5 timed hires"
         else:
             caption = "Rating unavailable" if tools_covered else "Awaiting dated records"
-        label = "CREW SAME-DAY RETURNS" if company_report else (
-            "SAME-DAY RETURN SCORE" if qualified_score is not None else "SAME-DAY RETURNS")
+        label = "CREW SAME-SHIFT RETURNS" if company_report else (
+            "SAME-SHIFT RETURN SCORE" if qualified_score is not None else "SAME-SHIFT RETURNS")
         identity = [para(name, 23, bold)]
         if not company_report and report.get("company"):
             identity.append(para(report["company"], 10, colour=MUTED))
@@ -653,6 +652,16 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     flow.append(para("For a correction or a fresh copy, give the tool store controller the asset ID and the snapshot time above. "
                      "The tool store updates reports throughout the day and night.", 8.8, colour=MUTED))
     return_timing(report.get("return_patterns") or (now or {}).get("return_patterns"), include_daily=True)
+    comparison = report.get("shift_comparison")
+    if comparison and comparison["earlier"]["eligible"]:
+        heading("Crew same-shift returns across shutdowns" if company_report else "Your same-shift returns across shutdowns")
+        periods = comparison["shutdowns"]
+        labels = [("This shutdown", comparison["current"]),
+                  (f"{periods} earlier " + ("shutdown" if periods == 1 else "shutdowns"), comparison["earlier"])]
+        rows = [(label, f"{number(pair['same'])} of {number(pair['eligible'])} ({number(round(100 * pair['same'] / pair['eligible'], 1))}%)"
+                 if pair['eligible'] else "Awaiting timed returns") for label, pair in labels]
+        table(("Shutdown", "Returned in the issue shift"), rows, (.45, .55))
+
     if report.get("store_activity") is not None:
         store_activity(report["store_activity"])
     if now:
@@ -720,16 +729,16 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                              "The transaction dates in Record coverage define which issues and returns are included."))
         else:
             flow.append(para("Issue and return totals are unavailable because the transaction period is missing."))
-        score, eligible = ret.get("score"), ret.get("eligible", 0)
-        if eligible:
-            flow.append(para(f"{number(ret['same_day'])} of {number(eligible)} eligible completed hires returned on the same day."))
-        if score is None or eligible < 5:
-            reason = (f"{number(eligible)} of 5 eligible completed hires recorded." if tools_covered or eligible else
-                      "Completed hire records are unavailable for assessment.")
-            flow.append(para("Same-day return measure unavailable. " + reason + " A score requires at least five."))
-        flow.append(para("Same day means the same Queensland calendar date. During a night shift, a tool issued before midnight "
-                         "and returned after midnight counts as a next-day return, even if the crew is still on shift.", 8.8, colour=MUTED))
-        if ret.get("method"):
+        eligible, same_shift = ret.get("rating_eligible"), ret.get("same_shift")
+        if eligible and same_shift is not None:
+            flow.append(para(f"{number(same_shift)} of {number(eligible)} timed hires returned in the shift they were issued."))
+        if eligible is None or eligible < 5:
+            reason = (f"{number(eligible)} of 5 eligible completed hires recorded." if tools_covered and eligible is not None else
+                      "Paired issue and return times are unavailable.")
+            flow.append(para("Same-shift rating pending. " + reason))
+        flow.append(para("Day shift runs from 06:00 to 18:00 AEST. Night shift runs from 18:00 to 06:00 the following "
+                         "morning. A return at either handover belongs to the new shift.", 8.8, colour=MUTED))
+        if eligible is not None and ret.get("method"):
             flow.append(para(ret["method"], 8.8, colour=MUTED))
         if not ret.get("due_dates_available"):
             flow.append(para("Due dates were unavailable in the source records.", 8.8, colour=MUTED))

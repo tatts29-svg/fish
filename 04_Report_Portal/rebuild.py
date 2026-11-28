@@ -264,7 +264,8 @@ def build(job, out):
     for flag, value in sorted(spec.get("options", {}).items()):
         cmd += ["--" + flag, str(value)]
     if is_mmg(job):
-        cmd.extend(["--qr-report-data", str(Path(out) / "qr-report-data.json")])
+        cmd.extend(["--qr-report-data", str(Path(out) / "qr-report-data.json"),
+                    "--return-history-dir", str(Path(out).parent)])
         for flag, filename in (("hire-interval-history", "hire-interval-history.json"),
                                ("consumable-usage-history", "consumable_usage_history.json")):
             saved_history = Path(out).parent / filename

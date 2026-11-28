@@ -95,8 +95,9 @@ def project_transactions(book, schedule, pulled, company_name):
                     continue
                 if not (_inside(start, clock, first, last) or _inside(end, endclock, first, last)):
                     continue
+                due, _ = _timestamp(row.get("EXPECTED_RETURN_DATE") or row.get("DUE_DATE"), None)
                 fact = dict(subject, item=item, name=desc, start=start, start_time=clock, end=end, end_time=endclock,
-                            due="", event_key=key)
+                            due=due, event_key=key)
             value = (kind, fact)
             if key in events and events[key] != value:
                 disputed.add(key)

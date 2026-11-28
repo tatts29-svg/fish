@@ -419,7 +419,7 @@ def _replenishment(stock, targets):
     return below, to_max, minimum_lines, maximum_lines
 
 
-def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=None, ops=None, keepers=("", ""), pictures=None, people=None, opening_baseline=None, qr_report_data=None, qr_report_prior=None, approved_names=None, usage_history=None, interval_history=()):
+def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=None, ops=None, keepers=("", ""), pictures=None, people=None, opening_baseline=None, qr_report_data=None, qr_report_prior=None, approved_names=None, usage_history=None, interval_history=(), return_history_dir=None):
     s = kit.the_site(folder)
     kit._NAMES["aliases"] = kit.read_aliases(folder)
     kit._NAMES["owners"] = kit.read_aliases(folder, "OWNER_ALIASES.txt")
@@ -733,6 +733,15 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                        lambda owner: _asset_owner(kit, owner),
                        return_instruction=data["return_instruction"], movement_archive=movement_archive)
         data["holder_return_patterns"] = rental_return_patterns.holder_summaries(private_facts, kit.person_name)
+        histories = None
+        if return_history_dir:
+            # The portal owns archived identity links. Standalone kit builds can
+            # still show all current evidence without a portal or roster.
+            sys.path.append(os.path.join(HERE, "..", "04_Report_Portal"))
+            from qr_staff_returns import historical_projection
+            from functools import partial
+            histories = partial(historical_projection, return_history_dir)
+        data["return_followup"] = rental_return_patterns.staff_report(private_facts, kit.person_name, histories)
     return data
 
 
@@ -864,6 +873,7 @@ def render(data, fonts, logo=None, client="MMG"):
         "shift_trends": data.get("shift_movements") or (data.get("stocktake") or {}).get("schedule") == shut_costs.MMG_SCHEDULE,
         "historical_charts": data.get("historical_cards"),
         "tooling_insights": (data.get("utilisation") or {}).get("insights"),
+        "return_followup": data.get("return_followup"),
     }
     for feature, enabled in feature_assets.items():
         if enabled:
@@ -1086,6 +1096,7 @@ def main(argv=None):
     ap.add_argument("--hire-interval-history", help="validated aggregate periods from historical rental transactions")
     ap.add_argument("--variant-history", help="dated rental fleet and on-hire totals by variant")
     ap.add_argument("--logo", help="client logo PNG with a transparent background")
+    ap.add_argument("--return-history-dir", help="private MMG archive and roster folder for staff return comparisons")
     ap.add_argument("--qr-report-prior", help="previous private QR report snapshot for this job")
     ap.add_argument("--qr-report-data", help="write the private data snapshot used by scoped QR reports")
     ap.add_argument("--stocktake-opening-baseline", help="private register snapshot for the approved MMG opening stocktake")
@@ -1094,7 +1105,7 @@ def main(argv=None):
     kit = _kit()
     approved_names = _read_tool_names(a.tool_names) if a.tool_names else None
     data = build_data(kit, a.kit_folder, a.reference, a.minmax, a.history, a.shuts, a.ops, (a.day_keeper, a.night_keeper), a.pictures, a.people, a.stocktake_opening_baseline, a.qr_report_data, a.qr_report_prior, approved_names, a.consumable_usage_history,
-                      utilisation.load_interval_history(a.hire_interval_history) if a.hire_interval_history else ())
+                      utilisation.load_interval_history(a.hire_interval_history) if a.hire_interval_history else (), a.return_history_dir)
     data["variant_history"] = []
     if a.variant_history:
         with open(a.variant_history, encoding="utf-8") as f:
