@@ -34,6 +34,69 @@
   const salesField = field => field === 'consumable_issues' || field === 'consumable_units';
   const seriesCoverage = (bin, field) => salesField(field) ? bin.consumableCoverage : bin.coverage;
 
+  function supplementaryReading(bin,field) {
+    if (field==='issued' && bin.issued_stock_as_at)
+      return {source:'Rental Stock',description:'gear issues from Rental Stock',at:bin.issued_stock_as_at};
+    if (field==='returned' && bin.returnSubset)
+      return {source:'Earlier hires',description:'returns on earlier hires',at:local(millis(bin.returnSubsetEnd)-1000)};
+    if (field==='consumable_units' && bin.consumable_units_stock_as_at)
+      return {source:'Sales Stock',description:'consumable units from Sales Stock',at:bin.consumable_units_stock_as_at};
+    return null;
+  }
+
+  // Only a source that ends within this bucket needs an early cutoff label.
+  // Completing an earlier half hour must not give it the latest export time.
+  function partialReadingLimits(bin,series) {
+    if (!bin || bin.day) return null;
+    const limits=series.map(([field,label])=>{
+      const ranges=(salesField(field)?bin.consumableCovered:bin.covered) || [];
+      const extra=supplementaryReading(bin,field);
+      const at=extra?.at || (ranges.length ? local(millis(ranges.at(-1).end)-1000) : '');
+      const early=at>=bin.start && millis(at)+1000<millis(bin.end);
+      const source=extra?.source || 'Transactions';
+      const summary=early ? source+' through '+time(at)
+        : !numeric(bin[field]) ? 'No reading' : extra || seriesCoverage(bin,field)==='full'
+          ? source+' to interval end' : 'Partial coverage';
+      return {label,summary,early};
+    });
+    return limits.some(limit=>limit.early)?limits:null;
+  }
+
+  // Require adjacent observed sources at a boundary. An intervening
+  // unobserved bucket is a data gap and does not earn a source-change marker.
+  function movementSourceChanges(bins,series) {
+    const changes=new Map();
+    for (const [i,b] of bins.entries()) {
+      const previous=bins[i-1];
+      for (const [field,label] of series) {
+        if (!numeric(b[field])) continue;
+        const ranges=salesField(field)?b.consumableCovered:b.covered;
+        const extra=supplementaryReading(b,field);
+        let at,description;
+        if (extra) {
+          const end=ranges?.at(-1)?.end;
+          const lastReading=b.stock_evidence?.['last_'+field] || extra.at;
+          if (end && end>b.start && end<b.end && lastReading>=end) at=end;
+          else if (!ranges?.length && previous?.end===b.start && numeric(previous[field])) {
+            const before=salesField(field)?previous.consumableCovered:previous.covered;
+            if (before?.at(-1)?.end===b.start) at=b.start;
+          }
+          description=extra.description;
+        } else if (previous?.end===b.start && numeric(previous[field]) && supplementaryReading(previous,field) &&
+                   ranges?.[0]?.start===b.start) {
+          at=b.start; description=label.toLowerCase()+' from Transactions';
+        }
+        if (at) {
+          if (!changes.has(at)) changes.set(at,new Set());
+          changes.get(at).add(description);
+        }
+      }
+    }
+    return [...changes].sort(([a],[b])=>a.localeCompare(b)).map(([at,descriptions])=>({
+      at,text:'Source change at '+time(at)+' AEST · '+[...descriptions].join(', ')
+    }));
+  }
+
   function counterTransactions(bin) {
     if (!bin || !movementFields.every(field=>numeric(bin[field]))) return null;
     const rental = bin.covered_intervals || [], sales = bin.consumable_covered_intervals || [];
@@ -124,6 +187,7 @@
       const start = day.date+'T06:00:00', end = local(millis(start)+86400000);
       const bucket={day:day.date,start,end,coverage:dailyCoverage(pieces,b=>b.coverage,b=>numeric(b.issued) || numeric(b.returned) || numeric(b.count_events)),
         first:p?.first,last:p?.last,tools:p?.tools,cons:p?.cons,unattributed_counts:p?.unattributed_counts || 0,unconfirmed_counts:p?.unconfirmed_counts || 0};
+      if (names.includes('count_events') && !p) bucket.noStocktakeProfile=true;
       if (names.includes('consumable_issues')) {
         bucket.consumableCoverage = dailyCoverage(pieces,b=>b.consumableCoverage,b=>numeric(b.consumable_issues) || b.consumable_units>0);
         bucket.chartCoverage = dailyCoverage(pieces,b=>b.chartCoverage,movementObserved);
@@ -426,16 +490,9 @@
     }
     for (const btn of host.querySelectorAll('[data-shift]')) btn.onclick = () => {state.shift = btn.dataset.shift; state.activeBin = null; state.returnSelection=null; render();};
     if (people) people.onchange = () => {state.person = people.value; state.activeBin = null; render();};
-    if (isCount && 'IntersectionObserver' in window) {
-      state.observer = new IntersectionObserver(entries => host.classList.toggle('stx-visible', entries[0].isIntersecting));
-      state.observer.observe(host);
-    } else if (isCount) host.classList.add('stx-visible');
-
     function render() {
-      if (!isCount) {
-        state.observer?.disconnect();
-        state.playback?.destroy();
-      }
+      state.observer?.disconnect();
+      state.playback?.destroy();
       const day = days.find(d => d.date === state.day);
       const daily = state.day === 'all';
       const scopeDays=daily?days:[day], shifts=scopeDays.flatMap(d=>d.shifts||[]);
@@ -446,17 +503,30 @@
         btn.setAttribute('aria-pressed',String(btn.dataset.shift === state.shift));
       }
       const group=d=>state.shift?d.shifts.find(s=>s.shift===state.shift):d;
+      let countContext='';
       if(isCount){
-        const available = [...new Set(scopeDays.flatMap(d=>(group(d)?.profiles||[]).map(p=>p.name || '')))].sort();
-        people.replaceChildren(...available.map(name=>new Option(name || 'All stocktakers',name)));
-        if(!available.includes(state.person))state.person='';
+        const available = new Set(['',state.person,...scopeDays.flatMap(d=>(group(d)?.profiles||[]).map(p=>p.name || ''))]);
+        people.replaceChildren(...[...available].sort().map(name=>new Option(name || 'All stocktakers',name)));
         people.value=state.person;
+        let period;
+        if (daily) {
+          period=date(scopeDays.at(-1).date)+' – '+date(scopeDays[0].date);
+        } else {
+          const start=day.date+(state.shift==='Night'?'T18:00:00':'T06:00:00');
+          const end=local(millis(start)+(state.shift?12:24)*3600000);
+          period=stamp(start)+' – '+(end.slice(0,10)===day.date?time(end):stamp(end))+' AEST';
+        }
+        countContext=(state.shift?state.shift+' shift':daily?'All shifts':'Full operating day')+' · '+period+' · '+(state.person || 'All stocktakers');
       }
       const entry=d=>isCount?(group(d)?.profiles||[]).find(p=>(p.name||'')===state.person):movementProfile(d,state.shift,asat,consumableAsat,data.return_observation_window,data.stock_evidence);
       const profile = daily ? dayProfile(scopeDays,entry,model.series.map(([field])=>field)) : entry(day);
-      if (!profile?.bins?.length) {content.innerHTML='<p class="stx-unavailable">No recorded intervals are available for this selection.</p>';return;}
+      if (!profile?.bins?.length || (daily && isCount && profile.bins.every(b=>b.noStocktakeProfile))) {
+        const message=isCount && state.person?'No stocktake records for '+state.person+' in this selection.':'No recorded intervals are available for this selection.';
+        content.innerHTML='<p class="stx-unavailable">'+esc(message)+'</p>'+(countContext?'<p class="stx-evidence">'+esc(countContext)+'</p>':'');
+        return;
+      }
       const allBins = profile.bins;
-      const elapsed = !daily && !isCount && chartAsat>=profile.start && chartAsat<profile.end ?
+      const elapsed = !daily && chartAsat>=profile.start && chartAsat<profile.end ?
         allBins.filter(b=>b.start<=chartAsat) : allBins;
       const bins = elapsed;
       const zoomed = bins.length<allBins.length;
@@ -483,13 +553,16 @@
         profile.stockUnits ? ['Consumable units issued',fmt(profile.consumable_units),'Recorded units','sale']
           : ['Consumable issues',fmt(profile.consumable_issues),numeric(profile.consumable_units) ? fmt(profile.consumable_units)+' units issued' : 'Units unavailable','sale']
       ];
+      const latestLimits=!isCount && !daily && partialReadingLimits(bins.at(-1),series);
+      if (latestLimits) latestLimits.forEach((limit,i)=>{metrics[i][2]=limit.summary+(limit.early?' AEST':'');});
       const firstLast = profile.first && profile.last ? [profile.first,profile.last] : [];
       content.innerHTML = '<div class="stx-metrics">'+metrics.map(([label,value,sub,tone])=>'<div class="stx-metric tone-'+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(overview && sub==='Rental gear'?'':'<small>'+esc(sub)+'</small>')+'</div>').join('')+
         '<div class="stx-timing">'+(firstLast.length ?
           firstLast.map((at,i)=>'<span><i class="stx-signal"></i>'+(i?'Last':'First')+(isCount?' count':' activity')+' <b title="'+esc(stamp(at))+' AEST">'+esc(at.slice(0,10)!==state.day?at.slice(8,10)+' '+new Intl.DateTimeFormat('en-AU',{month:'short',timeZone:'UTC'}).format(new Date(millis(at)))+' · ':'')+esc(time(at))+'</b></span>').join('')
           : '<span>'+(covered?'No timed '+(isCount?'counts':'movements')+' recorded':'No timed records available')+'</span>')+'</div></div>'+
         '<div class="stx-chart"><div class="stx-charthead"><div><h4>'+(isCount?'Count entries':profile.stockUnits?'Gear movements and consumable units':'Counter activity')+(daily?' by operating day':' per half hour')+'</h4>'+
-        ((overview && !zoomed)?'':'<p>'+esc(zoomed?'Elapsed activity · '+time(profile.start)+'–'+time(chartAsat)+' AEST':(state.shift ? state.shift+' shift' : daily?'All shifts':'Full operating day')+' · '+(daily?date(bins[0].day)+' – '+date(bins.at(-1).day):time(profile.start)+'–'+time(profile.end)+' AEST'))+(isCount && state.person?' · '+esc(state.person):'')+'</p>')+'</div>'+
+        (isCount?'<p>'+esc(countContext+(zoomed?' · Readings through '+stamp(chartAsat)+' AEST':''))+'</p>':
+          (overview && !zoomed)?'':'<p>'+esc(zoomed?'Elapsed activity · '+time(profile.start)+'–'+time(chartAsat)+' AEST':(state.shift ? state.shift+' shift' : daily?'All shifts':'Full operating day')+' · '+(daily?date(bins[0].day)+' – '+date(bins.at(-1).day):time(profile.start)+'–'+time(profile.end)+' AEST'))+'</p>')+'</div>'+
         '<button type="button" class="stx-motion" data-motion></button></div>'+
         '<div class="stx-legend">'+series.map(([,label,tone])=>'<span class="tone-'+tone+'"><i></i>'+label+'</span>').join('')+'</div>'+
         '<div class="stx-coordinate"><div class="stx-y" aria-hidden="true"></div><div><div class="stx-plot"></div><div class="stx-x" aria-hidden="true"></div></div></div>'+
@@ -543,7 +616,7 @@
       if(!isCount && !overview && data.excluded) notes.push(fmt(data.excluded)+' rental records excluded due to incomplete or conflicting evidence.');
       if (bins.some(b=>['unknown','partial'].includes(b.chartCoverage || b.coverage))) notes.push(isCount ?
         (daily?'Hatched days have partial or unavailable source coverage.':'Hatching marks gaps in source coverage.') :
-        'Gaps in a line mark intervals without a reading for that series.');
+        'The chart breaks a line when its source changes or the records leave a gap.');
       if (bins.some(b=>(b.chartCoverage || b.coverage)==='future')) notes.push('Shading marks time after the data cutoff.');
       const quiet = quietPeriod(bins,names);
       if (!overview && !daily && quiet) notes.push('Longest covered run of half hours with no recorded '+(isCount?'counts':'movements')+' · '+interval(quiet)+' AEST.');
@@ -566,18 +639,15 @@
         const axisTicks=Array.from({length:tickCount+1},(_,i)=>origin+(finish-origin)*i/tickCount);
         axis.innerHTML=axisTicks.map((at,i)=>'<span style="left:'+(100*i/tickCount)+'%">'+time(local(at))+'</span>').join('');
       }
-      const defs=series.map(([, ,tone])=>'<linearGradient class="tone-'+tone+'" id="'+uid+'-'+tone+'-area" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0%" stop-color="currentColor" stop-opacity=".23"/><stop offset="100%" stop-color="currentColor" stop-opacity=".015"/></linearGradient>').join('');
-      let shapes='<defs><pattern id="'+uid+'-hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 8L8 0M7 9L9 7" vector-effect="non-scaling-stroke" stroke="currentColor" opacity=".35" stroke-width=".8"/></pattern>'+defs+'</defs>';
-      if (!isCount) {
-        // Light the upper-left glass wall and the opposing lower lip. Subtracting
-        // an offset copy of the stroke keeps the reflection on the inside of
-        // each bend. A fixed filter region also lights horizontal runs.
-        const region=' filterUnits="userSpaceOnUse" x="-35" y="-25" width="1070" height="250"';
-        const edge=(id,dx,dy)=>'<filter id="'+uid+'-'+id+'"'+region+'><feOffset in="SourceAlpha" dx="'+dx+'" dy="'+dy+'" result="inner"/>'+
-          '<feComposite in="SourceGraphic" in2="inner" operator="out"/></filter>';
-        shapes+='<defs>'+edge('tube-upper',0.8,1.3)+edge('tube-lower',-0.6,-0.95)+
-          '<filter id="'+uid+'-tube-shadow"'+region+'><feOffset dx=".7" dy="2.1"/></filter></defs>';
-      }
+      let shapes='<defs><pattern id="'+uid+'-hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 8L8 0M7 9L9 7" vector-effect="non-scaling-stroke" stroke="currentColor" opacity=".35" stroke-width=".8"/></pattern></defs>';
+      // Light the upper-left glass wall and the opposing lower lip. Subtracting
+      // an offset copy of the stroke keeps the reflection on the inside of
+      // each bend. A fixed filter region also lights horizontal runs.
+      const region=' filterUnits="userSpaceOnUse" x="-35" y="-25" width="1070" height="250"';
+      const edge=(id,dx,dy)=>'<filter id="'+uid+'-'+id+'"'+region+'><feOffset in="SourceAlpha" dx="'+dx+'" dy="'+dy+'" result="inner"/>'+
+        '<feComposite in="SourceGraphic" in2="inner" operator="out"/></filter>';
+      shapes+='<defs>'+edge('tube-upper',0.8,1.3)+edge('tube-lower',-0.6,-0.95)+
+        '<filter id="'+uid+'-tube-shadow"'+region+'><feOffset dx=".7" dy="2.1"/></filter></defs>';
       const rect=(a,b,style)=> b>a ? '<rect x="'+x(a)+'" y="0" width="'+(x(b)-x(a))+'" height="200" '+style+'/>' : '';
       const hatch='fill="url(#'+uid+'-hatch)"';
       for (const b of bins) {
@@ -605,36 +675,37 @@
         }
       }
       for(const n of ticks) shapes+='<path class="stx-guide" d="M0 '+y(n)+'H1000"/>';
+      if (!isCount && !daily) {
+        const changes=movementSourceChanges(bins,series);
+        for (const change of changes) {
+          const at=x(millis(change.at));
+          shapes+='<path class="stx-source-divider" d="M'+at+' 0V200"><title>'+esc(change.text)+'</title></path>';
+        }
+        if (changes.length) find('.stx-coordinate').insertAdjacentHTML('afterend',
+          '<div class="stx-source-changes">'+changes.map(change=>'<p>'+esc(change.text)+'</p>').join('')+'</div>');
+      }
       if(!daily && !state.shift && origin < millis(state.day+'T18:00:00') && finish > millis(state.day+'T18:00:00')){
         const pivot=x(millis(state.day+'T18:00:00'));
         shapes+='<path class="stx-handover" d="M'+pivot+' 0V200"/>';
       }
       const allGeometry=series.map(([field])=>seriesGeometry(bins,field,x,y));
       const dots=[];
-      const fills=[], traces=[], tubeShapes=[], curves=[];
+      const traces=[], tubeShapes=[], curves=[];
       series.forEach(([field,,tone],s)=>{
         const {points,segments,observedSegments}=allGeometry[s];
         const col='tone-'+tone;
         for(const seg of [...segments,...observedSegments]){
           if(seg.length>1){
-            if (isCount) {
-              const d=seg.map((p,i)=>(i?'L':'M')+' '+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
-              const area=d+' V194 H'+seg[0].x.toFixed(2)+' Z';
-              fills.push('<path class="stx-wash '+col+'" fill="url(#'+uid+'-'+tone+'-area)" d="'+area+'"/>');
-              traces.push('<path class="stx-aura '+col+'" d="'+d+'"/>','<path class="stx-line '+col+'" d="'+d+'"/>');
-              if(seg.some(p=>p.value>0)) traces.push('<path class="stx-flow '+col+'" pathLength="1" d="'+d+'"/>');
-            } else {
-              const curve=movementCurve(seg);
-              const id=uid+'-tube-'+tubeShapes.length;
-              curves.push(curve);
-              // Every visible layer references the same growing section of glass.
-              tubeShapes.push('<path id="'+id+'" data-tube-shape vector-effect="non-scaling-stroke"/>');
-              const layer=(name,filter='')=>'<use href="#'+id+'" class="'+name+' '+col+'"'+
-                (filter?' filter="url(#'+uid+'-'+filter+')"':'')+'/>';
-              traces.push(layer('stx-aura stx-tube-shadow','tube-shadow'),layer('stx-tube-rim'),
-                layer('stx-tube-body'),layer('stx-line'),layer('stx-tube-light','tube-upper'),layer('stx-tube-glint','tube-lower'),
-                '<path class="stx-print-line '+col+'" d="'+curve.full+'"/>');
-            }
+            const curve=movementCurve(seg);
+            const id=uid+'-tube-'+tubeShapes.length;
+            curves.push(curve);
+            // Every visible layer references the same growing section of glass.
+            tubeShapes.push('<path id="'+id+'" data-tube-shape vector-effect="non-scaling-stroke"/>');
+            const layer=(name,filter='')=>'<use href="#'+id+'" class="'+name+' '+col+'"'+
+              (filter?' filter="url(#'+uid+'-'+filter+')"':'')+'/>';
+            traces.push(layer('stx-aura stx-tube-shadow','tube-shadow'),layer('stx-tube-rim'),
+              layer('stx-tube-body'),layer('stx-line'),layer('stx-tube-light','tube-upper'),layer('stx-tube-glint','tube-lower'),
+              '<path class="stx-print-line '+col+'" d="'+curve.full+'"/>');
           }
         }
         const high=points.reduce((best,p)=>p.value>0 && (!best || p.value>best.value)?p:best,null);
@@ -644,36 +715,22 @@
             dots.push('<i class="stx-dot '+col+'" data-x="'+p.x+'" style="left:'+p.x/10+'%;top:'+p.y/2+'%"></i>');
         }
       });
-      shapes+=(tubeShapes.length?'<defs>'+tubeShapes.join('')+'</defs>':'')+fills.join('')+traces.join('');
-      if (!isCount) {
-        for (const [,,tone] of series) dots.push('<i class="stx-focus-dot tone-'+tone+'" hidden></i>');
-      }
+      shapes+=(tubeShapes.length?'<defs>'+tubeShapes.join('')+'</defs>':'')+traces.join('');
+      for (const [,,tone] of series) dots.push('<i class="stx-focus-dot tone-'+tone+'" hidden></i>');
       plot.innerHTML='<svg role="img" aria-labelledby="'+uid+'-graph-title" viewBox="0 0 1000 200" preserveAspectRatio="none"><title id="'+uid+'-graph-title">'+
         esc(model.title+(daily?' by operating day · ':' per half hour · ')+(daily?'All dates':date(state.day))+(state.shift?' · '+state.shift+' shift':' · Full day')+(state.person?' · '+state.person:''))+
         '</title>'+shapes+'</svg><div class="stx-marks" aria-hidden="true">'+dots.join('')+'</div><div class="stx-picker" aria-hidden="true"><i></i></div>';
       const motion=find('[data-motion]');
-      if (isCount) {
-        const setPaused=()=>{
-          host.classList.toggle('is-paused',state.paused);
-          motion.setAttribute('aria-label',state.paused?'Play chart animation':'Pause chart animation');
-          motion.title=state.paused?'Play animation':'Pause animation';
-          motion.innerHTML=state.paused?'<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>':
-            '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 3h3.2v10H3.5zm5.8 0h3.2v10H9.3z"/></svg>';
-        };
-        motion.onclick=()=>{state.paused=!state.paused;setPaused();};
-        setPaused();
-      } else {
-        const tubes=Array.from(plot.querySelectorAll('[data-tube-shape]'),(node,i)=>({node,curve:curves[i]}));
-        const playback=tubePlayback(plot,motion,tubes,allGeometry.flatMap(g=>g.points),state.paused,paused=>{
-          state.paused=paused;
-          host.classList.toggle('is-paused',paused);
-        });
-        state.playback=playback;
-        if ('IntersectionObserver' in window) {
-          state.observer=new IntersectionObserver(entries=>playback.setVisible(entries.at(-1).isIntersecting));
-          state.observer.observe(plot);
-        } else playback.setVisible(true);
-      }
+      const tubes=Array.from(plot.querySelectorAll('[data-tube-shape]'),(node,i)=>({node,curve:curves[i]}));
+      const playback=tubePlayback(plot,motion,tubes,allGeometry.flatMap(g=>g.points),state.paused,paused=>{
+        state.paused=paused;
+        host.classList.toggle('is-paused',paused);
+      });
+      state.playback=playback;
+      if ('IntersectionObserver' in window) {
+        state.observer=new IntersectionObserver(entries=>playback.setVisible(entries.at(-1).isIntersecting));
+        state.observer.observe(plot);
+      } else playback.setVisible(true);
       const slider=find('.stx-slider input'),bucket=find('[data-bucket]'),pick=find('.stx-picker'),detail=find('[data-detail]');
       const focusDots = plot.querySelectorAll('.stx-focus-dot');
       const lastEvent = bins.reduce((last,b,i)=>(names.some(f=>b[f]>0) || (!isCount && b.consumable_units>0))?i:last,-1);
@@ -688,7 +745,7 @@
         const dateStamp=(afterMidnight?date(b.start)+' · ':'')+period;
         const isolated=!daily && !isCount && !b.covered?.length && b.events?.some(ev=>ev.issued || ev.returned);
         const status = b.chartCoverage || b.coverage;
-        const condition = b.stock_evidence?'Stock register observations':(isolated || b.returnSubset)?'Returns from earlier hires':({full:'',partial:'Partial coverage',future:'After data cutoff',unknown:'No export coverage'}[status] || '');
+        const condition = b.noStocktakeProfile?'No stocktake records for '+(state.person || 'this selection'):b.stock_evidence?'Stock register observations':(isolated || b.returnSubset)?'Returns from earlier hires':({full:'',partial:'Partial coverage',future:'After data cutoff',unknown:'No export coverage'}[status] || '');
         const labels=series.map(([field,label])=>fmt(b[field])+' '+label.toLowerCase());
         const extraUnits = !isCount && !profile.stockUnits && b.consumable_units>0 && !(b.consumable_issues>0) ?
           fmt(b.consumable_units)+' additional '+(b.consumable_units===1?'unit':'units')+' on earlier issues' : '';
@@ -709,8 +766,15 @@
             dot.style.top=point.y/2+'%';
           }
         });
-        bucket.innerHTML='<div class="stx-bucket-time"><strong>'+esc(period)+'</strong><small>'+esc(daily?(state.shift?state.shift+' shift':'All shifts'):afterMidnight?date(b.start):date(state.day))+(condition?' · '+condition:'')+'</small></div>'+
+        bucket.innerHTML='<div class="stx-bucket-time"><strong>'+esc(period)+'</strong><small>'+esc(daily?(state.shift?state.shift+' shift':'All shifts'):afterMidnight?date(b.start):date(state.day))+(condition?' · '+esc(condition):'')+'</small></div>'+
           '<div class="stx-bucket-values">'+series.map(([field,label,tone])=>'<span class="tone-'+tone+'"><i></i><b>'+fmt(b[field])+'</b> '+label.toLowerCase()+'</span>').join('')+(extraUnits?'<span class="stx-extra-units">'+esc(extraUnits)+'</span>':'')+'</div>';
+        const limits=!isCount && !daily && partialReadingLimits(b,series);
+        if (limits) {
+          const through=limits.map(limit=>limit.label+' · '+limit.summary).join(' / ');
+          const note=i===bins.length-1?'Partial half-hour · source cutoffs shown above':'Partial half-hour (AEST) · '+through;
+          bucket.insertAdjacentHTML('beforeend','<small class="stx-reading-limits">'+esc(note)+'</small>');
+          slider.setAttribute('aria-valuetext',slider.getAttribute('aria-valuetext')+' · Partial half-hour (AEST) · '+through);
+        }
         const row=(value,label)=>'<tr><th scope="row">'+esc(value)+'</th><td>'+esc(label)+'</td></tr>';
         let entries='', detailTotals='';
         if(isCount){
