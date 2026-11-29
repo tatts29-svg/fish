@@ -291,38 +291,52 @@
     const stamp = r.asat || r.coverage?.rental_asat;
     return stamp ? "Rental stock snapshot · " + when(stamp) + " AEST" : "Rental stock snapshot time unavailable";
   }
-  function finalReturnMessage(r,compact=false) {
+  function finalReturnPlan(r,compact=false) {
     const policy=r?.return_instruction;
-    if (!policy) return [];
+    if (!policy) return null;
     const day=value=>{
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
       const date=new Date(value+"T12:00:00Z");
-      return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-AU",
+      return Number.isNaN(date.getTime()) || date.toISOString().slice(0,10)!==value ? "" : date.toLocaleDateString("en-AU",
         {weekday:compact ? "short" : "long",month:"short",day:"numeric",timeZone:"UTC"}).replace(",","");
     };
     const start=day(policy.day_shift_date),night=day(policy.night_shift_date),finish=day(policy.night_finish_date);
-    if (!start || !night || !finish) return [];
-    const clear=r.hire_count===0 && !!(r.asat || r.coverage?.rental_asat);
-    const lines=[personal ? "Return all hire gear before your own final shift ends."
-      : "Each worker must return all hire gear before their own final shift ends."];
-    if(compact) lines[0]="Final shift returns"+(policy.timezone ? " · "+policy.timezone : "");
+    if (!start || !night || !finish) return null;
     const clock = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) && policy.timezone
       ? ", "+value+(compact ? "" : " "+policy.timezone) : "";
-    lines.push("Day shift ends "+start+clock(policy.day_store_finish),
-      "Night shift ends "+finish+clock(policy.night_store_finish));
-    if (clear) lines.push("The rental snapshot shows no outstanding gear. Check any gear issued since that snapshot.");
-    return lines;
+    const collectionDate=policy.late_return_collection_date;
+    const collection=collectionDate===policy.night_finish_date && day(collectionDate)
+      ? "On "+day(collectionDate)+", the day crew will collect late returns while demobilising. The shift deadlines still apply." : "";
+    return {
+      heading:"Final shift returns"+(policy.timezone ? " · "+policy.timezone : ""),
+      departure:personal ? "Return all hire gear by the end of your final shift, or before you leave site if you leave early. Your company must check it is back." :
+        "Each worker must return all hire gear by the end of their final shift, or before they leave site if they leave early. Your company must check it is back.",
+      shifts:["Day shift ends "+start+clock(policy.day_store_finish),night+" night shift ends "+finish+clock(policy.night_store_finish)],
+      collection,
+      clear:r.hire_count===0 && (r.asat || r.coverage?.rental_asat)
+        ? "The rental snapshot shows no outstanding gear. Check any gear issued since that snapshot." : ""
+    };
+  }
+  function finalReturnMessage(r) {
+    const plan=finalReturnPlan(r);
+    return plan ? [plan.departure,...plan.shifts,plan.collection,plan.clear].filter(Boolean) : [];
   }
   function finalReturnNotice(panel,r) {
-    const lines=finalReturnMessage(r,true);
-    if (!lines.length) return;
+    const plan=finalReturnPlan(r,true);
+    if (!plan) return;
     const note=el("aside","final-return-note final-return-window");
     note.setAttribute("aria-label","Final shift returns");
-    note.append(el("strong","final-return-rule",lines[0]));
+    note.append(el("strong","final-return-rule",plan.heading));
     const shifts=el("div","return-window-shifts");
-    for (const line of lines.slice(1,3)) shifts.append(el("span","",line));
+    for (const line of plan.shifts) shifts.append(el("span","",line));
     note.append(shifts);
-    if(lines[3]) note.append(el("p","",lines[3]));
+    if (plan.collection) {
+      const details=el("details","return-site-instructions");
+      details.append(el("summary","",personal ? "Return all gear before leaving site" : "Check all gear before each worker leaves site"),
+        el("p","",plan.departure),el("p","",plan.collection));
+      note.append(details);
+    } else note.append(el("p","",plan.departure));
+    if (plan.clear) note.append(el("p","",plan.clear));
     const list=panel.querySelector(".gear-list");
     if (list) list.before(note);
     else panel.append(note);
@@ -567,11 +581,12 @@
     }
     panel.id="handover";
     const list=el("ul","handover-actions");
-    const instructions=r.return_instruction ? [
+    const plan=finalReturnPlan(r);
+    const instructions=plan ? [
       ["During earlier shifts",personal ? "Return gear you no longer need to the tool store." :
         "Ask the crew to return gear they no longer need."],
-      ["On the final shift",personal ? "Return every hire item before your own shift ends." :
-        "Check each worker’s gear is back before their own shift ends."]
+      ["Before leaving site",plan.departure],
+      ...(plan.collection ? [["Late returns",plan.collection]] : [])
     ] : personal ? [
       ["At shift end","Return any gear you no longer need to the tool store."],
       ["Before you leave site","Return all gear on your card."]
@@ -1122,7 +1137,7 @@
     $("trail-current").textContent = "Report";
     $("pull").textContent=r.asat ? "SiteIQ rental stock pull "+when(r.asat)+" AEST" : "SiteIQ rental stock pull time unavailable.";
     $("lookup").hidden=true;$("report").hidden=false;snapshot=r;
-    window.MMGStoryPreview?.mount(r,{personal,stars,tools,earned});
+    window.MMGStoryPreview?.mount(r,{personal,stars,tools,earned,returnPlan:finalReturnPlan(r)});
     $("report-heading").focus({preventScroll:true});
     window.scrollTo({top:0,behavior:"instant"});
   }

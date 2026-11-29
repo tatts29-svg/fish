@@ -309,6 +309,14 @@ class ScopedReports(unittest.TestCase):
         same = qr.company(self.dir, company_id)
         self.assertNotIn('private_note', same['return_instruction'])
         self.assertEqual(same['return_list_revision'], revised['return_list_revision'])
+        self.facts['return_instruction']['late_return_collection_date'] = '2026-12-01'
+        self.save()
+        for report in (qr.company(self.dir, company_id), qr.personal(self.dir, self.person['barcode'])):
+            self.assertEqual(report['return_instruction']['late_return_collection_date'], '2026-12-01')
+            self.assertNotIn('private_note', report['return_instruction'])
+        self.facts['return_instruction']['late_return_collection_date'] = '2026-12-02'
+        self.save()
+        self.assertNotIn('late_return_collection_date', qr.company(self.dir, company_id)['return_instruction'])
 
     def test_exact_person_only_and_score_discloses_denominator(self):
         a=qr.personal(self.dir,'00-aA'); raw=json.dumps(a)

@@ -1807,6 +1807,7 @@ body .stock-figure-average{color:var(--stock-average)}
 /*__RETURN_FOLLOWUP_CSS__*/
 /*__ONHIRE_REPORT_ACTIONS_CSS__*/
 /*__ONHIRE_GEAR_CSS__*/
+#oh-crew-finish.oh-final-handback small{flex-basis:100%;font-size:inherit;color:var(--mu);line-height:1.4}
 #oh-gear .oh-report-actions{display:none;align-items:center;flex-wrap:wrap;gap:.28rem}
 [data-staff-onhire-reports] #oh-gear .oh-report-actions{display:flex}
 #oh-gear .oh-report-actions button{display:inline-flex;align-items:center;justify-content:center;gap:.32rem;min-height:2.2rem;padding:.27rem .55rem;background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:.48rem;font:inherit;font-weight:600;font-size:.77rem;line-height:1;cursor:pointer}
@@ -2717,11 +2718,26 @@ ${[...Array(21).keys()].map(i=>{const a=Math.PI*(1-i/20),r1=i%5?82:80,r2=86;retu
 /* ---------- overview ---------- */
 const returnPlan=D.return_instruction;
 const shiftDate=stamp=>new Intl.DateTimeFormat('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(stamp+'T12:00:00Z'));
-const returnTiming=returnPlan
-  ? 'Day shift handover ('+returnPlan.timezone+') · '+shiftDate(returnPlan.day_shift_date)+' at '+returnPlan.day_store_finish+
-    '. Night shift handover · '+shiftDate(returnPlan.night_finish_date)+' at '+returnPlan.night_store_finish+'.'
-  : '';
-const finalRequest='Return all hired gear to the tool store before your own final shift ends.';
+function confirmedHandback(plan){
+  if(!mmgDugaldRiver || !plan?.late_return_collection_date || plan.late_return_collection_date!==plan.night_finish_date)return null;
+  const weekday=date=>new Intl.DateTimeFormat('en-AU',{weekday:'long',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
+  return {
+    date:plan.late_return_collection_date,
+    responsibility:'Workers must return all hired gear to the tool store before they leave site, even if they finish early. Each company must check its crew’s gear is back.',
+    day:weekday(plan.day_shift_date)+' day shift by '+plan.day_store_finish+' '+shiftDate(plan.day_shift_date),
+    night:weekday(plan.night_shift_date)+' night shift by '+plan.night_store_finish+' '+shiftDate(plan.night_finish_date),
+    demob:'The '+weekday(plan.late_return_collection_date)+' day crew demobilises the store and collects late tools. The shift deadlines still apply.'
+  };
+}
+const handback=confirmedHandback(returnPlan);
+const returnTiming=handback
+  ? handback.day+'. '+handback.night+' '+returnPlan.timezone+'.'
+  : returnPlan
+    ? 'Day shift handover ('+returnPlan.timezone+') · '+shiftDate(returnPlan.day_shift_date)+' at '+returnPlan.day_store_finish+
+      '. Night shift handover · '+shiftDate(returnPlan.night_finish_date)+' at '+returnPlan.night_store_finish+'.'
+    : '';
+const finalRequest=handback?handback.responsibility:'Return all hired gear to the tool store before your own final shift ends.';
+const finalReturnNote=[finalRequest,returnTiming,handback?.demob].filter(Boolean).join(' ');
 const snapshotPhase={before_final_shifts:'Before the final shifts',final_day_shift:'Final day shift',final_night_shift:'Final night shift',after_final_shifts:'After the final night shift'};
 {const day=D.job.day,days=D.job.days,p=D.asat.split(' '),today=new Date(+p[2],MON.indexOf(p[1]),+p[0]);
 $('#eyebrow').textContent=`${D.job.title} · November 2026 shut`;
@@ -2741,7 +2757,7 @@ if(mmgDugaldRiver){
   const actions=$('#overview-actions'); actions.hidden=false;
   if(returnPlan){
     const reminder=document.createElement('span');reminder.className='overview-returns-note';
-    reminder.textContent=finalRequest+' '+returnTiming;
+    reminder.textContent=finalReturnNote;
     $('#lead').append(reminder);
     actions.querySelector('[data-go="onhire"]').textContent='Open final-shift returns';
   }
@@ -2883,7 +2899,10 @@ if(returnPlan){
  if(!action){$('#oh-lead').textContent=finalRequest;$('#oh-list-title').textContent='Final-shift returns'}
  $('#oh-routine-tips').hidden=true;
  $('#oh-final').hidden=false;
- if(action){
+ if(handback){
+  $('#oh-final-times').textContent=handback.responsibility;
+  $('#oh-final-asat').innerHTML=`<span>${esc(handback.day)}</span><span>${esc(handback.night)} ${esc(returnPlan.timezone)}</span><small>${esc(handback.demob)}</small>`;
+ }else if(action){
   $('#oh-final-times').textContent='Return all gear before your final shift ends.';
   $('#oh-final-asat').innerHTML=`<span><b>Day crew</b> ${esc(shiftDate(returnPlan.day_shift_date))} · ${esc(returnPlan.day_store_finish)}</span><span><b>Night crew</b> ${esc(shiftDate(returnPlan.night_finish_date))} · ${esc(returnPlan.night_store_finish)}</span><small>${esc(returnPlan.timezone)}</small>`;
  }else{
@@ -2911,7 +2930,12 @@ if(gear){
   const finish=document.createElement('div');
   finish.id='oh-crew-finish';
   const caption=returnPlan.snapshot_stage==='after_final_shifts'?'Final crew shifts ended':'Return before your final shift ends';
-  finish.innerHTML=`<strong>${esc(caption)}</strong><span>Day · ${esc(shiftDate(returnPlan.day_shift_date))}, ${esc(returnPlan.day_store_finish)}</span><span>Night · ${esc(shiftDate(returnPlan.night_finish_date))}, ${esc(returnPlan.night_store_finish)} ${esc(returnPlan.timezone)}</span>`;
+  if(handback){
+   finish.className='oh-final-handback';
+   finish.innerHTML=`<strong>Final handback · ${esc(returnPlan.timezone)}</strong><span>${esc(handback.day)}</span><span>${esc(handback.night)}</span><small>${esc(handback.responsibility)} ${esc(handback.demob)}</small>`;
+  }else{
+   finish.innerHTML=`<strong>${esc(caption)}</strong><span>Day · ${esc(shiftDate(returnPlan.day_shift_date))}, ${esc(returnPlan.day_store_finish)}</span><span>Night · ${esc(shiftDate(returnPlan.night_finish_date))}, ${esc(returnPlan.night_store_finish)} ${esc(returnPlan.timezone)}</span>`;
+  }
   lead.after(finish);
  }
  $('#oh-views [data-oh-view="groups"]').textContent='Return patterns';
@@ -3725,7 +3749,7 @@ function initChargeCheck(schedule){
   });
   selectCharge();$('#cs-check').hidden=false;
 }
-function initCosts(){const C=D.costs,KC={labour:['kl','lk1'],tooling:['kt','lk2'],services:['ks','lk3'],flights:['kf','lk4']};
+function initCosts(handbackPlan = null){const C=D.costs,KC={labour:['kl','lk1'],tooling:['kt','lk2'],services:['ks','lk3'],flights:['kf','lk4']};
 const sh=measuredFraction(C.sofar,C.total);
 $('#cs-lead').textContent=C.days.length?`${money(C.sofar)} of the ${money(C.total)} shutdown cost is scheduled through the end of ${C.upto}. This includes ${fmt(C.hours_done)} of ${fmt(C.hours)} rostered labour hours and all charges assigned to those dates.`:'No dated cost schedule is available for this shutdown.';
 $('#cs-ring').innerHTML=`<svg class="liquid-gauge curved-gauge" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
@@ -3749,12 +3773,13 @@ tip:i=>{const d=C.days[i];return `<b>${d.date}</b>${d.type?' · '+d.type:''}${d.
 $('#cs-people').innerHTML=C.people.map(p=>`<div class="card pcard" data-motion-gauge><h4>${esc(p.name)}${C.role?` <span class="pill n">${esc(C.role)}</span>`:''}</h4>
 <div class="big"><span data-n="${p.cost_done}" data-dec="2" data-pre="$">${money(p.cost_done)}</span><small>to date, of ${money(p.cost)}</small></div><div class="meter${horizontalPercent(p.cost_done,p.cost)===null?' no-reading':''}" aria-hidden="true"><i style="--w:${horizontalPercent(p.cost_done,p.cost)??0}%">${p.cost_done>0&&p.cost>0?horizontalStreams():''}</i></div>
 <div class="kv"><div><span>Hours rostered through pull date</span><b>${fmt(p.hours_done)} of ${fmt(p.hours)}</b></div><div><span>Day shifts rostered</span><b>${p.day}</b></div><div><span>Night shifts rostered</span><b>${p.night}</b></div></div></div>`).join('');
-$('#cs-rsub').textContent=`${C.rates.map(r=>`${r.shift} shift ${money(r.rate)} an hour`).join(' · ')}. Each row is hours times the rate for its shift.`;
+const demobDay=handbackPlan && C.days.find(d=>d.iso===handbackPlan.date && d.type==='Demobilisation');
+$('#cs-rsub').textContent=`${C.rates.map(r=>`${r.shift} shift ${money(r.rate)} an hour`).join(' · ')}. Each row is hours times the rate for its shift.`+(demobDay?' '+handbackPlan.demob:'');
 const pill=r=>r.iso==C.days.find(d=>d.today)?.iso?'<span class="pill o">Pull date</span>':r.done?'<span class="pill history">Before pull date</span>':'<span class="pill n">Scheduled later</span>';
 $('#cs-roster').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Date</th><th>Day type</th><th>Person</th><th>Shift</th><th>Times</th><th class="n">Hours</th><th class="n">Rate</th><th class="n">Cost</th><th></th></tr>${C.roster.map(r=>`<tr class="${r.done?'':'tocome'}"><td style="white-space:nowrap">${r.date}</td><td>${esc(r.type)}</td><td><b>${esc(r.name)}</b>${r.note?`<small style="display:block;color:var(--mu)">${esc(r.note)}</small>`:''}</td><td>${esc(r.shift)}</td><td style="white-space:nowrap">${r.start} to ${r.finish}</td><td class="n">${r.hours}</td><td class="n" style="font-weight:400">${money(r.rate)}</td><td class="n">${money(r.cost)}</td><td>${pill(r)}</td></tr>`).join('')}
 <tr class="tot"><td colspan="5">Total labour</td><td class="n">${fmt(C.hours)}</td><td></td><td class="n">${money(C.cats.find(c=>c.key=='labour')?.total??0)}</td><td></td></tr></table></div>`;
 const cell=v=>Number.isFinite(v)?money(v):'—';
-$('#cs-table').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Day</th><th>Day type</th>${C.cats.map(c=>`<th class="n">${esc(c.name)}</th>`).join('')}<th class="n">Day total</th><th class="n">Running total</th></tr>${C.days.map(d=>`<tr class="${d.today?'tdy':d.done?'':'tocome'}"><td style="white-space:nowrap">${d.date}${d.today?' <span class="pill o">Today</span>':''}</td><td>${esc(d.type)}</td>${C.cats.map(c=>`<td class="n" style="font-weight:400">${cell(d[c.key])}</td>`).join('')}<td class="n">${money(d.total)}</td><td class="n">${money(d.running)}</td></tr>`).join('')}
+$('#cs-table').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Day</th><th>Day type</th>${C.cats.map(c=>`<th class="n">${esc(c.name)}</th>`).join('')}<th class="n">Day total</th><th class="n">Running total</th></tr>${C.days.map(d=>`<tr class="${d.today?'tdy':d.done?'':'tocome'}"><td style="white-space:nowrap">${d.date}${d.today?' <span class="pill o">Today</span>':''}</td><td>${esc(d.type)}${d===demobDay?'<small class="sub" style="display:block">Late tool collection</small>':''}</td>${C.cats.map(c=>`<td class="n" style="font-weight:400">${cell(d[c.key])}</td>`).join('')}<td class="n">${money(d.total)}</td><td class="n">${money(d.running)}</td></tr>`).join('')}
 <tr class="tot"><td colspan="2">Whole shut</td>${C.cats.map(c=>`<td class="n">${money(c.total)}</td>`).join('')}<td class="n">${money(C.total)}</td><td></td></tr>
 <tr class="tot"><td colspan="2">To the end of ${C.upto}</td>${C.cats.map(c=>`<td class="n">${money(c.sofar)}</td>`).join('')}<td class="n">${money(C.sofar)}</td><td></td></tr></table></div>`;
 }
@@ -3938,7 +3963,7 @@ const nco=new Set(rs.map(r=>r.co)).size,npe=new Set(rs.map(r=>r.pk)).size,nc=rs.
 $('#paper').innerHTML=`<div class="ph"><div class="phl"><span class="pb">COATES</span>${LOGO?`<i></i><img src="${LOGO}" alt="${CLIENT}">`:''}</div><div class="phr"><b>On-hire report</b>SiteIQ pull ${esc(D.asat)}</div></div>
 <div class="ptt"><h1>${esc(D.job.title)}</h1><p>Shutdown tool store · everything out with crews as at ${esc(D.asat_day)} ${esc(D.asat)}</p></div>
 <div class="pstats"><div><b>${fmt(rs.length)}</b><span>Items on hire</span></div><div><b>${nco}</b><span>${nco==1?'Company':'Companies'}</span></div><div><b>${npe}</b><span>${npe==1?'Person':'People'}</span></div><div><b>${fmt(nc)}</b><span>Coates items</span></div><div><b>${fmt(rs.length-nc)}</b><span>${esc(K.other_owner)}-owned items</span></div></div>
-<div class="pask"><div>${returnPlan?`<b>Final worker shifts · ${esc(shiftDate(returnPlan.day_shift_date))}</b>${esc(finalRequest)} ${esc(returnTiming)}`:'<b>Not using it? Bring it back.</b>Return equipment you are not using to the Coates tool store, please.'}</div><div><b>Check your gear each day before use.</b>Anything damaged or not right, bring it to the tool store.</div></div>
+<div class="pask"><div>${returnPlan?`<b>Final worker shifts · ${esc(shiftDate(returnPlan.day_shift_date))}</b>${esc(finalReturnNote)}`:'<b>Not using it? Bring it back.</b>Return equipment you are not using to the Coates tool store, please.'}</div><div><b>Check your gear each day before use.</b>Anything damaged or not right, bring it to the tool store.</div></div>
 <div class="pcare"><b>Why it comes back to Coates:</b> every item returned is checked for safe use and cleaned by the Coates tool store team, so it is ready for the next person.</div>
 <div class="pf"><b>Showing:</b> ${esc(says().join(' · '))}. ${st.oldest?(g==='co'?'Workers are grouped within each company, with their oldest issues first.':'Oldest recorded issues appear first within each group.'):'Groups appear in alphabetical order, with sizes from smallest to largest.'} Days on hire are whole 24-hour periods from issue to the rental stock pull.${rs.some(r=>r.tag)?` <span style="white-space:nowrap">${tgd(1)} = tested by Coates, ${esc(TG.name.toLowerCase())} tag (${esc(TG.span)}).</span>`:''}</div>
 ${sec||'<div class="none">Nothing on hire matches these filters.</div>'}
@@ -3957,7 +3982,7 @@ if(summary){
  emailLines+='\nThe complete asset list is in the filtered report PDF.';
 }
 $('#oh-mail').textContent=summary?'Email summary':'Email return list';
-$('#oh-mail').href='mailto:?subject='+encodeURIComponent(`${CLIENT} tool store – on-hire report, ${D.asat}`)+'&body='+encodeURIComponent(`On hire as at the SiteIQ pull of ${D.asat}: ${rs.length} ${rs.length==1?'item':'items'} with ${nco} ${nco==1?'company':'companies'}.\nShowing ${says().join(', ')}.\n\n${emailLines}\n\n${returnPlan?finalRequest+' '+returnTiming:'Equipment not being used: please return it to the Coates tool store.'}\nPlease check your gear each day before use.\n\nUse Print or save as PDF in the report to attach a copy.\n\nAuthor: Andrew Fisher | POWERED BY SITEIQ`)}
+$('#oh-mail').href='mailto:?subject='+encodeURIComponent(`${CLIENT} tool store – on-hire report, ${D.asat}`)+'&body='+encodeURIComponent(`On hire as at the SiteIQ pull of ${D.asat}: ${rs.length} ${rs.length==1?'item':'items'} with ${nco} ${nco==1?'company':'companies'}.\nShowing ${says().join(', ')}.\n\n${emailLines}\n\n${returnPlan?finalReturnNote:'Equipment not being used: please return it to the Coates tool store.'}\nPlease check your gear each day before use.\n\nUse Print or save as PDF in the report to attach a copy.\n\nAuthor: Andrew Fisher | POWERED BY SITEIQ`)}
 $('#oh-cosel').innerHTML=`<button class="pco on" data-c="">All companies</button>`+allCos.map(c=>`<button class="pco" data-c="${esc(c)}">${esc(c)} <span style="opacity:.7">${R.filter(r=>r.co==c).length}</span></button>`).join('');
 $$('#oh-cosel .pco').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(!c)st.cos.clear();else st.cos.has(c)?st.cos.delete(c):st.cos.add(c);$$('#oh-cosel .pco').forEach(x=>x.classList.toggle('on',x.dataset.c?st.cos.has(x.dataset.c):!st.cos.size));build()});
 const seg=(id,f)=>$$(id+' button').forEach(b=>b.onclick=()=>{st[f]=b.dataset.k;$$(id+' button').forEach(x=>x.classList.toggle('on',x===b));build()});seg('#oh-g','group');seg('#oh-o','own');
@@ -4559,7 +4584,8 @@ function initStocktake(st) {
     const d=closingDuty;
     dutyRibbon.innerHTML=`<span><strong>${esc(d.phase)}</strong> · ${esc(d.date)} AEST</span>`+
       d.rows.map(r=>`<span><strong>${esc(r.name)}</strong> · ${r.iso===d.iso?esc(r.start)+'–'+esc(r.finish):'previous night to '+esc(r.finish)}</span>`).join('')+
-      `<span>${esc(d.status)} · ${esc(asatT)}</span>`;
+      `<span>${esc(d.status)} · ${esc(asatT)}</span>`+
+      (handback && d.iso===handback.date && d.phase==='Demobilisation'?`<span>${esc(handback.demob)}</span>`:'');
   }else if(mmgDugaldRiver&&!withinCounterDays){
     dutyRibbon.textContent='No scheduled counter day at this pull. See the dated labour roster for duty times.';
   }else{
@@ -4911,7 +4937,7 @@ if(!mmgDugaldRiver||STATIC||!/^https?:$/.test(location.protocol))$('#v-swms').re
 const CAN_UP=!STATIC&&location.protocol.startsWith('http');if(!CAN_UP)$('#v-upload').remove();
 const views=$$('.view'), tabs=$('#tabs'), ink=$('#ink');
 const initialisers=new Map(Object.entries({onhire:initOnHire,tooling:initTooling,consumables:initConsumables,
-  rhythm:initRhythm,swms:initSwms,costs:initCosts,people:initPeople,sds:initSds,stocktake:()=>initStocktake(D.stocktake)}));
+  rhythm:initRhythm,swms:initSwms,costs:()=>initCosts(handback),people:initPeople,sds:initSds,stocktake:()=>initStocktake(D.stocktake)}));
 // Move the existing controls and figures into the header; preserve their live handlers and labels.
 const workPages={
   onhire:{stats:':scope > #oh-stats',jumps:CLIENT==='MMG'?[]:[['Find a hire','#oh-q']]},

@@ -185,7 +185,10 @@ def _return_instruction(data):
     fields = ('day_shift_date', 'night_shift_date', 'night_finish_date', 'day_store_finish',
               'night_store_finish', 'timezone', 'snapshot_stage')
     if isinstance(instruction, dict) and all(isinstance(instruction.get(k), str) for k in fields):
-        return {k: instruction[k] for k in fields}
+        plan = {k: instruction[k] for k in fields}
+        if instruction.get('late_return_collection_date') == plan['night_finish_date']:
+            plan['late_return_collection_date'] = plan['night_finish_date']
+        return plan
     return None
 
 

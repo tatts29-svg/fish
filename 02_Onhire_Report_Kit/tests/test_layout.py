@@ -130,7 +130,7 @@ class BrowserLayoutTests(unittest.TestCase):
 
         template = (Path(__file__).resolve().parents[1] / 'showcase_page.html').read_text(encoding='utf-8')
         card = template[template.index('<div class="card cost-check'):template.index('</output></div>') + len('</output></div>')]
-        script = template[template.index('const money='):template.index('function initCosts()')]
+        script = template[template.index('const money='):template.index('function initCosts(')]
         days = [
             dict(date='Tue 1 Dec', iso='2026-12-01', type='Demobilisation', tooling=0, labour=1800),
             dict(date='Wed 2 Dec', iso='2026-12-02', type='Fly out', tooling=0, labour=720),

@@ -25,7 +25,22 @@ class DashboardMeasures(unittest.TestCase):
                 policy = data.final_return_instruction(schedule, dt.datetime.fromisoformat(stamp))
                 self.assertEqual(policy["snapshot_stage"], phase)
                 self.assertEqual(policy["night_finish_date"], "2026-12-01")
+                self.assertEqual(policy["late_return_collection_date"], "2026-12-01")
         self.assertIsNone(data.final_return_instruction("another shutdown", dt.datetime(2026, 11, 30)))
+
+    def test_collection_instruction_respects_local_roster_and_explicit_overrides(self):
+        schedule = data.shut_costs.MMG_SCHEDULE
+        recorded = json.loads((Path(data.HERE) / "jobs" / "final_worker_shifts.json").read_text())[schedule]
+        legacy = {k: v for k, v in recorded.items() if k != "late_return_collection_date"}
+        with tempfile.TemporaryDirectory() as folder:
+            for changes, expected in (({}, "2026-12-01"), ({"night_finish": "2026-12-01T07:00"}, None),
+                                      ({"late_return_collection_date": None}, None),
+                                      ({"late_return_collection_date": "2026-12-02"}, None)):
+                with self.subTest(changes=changes):
+                    config = {schedule: {**legacy, **changes}}
+                    (Path(folder) / "final_worker_shifts.json").write_text(json.dumps(config))
+                    plan = data.final_return_instruction(schedule, dt.datetime(2026, 11, 30), folder=folder)
+                    self.assertEqual(plan.get("late_return_collection_date"), expected)
 
     def test_job_final_shifts_require_its_own_explicit_schedule_and_bounds(self):
         stamp = dt.datetime(2026, 6, 18, 17, 30)

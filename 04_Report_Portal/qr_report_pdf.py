@@ -309,15 +309,19 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     final_shifts = bool(day and night and finish)
     final_notes = []
     if final_shifts:
-        rule = ("Each worker must return all hire gear before their own final shift ends." if company_report
-                else "Return all hire gear before your own final shift ends.")
+        rule = ("Each worker must return all hire gear by the end of their final shift, or before they leave site if they leave early. Your company must check it is back."
+                if company_report else "Return all hire gear by the end of your final shift, or before you leave site if you leave early. Your company must check it is back.")
         final_notes.extend([para("Final shift returns", 10, bold, ORANGE_INK), para(rule, 10, bold)])
         if all(policy.get(k) for k in ("day_store_finish", "night_store_finish", "timezone")):
             final_notes.append(para(f"Day shift finishes {day} at {policy['day_store_finish']}. "
-                                    f"Night shift finishes {finish} at {policy['night_store_finish']} "
+                                    f"{night} night shift ends {finish} at {policy['night_store_finish']} "
                                     f"({policy['timezone']}).", 9))
         else:
             final_notes.append(para(f"Final day shift: {day}. Final night shift: {night} to {finish}.", 9))
+        collection_day = shift_label("late_return_collection_date")
+        if collection_day and policy["late_return_collection_date"] == policy["night_finish_date"]:
+            final_notes.append(para(f"On {collection_day}, the day crew will collect late returns while demobilising. "
+                                    "The shift deadlines still apply.", 9))
         if rental_asat and report.get("hire_count") == 0:
             final_notes.append(para("The rental snapshot shows no outstanding gear. Check any gear issued since that snapshot.", 9))
         final_notes.append(Spacer(1, 4))

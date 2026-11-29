@@ -81,10 +81,11 @@ def _ref_time(kit, path):
 def final_return_instruction(schedule, asat, *, folder=None):
     """Read the confirmed final shifts for this exact schedule, in the rental pull's site time."""
     filename = "final_worker_shifts.json"
+    bundled = os.path.join(HERE, "jobs", filename)
     config = os.path.join(folder, filename) if folder else ""
     if not os.path.isfile(config):
         # Installed job packs can predate this optional setting.
-        config = os.path.join(HERE, "jobs", filename)
+        config = bundled
     try:
         with open(config, encoding="utf-8-sig") as source:
             shifts = json.load(source).get(schedule)
@@ -109,12 +110,27 @@ def final_return_instruction(schedule, asat, *, folder=None):
         stage = "final_night_shift"
     else:
         stage = "after_final_shifts"
-    return {
+    plan = {
         "day_shift_date": shift_day.isoformat(), "night_shift_date": shift_day.isoformat(),
         "night_finish_date": night_finish.date().isoformat(),
         "day_store_finish": day_finish.strftime("%H:%M"), "night_store_finish": night_finish.strftime("%H:%M"),
         "timezone": timezone.strip(), "snapshot_stage": stage,
     }
+    # An older installed pack can have the same confirmed shifts and predate the
+    # demobilisation instruction. Never inherit it across a locally changed roster.
+    collection_date = shifts.get("late_return_collection_date")
+    if config != bundled and "late_return_collection_date" not in shifts:
+        try:
+            with open(bundled, encoding="utf-8-sig") as source:
+                original = json.load(source).get(schedule)
+            if isinstance(original, dict) and all(original.get(k) == shifts[k] for k in
+                    ("day_start", "day_night_handover", "night_finish", "timezone")):
+                collection_date = original.get("late_return_collection_date")
+        except (OSError, ValueError, AttributeError):
+            pass
+    if collection_date == plan["night_finish_date"]:
+        plan["late_return_collection_date"] = collection_date
+    return plan
 
 
 def _date(v):
@@ -825,11 +841,22 @@ def write_onhire(data, folder):
                                                  r["desc"].casefold(), str(r["item"])))
     plan = data.get("return_instruction") or {}
     final_hours = ""
+    handback = []
     if all(plan.get(field) for field in ("day_shift_date", "night_finish_date", "day_store_finish", "night_store_finish", "timezone")):
         day = dt.date.fromisoformat(plan["day_shift_date"]).strftime("%a %d %b")
         night = dt.date.fromisoformat(plan["night_finish_date"]).strftime("%a %d %b")
         final_hours = (f"Return all gear by shift finish. Day crew · {day} at {plan['day_store_finish']} · "
                        f"Night crew · {night} at {plan['night_store_finish']} {plan['timezone']}")
+        if plan.get("late_return_collection_date") == plan["night_finish_date"]:
+            day_shift = dt.date.fromisoformat(plan["day_shift_date"])
+            night_shift = dt.date.fromisoformat(plan.get("night_shift_date") or plan["day_shift_date"])
+            collection = dt.date.fromisoformat(plan["late_return_collection_date"])
+            handback = [
+                "Workers must return all hired gear before they leave site, even if they finish early. Each company must check its crew’s gear is back.",
+                f"{day_shift:%A} day crew · Return by {day} at {plan['day_store_finish']} {plan['timezone']}.",
+                f"{night_shift:%A} night crew · Return by {night} at {plan['night_store_finish']} {plan['timezone']}.",
+                f"The {collection:%A} day crew demobilises the tool store and collects any late tools. The shift deadlines still apply.",
+            ]
     head = "Author: Andrew Fisher | POWERED BY SITEIQ   ·   SiteIQ pull " + data["asat"] + "   ·   © 2026 Andrew Fisher. All rights reserved."
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -865,6 +892,17 @@ def write_onhire(data, folder):
     ws["A3"].font = F(size=8, italic=True, color="5A6270")
     ws["A4"] = final_hours or "Not using it? Return it to the Coates tool store, please.   ·   Check your gear each day before use."
     ws["A4"].font = F(size=9, bold=True, color="F26222")
+    def write_handback(sheet, row, columns, height):
+        sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=columns)
+        cell = sheet.cell(row, 1)
+        cell.value = "\n".join(handback)
+        cell.font = F(size=10, color="283341")
+        cell.alignment = Alignment(wrap_text=True, vertical="center")
+        sheet.row_dimensions[row].height = height
+
+    if handback:
+        write_handback(ws, 4, len(cols), 66)
+
     for j, v in enumerate(cols, 1):
         c = ws.cell(5, j, v)
         c.font = F(bold=True, color="FFFFFF")
@@ -888,6 +926,8 @@ def write_onhire(data, folder):
     w2["A1"].font = F(size=14, bold=True, color="FFFFFF")
     w2["A2"] = head
     w2["A2"].font = F(size=8, italic=True, color="5A6270")
+    if handback:
+        write_handback(w2, 3, 3, 132)
     for j, v in enumerate(("Company", "Items on hire", "People"), 1):
         c = w2.cell(4, j, v)
         c.font = F(bold=True, color="FFFFFF")
@@ -914,7 +954,11 @@ def write_onhire(data, folder):
         if show_sd and row["own"] == "MMG":
             return f"MMG asset reference not recorded<br><small>SiteIQ item {esc(row['item'])}</small>"
         return esc(row["item"])
-    body = f"<p><b>{esc(final_hours)}</b></p>" if final_hours else ""
+    if handback:
+        body = '<section class="handback"><h2>Final-shift handback</h2>' + "".join(
+            f"<p>{esc(line)}</p>" for line in handback) + "</section>"
+    else:
+        body = f"<p><b>{esc(final_hours)}</b></p>" if final_hours else ""
     if show_sd:
         body += "<p>Match the MMG asset reference to the barcode or engraving on the tool.</p>"
     for co, rs in by.items():
@@ -926,6 +970,7 @@ def write_onhire(data, folder):
             "h1{font-size:20px;margin:6px 0 2px}.sub{color:#cfd6df;font-size:11px}h2{font-size:14px;margin:18px 0 6px;border-bottom:2px solid #F26222;padding-bottom:3px}"
             "h2 span{font-weight:400;color:#5A6270;font-size:11px;margin-left:8px}table{width:100%;border-collapse:collapse;break-inside:auto}"
             "th{text-align:left;background:#F4F5F7;padding:5px 6px;font-size:9.5px;text-transform:uppercase;letter-spacing:.05em}td{padding:5px 6px;border-bottom:1px solid #E3E6EA}"
+            ".handback{border-left:3px solid #F26222;padding:7px 12px;margin:10px 0;break-inside:avoid}.handback h2{margin:0 0 5px;border:0}.handback p{margin:3px 0}"
             "tr{break-inside:avoid}.ft{margin-top:18px;color:#5A6270;font-size:9.5px}</style>"
             "<div class=\"top\"><b>COATES</b><h1>@T · On-hire report</h1><div class=\"sub\">@N items on hire to @C companies · SiteIQ pull @A</div></div>@B"
             "<div class=\"ft\">Author: Andrew Fisher | POWERED BY SITEIQ · SiteIQ pull @A · © 2026 Andrew Fisher. All rights reserved.</div></html>")

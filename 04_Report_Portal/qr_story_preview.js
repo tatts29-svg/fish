@@ -201,8 +201,8 @@
     return feature;
   }
 
-  function handback(report, personal) {
-    if (!count(report.hire_count) || !report.hire_count) return null;
+  function handback(report, personal, plan) {
+    if (!plan || !count(report.hire_count) || !report.hire_count) return null;
     const policy = report.return_instruction;
     if (!policy || policy.timezone !== "AEST") return null;
     const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -218,16 +218,14 @@
     const format = (d,full)=>new Date(d.at).toLocaleDateString("en-AU",{
       weekday:"short",...(full ? {day:"numeric",month:"short"} : {}),timeZone:"UTC"
     }).replace(",","")+" "+d.clock;
-    if (confirmed) {
-      return node("p","sp-handback sp-confirmed","Return by "+format(dates[shift],true)+" AEST · final "+shift+" shift");
-    }
-    const details = node("details","sp-handback");
-    const summary = node("summary","","Final handback");
-    summary.append(node("span","sp-handback-times","Day "+format(dates.day,false)+" · Night "+format(dates.night,false)));
-    const instruction = personal ? "Return your gear before your final shift ends." :
-      "Each worker should return their gear before their final shift ends.";
-    details.append(summary,node("p","",instruction+" Day shift ends "+format(dates.day,true)+
-      " AEST. Night shift ends "+format(dates.night,true)+" AEST."));
+    const details = node("details",confirmed ? "sp-handback sp-confirmed" : "sp-handback");
+    const nightStart=new Date(night).toLocaleDateString("en-AU",{weekday:"short",timeZone:"UTC"});
+    const summary = node("summary","",confirmed ? "Your final "+(shift === "night" ? nightStart+" night" : "day")+" shift" : "Final handback · AEST");
+    summary.append(node("span","sp-handback-times",confirmed ? "Return by "+format(dates[shift],true)+" AEST" :
+      "Day "+format(dates.day,false)+" · "+nightStart+" night ends "+format(dates.night,false)));
+    details.append(summary,node("p","",plan.departure));
+    details.append(node("p","",(confirmed ? plan.shifts[shift === "day" ? 0 : 1] : plan.shifts.join(". "))+"."));
+    if (plan.collection) details.append(node("p","",plan.collection));
     return details;
   }
 
@@ -400,7 +398,7 @@
     }
   }
 
-  function mount(report, {personal,stars,tools,earned} = {}) {
+  function mount(report, {personal,stars,tools,earned,returnPlan} = {}) {
     reset();
     if (!document.documentElement.classList.contains("qr-story-preview") ||
         !report || !Array.isArray(report.hires) || (personal ? report.kind !== "person" : report.kind !== "company")) return;
@@ -430,7 +428,7 @@
         arrivalTimer=setTimeout(()=>gear.classList.remove("sp-arrived"),1250);
       });
       feature.append(next);
-      const finalShift=handback(report,personal);
+      const finalShift=handback(report,personal,returnPlan);
       if (finalShift) feature.append(finalShift);
       header.append(feature);inserted.push(feature);
       revealWhenVisible(feature,"sp-feature-lit");

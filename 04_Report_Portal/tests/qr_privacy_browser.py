@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -143,8 +143,22 @@ def exercise(browser, scope, fixture):
     window=page.locator("#current-gear .final-return-window")
     expect(window).to_contain_text("Final shift returns · AEST")
     expect(window).to_contain_text("Day shift ends Mon 30 Nov, 18:00")
-    expect(window).to_contain_text("Night shift ends Tue 1 Dec, 06:00")
+    expect(window).to_contain_text("Mon 30 Nov night shift ends Tue 1 Dec, 06:00")
     assert first_row.evaluate("row=>row.getBoundingClientRect().bottom<=innerHeight")
+    handback=window.locator(".return-site-instructions")
+    handback.locator("summary").click()
+    expect(handback).to_contain_text("leave site")
+    expect(handback).to_contain_text("Your company must check it is back.")
+    expect(handback).to_contain_text("day crew will collect late returns while demobilising")
+    handback.locator("summary").click()
+    page.locator("#email").click()
+    draft=page.locator("#email-draft")
+    expect(draft).to_be_visible()
+    body=parse_qs(urlsplit(draft.get_attribute("href")).query)["body"][0]
+    for wording in ("Your company must check it is back.", "Monday 30 Nov night shift ends Tuesday 1 Dec",
+                    "day crew will collect late returns while demobilising", "The shift deadlines still apply."):
+        assert wording in body, wording
+    page.locator("#close-dialog").click()
     page.locator("#story-drawer > summary").click()
     entries = page.evaluate("history.length")
     page.locator('#section-nav a[href="#past-chapters"]').click()
@@ -176,6 +190,7 @@ def exercise(browser, scope, fixture):
     # A submitted print remains available while the native print UI is active.
     open_report()
     page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+    expect(page.locator("#current-gear .return-site-instructions p").last).to_be_visible()
     page.clock.fast_forward(315_000)
     expect(page.locator("#report-heading")).to_have_text(report["name"])
     page.evaluate("window.dispatchEvent(new Event('afterprint'))")
@@ -270,6 +285,7 @@ if __name__ == "__main__":
     fixture.facts["return_instruction"] = {
         "day_shift_date":"2026-11-30", "night_shift_date":"2026-11-30", "night_finish_date":"2026-12-01",
         "day_store_finish":"18:00", "night_store_finish":"06:00", "timezone":"AEST", "snapshot_stage":"before_final_shifts",
+        "late_return_collection_date":"2026-12-01",
     }
     fixture.save()
     try:

@@ -67,3 +67,29 @@ class RentalAge(unittest.TestCase):
                 self.assertIn('Day crew · Mon 30 Nov at 18:00',wb.active['A4'].value)
             finally:
                 wb.close()
+
+    def test_dated_handback_instructions_reach_both_workbook_sheets_and_print(self):
+        from build_showcase import write_onhire
+
+        plan = dict(day_shift_date='2026-11-30', night_shift_date='2026-11-30',
+                    night_finish_date='2026-12-01', day_store_finish='18:00',
+                    night_store_finish='06:00', timezone='AEST')
+        data = dict(asat='29 Nov 2026 09:27', job={'title':'MMG Dugald River'}, onhire=[])
+        for collection, confirmed in [('2026-12-01', True), ('2026-12-02', False), (None, False)]:
+            with self.subTest(collection=collection), tempfile.TemporaryDirectory() as folder:
+                write_onhire(dict(data, return_instruction=dict(plan, late_return_collection_date=collection)), folder)
+                page = Path(folder, 'onhire.html').read_text(encoding='utf8')
+                workbook = openpyxl.load_workbook(Path(folder, 'onhire.xlsx'))
+                try:
+                    records = [page, workbook['On hire']['A4'].value, workbook['By company']['A3'].value or '']
+                    for copy in records:
+                        self.assertEqual('demobilises the tool store and collects any late tools. The shift deadlines still apply.' in copy, confirmed)
+                        if confirmed:
+                            self.assertIn('before they leave site, even if they finish early', copy)
+                            self.assertIn('Each company must check its crew’s gear is back', copy)
+                            self.assertIn('Monday day crew · Return by Mon 30 Nov at 18:00 AEST', copy)
+                            self.assertIn('Monday night crew · Return by Tue 01 Dec at 06:00 AEST', copy)
+                    self.assertEqual(workbook['On hire']['A5'].value, 'Company')
+                    self.assertEqual(workbook['By company']['A4'].value, 'Company')
+                finally:
+                    workbook.close()

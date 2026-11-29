@@ -28,7 +28,7 @@ def check(browser, fixture, personal):
                            for d, i, r in ((25, 4, 1), (26, 1, 3))]
     report["return_instruction"] = dict(day_shift_date="2026-11-30", night_shift_date="2026-11-30",
         night_finish_date="2026-12-01", day_store_finish="18:00", night_store_finish="06:00",
-        timezone="AEST", snapshot_stage="before_final_shifts")
+        timezone="AEST", snapshot_stage="before_final_shifts", late_return_collection_date="2026-12-01")
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
     errors = []
@@ -64,7 +64,14 @@ def check(browser, fixture, personal):
     rating = page.locator("#name-rating")
     expect(rating.locator(".rating-face")).to_have_count(5)
     expect(rating).to_contain_text("3 of 5" if personal else "4.5 / 5")
-    expect(page.locator(".sp-handback summary")).to_contain_text("Day Mon 18:00 · Night Tue 06:00")
+    expect(page.locator(".sp-handback summary")).to_contain_text("Day Mon 18:00 · Mon night ends Tue 06:00")
+    handback = page.locator(".sp-handback")
+    handback.locator("summary").click()
+    expect(handback).to_contain_text("leave site")
+    expect(handback).to_contain_text("Your company must check it is back.")
+    expect(handback).to_contain_text("On Tuesday 1 Dec, the day crew will collect late returns while demobilising.")
+    expect(handback).to_contain_text("The shift deadlines still apply.")
+    handback.locator("summary").click()
     page.locator(".sp-activity-link").focus()
     page.keyboard.press("Enter")
     trace = page.locator("#sp-gear-activity")
@@ -94,7 +101,11 @@ def check(browser, fixture, personal):
     expect(page.locator(".sp-trace,.sp-activity-link")).to_have_count(0)
     expect(page.locator(".sp-star-reveal,.sp-motion-pending")).to_have_count(0)
     if personal:
-        expect(page.locator(".sp-confirmed")).to_contain_text("1 Dec 06:00 AEST")
+        confirmed = page.locator(".sp-confirmed")
+        expect(confirmed).to_contain_text("1 Dec 06:00 AEST")
+        confirmed.locator("summary").click()
+        expect(confirmed).to_contain_text("before you leave site")
+        expect(confirmed).to_contain_text("late returns")
     assert not errors, errors
     context.close()
 
