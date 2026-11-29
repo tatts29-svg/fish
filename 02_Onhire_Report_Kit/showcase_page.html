@@ -1809,24 +1809,27 @@ body .stock-figure-average{color:var(--stock-average)}
 /*__REPORT_UPDATES_CSS__*/
 /*__ONHIRE_GEAR_CSS__*/
 #oh-crew-finish.oh-final-handback small{flex-basis:100%;font-size:inherit;color:var(--mu);line-height:1.4}
-#oh-gear .oh-report-actions{display:none;align-items:center;flex-wrap:wrap;gap:.28rem}
-[data-staff-onhire-reports] #oh-gear .oh-report-actions{display:flex}
-#oh-gear .oh-report-actions button{display:inline-flex;align-items:center;justify-content:center;gap:.32rem;min-height:2.2rem;padding:.27rem .55rem;background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:.48rem;font:inherit;font-weight:600;font-size:.77rem;line-height:1;cursor:pointer}
-#oh-gear .oh-report-actions svg{width:1rem;height:1rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-#oh-gear .oh-report-actions button:hover,#oh-gear .oh-report-actions button:focus-visible{color:var(--ortx);border-color:var(--ortx)}
-#oh-gear .oh-report-actions button:focus-visible{outline:2px solid var(--ortx);outline-offset:2px}
-[data-staff-onhire-reports] .oh-gear-company:has(>.oh-report-actions){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:1rem}
-[data-staff-onhire-reports] .oh-gear-company:has(>.oh-report-actions)>h3{margin-bottom:0}
+.oh-report-actions[data-report-company]{display:none;align-items:center;flex-wrap:wrap;gap:.28rem}
+[data-onhire-exports] .oh-report-actions[data-report-company]{display:flex}
+.oh-report-actions[data-report-company] button{display:inline-flex;align-items:center;justify-content:center;gap:.32rem;min-height:2.2rem;padding:.27rem .55rem;background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:.48rem;font:inherit;font-weight:600;font-size:.77rem;line-height:1;cursor:pointer}
+.oh-report-actions[data-report-company] svg{width:1rem;height:1rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.oh-report-actions[data-report-company] button:hover,.oh-report-actions[data-report-company] button:focus-visible{color:var(--ortx);border-color:var(--ortx)}
+.oh-report-actions[data-report-company] button:focus-visible{outline:2px solid var(--ortx);outline-offset:2px}
+[data-onhire-exports] .oh-gear-company:has(>.oh-report-actions){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:1rem}
+[data-onhire-exports] .oh-gear-company:has(>.oh-report-actions)>h3{margin-bottom:0}
 .oh-gear-company>.oh-gear-crew{grid-column:1/-1}
-[data-staff-onhire-reports] .oh-gear-company>.oh-report-actions+.oh-gear-crew{margin-top:.65rem}
+[data-onhire-exports] .oh-gear-company>.oh-report-actions+.oh-gear-crew{margin-top:.65rem}
 .oh-gear-holder>.oh-report-actions{padding:0 .72rem .5rem;background:var(--panel2)}
 @media(max-width:680px){
- [data-staff-onhire-reports] .oh-gear-company:has(>.oh-report-actions){display:block}
+ [data-onhire-exports] .oh-gear-company:has(>.oh-report-actions){display:block}
  .oh-gear-company>.oh-report-actions{margin-top:.4rem}
  .oh-gear-holder>.oh-report-actions{padding-inline:.55rem}
 }
-@media(pointer:coarse){#oh-gear .oh-report-actions button{min-height:44px}}
-@media print{#oh-gear .oh-report-actions{display:none!important}}
+#drawer .oh-report-actions[data-report-company],.oh-company-body>.oh-report-actions[data-report-company]{margin-block:.6rem}
+#oh-context{flex-wrap:wrap}
+#oh-context-actions:empty{display:none}
+@media(pointer:coarse){.oh-report-actions[data-report-company] button{min-height:44px}}
+@media print{.oh-report-actions[data-report-company]{display:none!important}}
 
 /*__STOCK_CATALOGUE_CSS__*/
 /*__ANNUAL_USAGE_CSS__*/
@@ -1903,7 +1906,7 @@ __CONTACTS__
 <button type="button" class="btn" id="oh-collection-report" data-ohreport="collection" hidden>Open return list</button>
 </div></details>
 <div class="dl" id="dl2"></div>
-<div id="oh-context" hidden><h4 id="oh-context-title"></h4><button type="button" id="oh-reset" class="more" hidden>Clear filters</button></div>
+<div id="oh-context" hidden><h4 id="oh-context-title"></h4><div id="oh-context-actions"></div><button type="button" id="oh-reset" class="more" hidden>Clear filters</button></div>
 <section id="oh-handover" aria-label="Company handover" hidden></section>
 <div id="oh-person-pattern" hidden></div>
 <div id="oh-list"></div><div class="foot" id="oh-foot" aria-live="polite"></div><button type="button" class="btn ghost" id="oh-more" aria-controls="oh-list" hidden></button></div>
@@ -2257,9 +2260,17 @@ const QS=location.search, STATIC=/[?&]static/.test(QS);
 const root=document.documentElement;
 if(STATIC)root.classList.add('static');
 const mmgDugaldRiver=/^MMG\b/i.test(D.job.schedule||'') && D.job.title==='MMG Dugald River';
+const liveOnhireExports=mmgDugaldRiver && !STATIC && /^https?:$/.test(location.protocol)
+ && !!document.querySelector('meta[name="mmg-onhire-exports"][content="enabled"]');
+if(liveOnhireExports)root.setAttribute('data-onhire-exports','');
 // Keep the SiteIQ item as the record key. An MMG asset reference identifies the barcode or engraving on the tool.
-const mmgAssetBarcodes=new Map(Object.entries(D.mmg_asset_barcodes || {}));
+const mmgAssetBarcodes=new Map(Object.entries(D.mmg_asset_barcodes || {}).filter(([item,tag])=>
+ typeof tag==='string' && tag.trim() && !/^ZINI/i.test(tag.trim()) && tag.trim().toUpperCase()!==item.trim().toUpperCase()));
 const mmgToolKeys=new Set((mmgDugaldRiver?D.stocktake?.rows || []:[]).filter(r=>r.kind==='tool' && /^MMG\b/i.test(r.owner || '')).map(r=>r.key));
+if(mmgDugaldRiver){
+ for(const row of D.assets||[])if(row.mmg_owned===true)mmgToolKeys.add(row.i);
+ for(const row of D.onhire||[])if(/^MMG\b/i.test(row.own||''))mmgToolKeys.add(row.item);
+}
 function isMmgAsset(item,owner) {
  return mmgAssetBarcodes.has(item) || (mmgDugaldRiver && (mmgToolKeys.has(item) || /^MMG\b/i.test(owner || '')));
 }
@@ -2267,10 +2278,10 @@ function equipmentBarcode(item,raw,owner) {
  if(!isMmgAsset(item,owner))return raw;
  return mmgAssetBarcodes.get(item) || '';
 }
-function assetReference(item,owner,withSiteItem=false) {
+function assetReference(item,owner) {
  if(!isMmgAsset(item,owner))return item || '';
  const reference=mmgAssetBarcodes.get(item);
- return (reference?'MMG asset reference '+reference:'MMG asset reference not recorded')+(withSiteItem && item?' · SiteIQ item '+item:'');
+ return reference?'MMG asset reference '+reference:'MMG asset reference not recorded';
 }
 let assetKeys;
 function exactAssetIndex(){
@@ -2291,7 +2302,7 @@ function matchingAssetKeys(query){
   return key?exactAssetIndex().get(key):undefined;
 }
 function stocktakeReference(row) {
- if(row.kind==='tool' && isMmgAsset(row.key,row.owner))return assetReference(row.key,row.owner,true);
+ if(row.kind==='tool' && isMmgAsset(row.key,row.owner))return assetReference(row.key,row.owner);
  return [row.key,row.barcode!==row.key?row.barcode:''].filter(Boolean).join(' · ');
 }
 $('#hire-checks').hidden=!mmgDugaldRiver;
@@ -2998,7 +3009,7 @@ function holderOptions(){
 const byHolder=(a,b)=>compareHireNames(a.co,b.co)||compareHireNames(a.who,b.who)||a.desc.localeCompare(b.desc)||String(a.item).localeCompare(String(b.item));
 function assetRow(r){
  const person=named(r)?`<button type="button" class="oh-holder-button" data-hire-holder="${esc(holderKey(r))}" aria-label="${esc('View gear held by '+r.who+' · '+r.co)}">${esc(r.who)}</button>`:'Holder unrecorded';
- return `<tr><td>${recordLink(r.dk&&'t:'+r.dk,r.desc)}${tgd(r.tag)}<small class="oh-cell-sub oh-asset-number">${esc(assetReference(r.item,r.own)||'Asset number unrecorded')}</small></td><td>${person}<small class="oh-cell-sub">${esc(r.co||'Company unrecorded')}</small></td><td>${esc(r.date||'Date unrecorded')}<small class="oh-cell-sub">${esc(r.time||'Time unrecorded')}</small></td><td class="oh-held">${esc(days(r)||'Unknown')}</td></tr>`;
+ return `<tr><td>${recordLink(r.dk&&'t:'+r.dk,r.desc)}${tgd(r.tag)}<small class="oh-cell-sub oh-asset-number">${esc(assetReference(r.item,r.own)||'Asset number unrecorded')}</small></td><td>${person}<small class="oh-cell-sub">${recordLink(r.co && 'co:'+r.co, r.co||'Company unrecorded')}</small></td><td>${esc(r.date||'Date unrecorded')}<small class="oh-cell-sub">${esc(r.time||'Time unrecorded')}</small></td><td class="oh-held">${esc(days(r)||'Unknown')}</td></tr>`;
 }
 const hasHistory=p=>p?.shift?.eligible>0||p?.calendar_day?.eligible>0;
 const fraction=(pair,label)=>pair?.eligible>0?`<b>${fmt(pair.same)} of ${fmt(pair.eligible)}</b> ${label}`:'';
@@ -3059,6 +3070,7 @@ function list(){
  if(action){
   const scope=person?person.who:companyFilter.value;
   $('#oh-context-title').textContent=(scope?scope+' · ':'')+plural(rs.length,'asset')+(q?' matching':' to collect');
+  $('#oh-context-actions').innerHTML=(gear && scope?window.MMGOnHireGear.reportActions(person?person.co:scope,person?.who):'');
   $('#oh-reset').hidden=!person&&!companyFilter.value&&!q;
   $('#oh-context').dataset.filtered=String(!$('#oh-reset').hidden);
   $('#oh-collection-report').disabled=!!R.length&&!rs.length;
@@ -3257,7 +3269,7 @@ function initUtilisation(model, history, annualComparison=false, deferSelection=
       const dk=stockById.get(String(a.id))?.dk;
       const name=dk?`<button type="button" class="more" data-open="t:${esc(dk)}">${esc(group.name)}</button>`:esc(group.name);
       const use=!model.period?'History unavailable':a.used?esc(a.source||'Recorded hire')+(a.last_used?'<br>'+esc(datetime(a.last_used))+' AEST':''):'No hire evidenced';
-      const alias=isMmgAsset(a.id,a.owner)?'SiteIQ item '+a.id:a.barcode && a.barcode!==a.id?a.barcode:'';
+      const alias=!isMmgAsset(a.id,a.owner) && a.barcode && a.barcode!==a.id?a.barcode:'';
       return `<tr><td><strong>${esc(assetReference(a.id,a.owner))}</strong>${alias?'<br><small>'+esc(alias)+'</small>':''}</td><td>${name}<br><small>${esc(group.variant||'No variant code')}</small></td><td data-label="Current status">${esc(a.status||'Status unknown')}${a.on_since?'<br><small>Hired '+esc(datetime(a.on_since))+' AEST</small>':''}</td><td data-label="Period evidence">${use}</td></tr>`;
     }).join('')}</tbody></table>`:'<p class="empty">No assets match these filters.</p>';
     $('#ut-pages').innerHTML=`<span>${items.length?fmt(page*pageSize+1)+'–'+fmt(Math.min((page+1)*pageSize,items.length))+' of '+fmt(items.length)+' assets':'0 assets'}</span>`+
@@ -3879,21 +3891,25 @@ asset(item){
  if(!a || !isMmgAsset(item))return '<div class="dh"><h3>Asset unavailable</h3></div>';
  const tool=D.tools[a.dk], held=D.onhire.find(r=>r.item===item);
  return `<div class="dh">${tool?detailPhoto('tools',tool.pic??tool.staff_pic,tool.name):''}<div><h3>${esc(tool?.name||a.dk)}</h3><div class="ssub">${esc(a.status||'Status unknown')}</div></div></div>`+
-  tbl(['Identifier','Number'],['<tr><td>MMG asset reference</td><td><strong>'+esc(reference || 'Not recorded')+'</strong></td></tr>','<tr><td>SiteIQ item</td><td>'+esc(item)+'</td></tr>'])+
+  tbl(['Identifier','Number'],['<tr><td>MMG asset reference</td><td><strong>'+esc(reference || 'Not recorded')+'</strong></td></tr>'])+
   (held?`<h5>On hire to</h5><p>${held.pk?`<button class="hire-record-link" type="button" data-open="p:${esc(held.pk)}">${esc(held.who)}</button>`:esc(held.who||'Holder unrecorded')} · ${esc(held.co||'Company unrecorded')}</p>`:'')+
   (tool?`<button type="button" class="btn ghost" data-open="t:${esc(a.dk)}">View tool details</button>`:'');
 },
 co(n){const rs=D.onhire.filter(r=>r.co==n),ppl=[...new Set(rs.map(r=>r.pk))];
  return `<div class="dh"><div><h3>${esc(n)}</h3><div class="ssub">${plural(rs.length,'item')} on hire · ${plural(ppl.length,'person','people')}</div></div></div>`+
+ (rs.length?window.MMGOnHireGear?.reportActions(n)||'':'')+
  `<h5>People</h5><div class="chips">${ppl.map(k=>{const p=PB[k]||{name:k};return `<span class="chip" data-open="p:${esc(k)}"><b>${rs.filter(r=>r.pk==k).length}</b>${esc(p.name)} ${stars(p.rating)}</span>`}).join('')}</div>`+
  `<h5>On hire now</h5>`+tbl(['Person','Item','Item number','Hired · days on hire'],rs.map(r=>ohRow(r,1)))},
 p(k){const p=PB[k];if(!p)return '<div class="dh"><h3>No record</h3></div>';const rs=D.onhire.filter(r=>r.pk==k);
+ const holder=rs[0];
+ const workerActions=holder?.who && rs.every(r=>r.co===holder.co && r.who===holder.who)
+  ?window.MMGOnHireGear?.reportActions(holder.co,holder.who)||'':'';
  const rate=p.rating!=null?`<div style="margin-top:12px">${stars(p.rating,'lg')} <b style="font-size:17px;margin-left:8px">${p.rating} out of 5</b> <span style="color:var(--mu);font-size:13px;margin-left:6px">returns rating</span></div>`:`<div class="ssub" style="margin-top:10px;color:var(--mu);font-size:13px">No returns rating yet: fewer than 5 tools on record.</div>`;
  const why=p.rating==null?'':p.left>0?`<div class="note w"><b>${plural(p.left,'tool')} not returned</b> by the end of a shut.</div>`:`<div class="note g"><b>Returned everything:</b> ${fmt(p.ret)} of ${fmt(p.iss)} tools. ${pct(p.w12)} were back within the same shift (12 hours).</div>`;
  const flags=p.flags.map(f=>`<div class="note"><b>High ${esc(lc(f.type))} use:</b> ${f.units} units a shut. Most people who draw them take about ${f.typical}.</div>`).join('');
  const cmax=Math.max(0,...p.cons.map(c=>c.units));
  return `<div class="dh"><div><h3>${esc(p.name)}</h3><div class="ssub"><span class="lk" data-open="co:${esc(p.co)}">${esc(p.co)}</span>${p.now?` · <span class="stock-figure-issued">${plural(p.now,'item')} out now</span>`:''}</div></div></div>`+
- rate+why+flags+
+ workerActions+rate+why+flags+
  stat([[stockFigure(p.iss,'issued'),'Tools issued'],[stockFigure(p.ret,'returned'),'Tools returned'],[pct(p.w12),'Back same shift'],[p.hold==null?'–':p.hold+' h','Typical time out']])+
  (rs.length?`<h5>Has out now</h5>`+tbl(['Item','Item number','Hired · days on hire'],rs.map(r=>ohRow(r,0))):'')+
  (D.draws.by[k]?`<h5>Consumables drawn this shut</h5><div class="chips">${D.draws.by[k].map(l=>`<span class="chip" data-open="cl:${esc(l.name)}"><b>${stockFigure(l.n,'issued')}</b>${esc(l.name)}</span>`).join('')}</div>`:'')+
@@ -4200,7 +4216,7 @@ const who=new Map(D.onhire.map(r=>[r.item,r]));
  if(!t)return;
  const reference=mmgAssetBarcodes.get(a.i), status=r?'out with '+r.who+', '+r.co:a.status||'Status unknown';
  const mmg=isMmgAsset(a.i), barcode=equipmentBarcode(a.i,a.b);
- const title=reference || (mmg?t.name:a.i), refs=reference?'MMG asset reference · SiteIQ item '+a.i:mmg?assetReference(a.i,null,true):'';
+ const title=reference || (mmg?t.name:a.i), refs=mmg?(reference?'MMG asset reference':'MMG asset reference not recorded'):'';
 
  add('Item numbers',title,[refs,title!==t.name?t.name:'',status].filter(Boolean).join(' · '),
    mmg?'asset:'+a.i:'t:'+a.dk,[a.i,barcode,r?.who,r?.co].join(' '),()=>pic(t.pic,t.name),null,null,a.i);
@@ -5143,7 +5159,7 @@ function showUploadReceipt(audit){
 const last=x=>{
 $('#staff-sds').hidden=x.sds_label_check!==true;
 $('#staff-qr').hidden=x.qr_reports_staff!==true;
-root.toggleAttribute('data-staff-onhire-reports',x.qr_reports_staff===true);
+root.toggleAttribute('data-onhire-exports',mmgDugaldRiver && (liveOnhireExports || x.onhire_exports===true));
 const audit=x.last_upload;
 if(names.length && audit){
   showUploadReceipt(audit);

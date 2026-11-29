@@ -98,6 +98,19 @@ class MmgBarcodes(unittest.TestCase):
         self.assertEqual([r.get('mmg_barcode') for r in facts['movements']],
                          [None, 'SD0010/002', None, None])
 
+    def test_prior_private_snapshots_without_observation_arrays_revalidate_confirmed_rental_rows(self):
+        old = {'hires': [{'item': 'LAB001', 'source_owner': 'MMG', 'mmg_barcode': '00123'},
+                         {'item': 'LAB002', 'source_owner': '', 'mmg_barcode': 'SD7777/002'},
+                         {'item': 'LAB003', 'source_owner': 'Coates', 'mmg_barcode': 'SD7777/003'}],
+               'movements': [{'item': 'LAB004', 'source_owner': 'MMG', 'mmg_barcode': 'ZINI-004'}]}
+        rows = [asset('LAB001'), asset('LAB002'), asset('LAB003'), asset('LAB004')]
+        seen = barcodes.prior_observations(old)
+        self.assertEqual(verified(rows, prior=seen)[0], {'LAB001':'00123'})
+        self.assertEqual(verified([dict(r, OWNER='Coates') for r in rows], prior=seen)[0], {})
+        self.assertEqual(verified([*rows, asset('OTHER', '00123')], prior=seen)[0], {})
+        old['mmg_asset_barcode_observations'] = []
+        self.assertEqual(barcodes.prior_observations(old), [])
+
     def test_private_seed_import_merges_idempotently_and_conflicts_leave_last_good_register(self):
         record = dict(item='TEST-ASSET-42', mmg_barcode='LAB-0042', source_kind='RENTAL_STOCK',
                       source_schedule='MMG Shutdown July 2026', source_requested='2026-09-01T09:00')

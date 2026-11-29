@@ -87,6 +87,16 @@ def check(browser, fixture, scope, preview):
 
     lookup()
     assert_version(1)
+    gear = page.locator("#current-gear")
+    expect(gear.locator(".mmg-asset-numbers > strong")).to_have_text("SD9001/007")
+    assert "ZINI-DEMO-007" not in gear.text_content()
+    assert not any("ZINI-DEMO-007" in label for label in gear.locator("[aria-label]").evaluate_all(
+        "nodes=>nodes.map(n=>n.getAttribute('aria-label'))"))
+    if personal and preview:
+        expect(page.locator(".sp-gear .sp-ref-value")).to_have_text("SD9001/007")
+    page.emulate_media(media="print")
+    expect(gear.locator(".mmg-asset-numbers > strong")).to_have_text("SD9001/007")
+    page.emulate_media(media="screen")
     page.locator("#email").click()
     expect(page.locator("#dialog-save")).to_be_enabled()
     page.locator("#close-dialog").click()
@@ -169,6 +179,8 @@ def check(browser, fixture, scope, preview):
 if __name__ == "__main__":
     fixture=ScopedReports()
     fixture.setUp()
+    fixture.facts["hires"][0].update(item="ZINI-DEMO-007", source_owner="MMG", mmg_barcode="SD9001/007")
+    fixture.save()
     try:
         with sync_playwright() as driver:
             b=driver.chromium.launch(executable_path=shutil.which("chromium"))

@@ -54,7 +54,7 @@
       "Item: " + item.assetName
     ];
     if (item.mmgOwned) lines.push("MMG asset reference: " + (item.mmgBarcode || "not recorded"));
-    if (item.assetId) lines.push((item.mmgOwned ? "SiteIQ item: " : "Asset number: ") + item.assetId);
+    else if (item.assetId) lines.push("Asset number: " + item.assetId);
     if (item.scope === "personal") lines.push("Worker: " + item.subject);
     const company = item.scope === "company" ? item.subject : item.company;
     if (company) lines.push("Company: " + company);
@@ -87,7 +87,7 @@
     info.className = "item-query-record";
     info.append(element("strong", item.assetName));
     if (item.mmgOwned) info.append(element("span", "MMG asset reference " + (item.mmgBarcode || "not recorded")));
-    if (item.assetId) info.append(element("span", (item.mmgOwned ? "SiteIQ item " : "Asset ") + item.assetId));
+    else if (item.assetId) info.append(element("span", "Asset " + item.assetId));
     info.append(element("span", item.scope === "personal" && item.company
       ? item.subject + " · " + item.company : item.subject));
     if (item.snapshot) info.append(element("span", "Rental stock snapshot · " + item.snapshot));
@@ -142,7 +142,8 @@
       return node;
     }
     node.setAttribute("aria-haspopup", "dialog");
-    const identifier = item.mmgBarcode ? ", MMG asset reference " + item.mmgBarcode : item.assetId ? (item.mmgOwned ? ", SiteIQ item " : ", asset ") + item.assetId : "";
+    const identifier = item.mmgOwned ? ", MMG asset reference " + (item.mmgBarcode || "not recorded")
+      : item.assetId ? ", asset " + item.assetId : "";
     node.setAttribute("aria-label", "Query this item: " + item.assetName + identifier);
     items.set(node, item);
     node.addEventListener("click", show);

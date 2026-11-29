@@ -29,7 +29,10 @@ def exercise(browser):
         loads.append(revision)
         return route.fulfill(content_type="text/html", body=f"""
 <meta name="mmg-report-version" content="{revision}"><main><section id="counts" class="view on">
-<input type="search" id="search"><dialog><input id="quantity"><button onclick="this.closest('dialog').close()">Done</button></dialog>
+<input type="search" id="search"><select id="category"><option value="">All</option><option value="tools">Tools</option></select>
+<button id="clear-catalogue" onclick="search.value='';category.value=''">Clear filters</button>
+<div id="oh-context" data-filtered="false"></div><button data-hire-company onclick="document.getElementById('oh-context').dataset.filtered='true'">Select company</button>
+<button id="oh-reset" onclick="document.getElementById('oh-context').dataset.filtered='false'">Clear company</button><dialog><input id="quantity"><button onclick="this.closest('dialog').close()">Done</button></dialog>
 </section><section id="costs" class="view"><form><input id="cs-check-amount"><output id="cs-check-result"></output></form>
 <select><option>All</option><option>Tools</option></select></section></main><section id="v-upload"></section><script src="/watch.js"></script>""")
 
@@ -76,6 +79,35 @@ def exercise(browser):
     page.get_by_role("button", name="Refresh this view").click()
     version("fourth")
 
+    # Clearing an ordinary search restores automatic updates without another tap.
+    search = page.locator("#search")
+    search.fill("battery")
+    search.fill("")
+    search.blur()
+    revision = "cleared-search"
+    wake()
+    version(revision)
+
+    # An actual selection continues to protect the view after its search is cleared.
+    page.locator("#category").select_option("tools")
+    search.fill("radio")
+    search.fill("")
+    search.blur()
+    revision = "cleared-catalogue"
+    wake()
+    expect(page.get_by_role("button", name="Refresh this view")).to_be_visible()
+    expect(page.locator("#category")).to_have_value("tools")
+    page.locator("#clear-catalogue").click()
+    version(revision)
+
+    # A button-only company drilldown is meaningful even with untouched input fields.
+    page.get_by_role("button", name="Select company").click()
+    revision = "cleared-company"
+    wake()
+    expect(page.get_by_role("button", name="Refresh this view")).to_be_visible()
+    page.locator("#oh-reset").click()
+    version(revision)
+
     # A tab notified by a separate uploader verifies its own authenticated revision.
     # An invoice already compared on another tab no longer blocks publication.
     page.evaluate("""() => { document.querySelector('#cs-check-amount').value='37';
@@ -98,4 +130,4 @@ if __name__ == "__main__":
         browser = runner.chromium.launch(executable_path=shutil.which("chromium"))
         exercise(browser)
         browser.close()
-        print("PASS: revision, upload, count, filter, print route and cross-tab publication")
+        print("PASS: revision, upload, count, active and cleared filters, print route and cross-tab publication")

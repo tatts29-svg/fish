@@ -52,6 +52,7 @@ import upload_receipt
 import qr_roster
 import qr_work_notes
 import worker_register
+from publication_lock import published_files
 from report_delivery import ReportCache, accepts_gzip, publication_revision
 from mobile_brand import MOBILE_HEAD, MOBILE_FILES, public_asset
 from upload_policy import uploaders, check_workbook, is_mmg, is_mmg_pack
@@ -490,6 +491,7 @@ def _status(role=None):
     st["accepted_kinds"] = list(MMG_DAILY_KINDS if is_mmg(JOB_DIR) else KINDS)
     if is_mmg(JOB_DIR):
         st["uploaders"] = uploaders(JOB_DIR)
+        st["onhire_exports"] = role in ("client", "store", "manager")
         if role in ("manager", "store"):
             st["qr_reports_staff"] = True
             st["sds_label_check"] = os.path.isfile(os.path.join(DATA_DIR, sds_library.LABEL_CHECK_NAME))
@@ -1092,8 +1094,8 @@ class Handler(BaseHTTPRequestHandler):
         role = self._role(cookie=True)
         if not role:
             return
-        if role not in ("manager", "store"):
-            return error(403, "Sign in with a store or manager account to export this report.")
+        if role not in ("client", "manager", "store"):
+            return error(403, "Sign in to the MMG portal to export this report.")
         if not _manager_same_origin(self.headers):
             return error(403, "Open the report from the signed-in portal.")
         if self.headers.get_content_type() != "application/json":
@@ -1119,7 +1121,8 @@ class Handler(BaseHTTPRequestHandler):
         import qr_reports
         from qr_report_pdf import render_pdf
         try:
-            report = qr_reports.staff_onhire(DATA_DIR, target)
+            with published_files(DATA_DIR):
+                report = qr_reports.staff_onhire(DATA_DIR, target, holdings_only=role == "client")
             if report is None:
                 return error(409, "This selection could not be confirmed. Refresh On hire and check the company and holder.")
             pdf = render_pdf(report, job_dir=JOB_DIR)

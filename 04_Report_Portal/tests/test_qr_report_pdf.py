@@ -172,7 +172,7 @@ class ScopedPdfTests(unittest.TestCase):
                         section = section.split(current[i + 1]["item"].encode(), 1)[0]
                     self.assertIn(label, section)
 
-    def test_worker_company_and_return_pdf_show_mmg_asset_reference_first(self):
+    def test_worker_company_and_return_pdf_identify_mmg_tools_by_the_physical_marking(self):
         for kind, list_only in (("person", False), ("company", False), ("company", True)):
             with self.subTest(kind=kind, list_only=list_only):
                 report = projection(1)
@@ -189,8 +189,8 @@ class ScopedPdfTests(unittest.TestCase):
                         label = pdf.index(b"(MMG asset reference)")
                         value = pdf.index(expected, label)
                         self.assertLess(label, value)
-                        self.assertLess(value, pdf.index(b"SiteIQ item"))
-                        self.assertIn(b"ZINI-QA-901", pdf)
+                        self.assertNotIn(b"SiteIQ item", pdf)
+                        self.assertNotIn(b"ZINI-QA-901", pdf)
 
     def test_multipage_repeats_header_and_contains_every_asset(self):
         pdf = self.output(projection(155))

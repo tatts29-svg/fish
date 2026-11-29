@@ -98,13 +98,13 @@ window.MMGOnHireGear = (() => {
     email:'M1.5 3.5h13v9h-13zM2 4l6 4.6L14 4'
   };
   function reportActions(company,worker) {
-    if(!company || worker==='' || !location.protocol.startsWith('http') || !window.MMGOnhireReportActions?.open)return '';
+    if(!company || company==='—' || worker==='' || worker==='—' || STATIC || !mmgDugaldRiver || !/^https?:$/.test(location.protocol) || !window.MMGOnhireReportActions?.open)return '';
     const subject=worker?worker+' · '+company+' · worker report':company+' · company report';
     const buttons=Object.entries(reportIcons).map(([action,path])=>{
       const label=action[0].toUpperCase()+action.slice(1);
       return `<button type="button" data-report-action="${action}" aria-label="${esc(label+' '+subject)}"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${path}"/></svg>${label}</button>`;
     }).join('');
-    return `<div class="oh-report-actions noprint" role="group" aria-label="${esc(subject)}">${buttons}</div>`;
+    return `<div class="oh-report-actions noprint" role="group" data-report-company="${esc(company)}"${worker?' data-report-worker="'+esc(worker)+'"':''} aria-label="${esc(subject)}">${buttons}</div>`;
   }
 
   function holder([name, rows], record, evidence, id) {
@@ -191,20 +191,6 @@ window.MMGOnHireGear = (() => {
     }
     const shiftRecords = new Map((D.hirers || []).map(h => [JSON.stringify([h.co,h.name]), h.shift_evidence]));
     gear.addEventListener('click', event => {
-      const button=event.target.closest('button[data-report-action]');
-      if(button){
-        if(!document.documentElement.hasAttribute('data-staff-onhire-reports'))return;
-        const company=button.closest('[data-company]').dataset.company;
-        const worker=button.closest('[data-holder]')?.dataset.holder;
-        const request={scope:worker?'worker':'company',company,action:button.dataset.reportAction,trigger:button};
-        if(worker){
-          request.worker=worker;
-          // A filter only changes the cards on screen. The report covers the worker’s full holdings.
-          request.items=[...new Set(D.onhire.filter(r=>r.co===company && r.who===worker).map(r=>r.item).filter(Boolean))];
-        }
-        window.MMGOnhireReportActions.open(request);
-        return;
-      }
       const badge = event.target.closest('.oh-shift-badge');
       if (!badge) return;
       const detail = document.getElementById(badge.getAttribute('aria-controls'));
@@ -213,5 +199,18 @@ window.MMGOnHireGear = (() => {
     });
     return {analysis, toggle, render:rows=>render(gear, rows, periods, shiftRecords)};
   }
-  return {mount,shiftLabel};
+  document.addEventListener('click', event => {
+    const button=event.target.closest('button[data-report-action]');
+    const group=button?.closest('.oh-report-actions[data-report-company]');
+    if(!group || !document.documentElement.hasAttribute('data-onhire-exports'))return;
+    const company=group.dataset.reportCompany, worker=group.dataset.reportWorker;
+    const request={scope:worker?'worker':'company',company,action:button.dataset.reportAction,trigger:button};
+    if(worker){
+      request.worker=worker;
+      // Display filters can hide other assets belonging to this same worker and company.
+      request.items=[...new Set(D.onhire.filter(r=>r.co===company && r.who===worker).map(r=>r.item).filter(Boolean))];
+    }
+    window.MMGOnhireReportActions.open(request);
+  });
+  return {mount,shiftLabel,reportActions};
 })();

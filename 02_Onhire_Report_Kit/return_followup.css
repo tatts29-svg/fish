@@ -37,6 +37,7 @@
 .oh-period-compare b{color:var(--tx);font-weight:600}
 .oh-crew-head{color:var(--mu);font-size:.74rem;margin-top:6px}
 .oh-crew-head h5{color:var(--tx);font-size:.9rem;margin:0}
+.oh-worker-row>.oh-report-actions{grid-column:1/-1}
 .oh-worker-row{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(65px,9%) minmax(115px,15%);gap:14px;border-top:1px solid var(--line);padding:7px 0}
 .oh-worker-link{background:transparent;border:0;padding:5px 0;min-height:32px;color:var(--link,var(--ortx));font:inherit;font-weight:650;cursor:pointer;text-align:start}
 .oh-worker-link:hover,.oh-worker-link:focus-visible{text-decoration:underline}

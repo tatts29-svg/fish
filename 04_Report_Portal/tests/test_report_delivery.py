@@ -126,6 +126,7 @@ class ReportDelivery(unittest.TestCase):
         self.assertEqual(json.loads(self.get(path, cookie)[1]), {"revision": None})
         self.path.write_bytes(b'<html><head></head><body>First</body></html>')
         _, html = self.get("/", cookie)
+        self.assertIn(b'<meta name="mmg-onhire-exports" content="enabled">', html)
         version = re.search(rb'<meta name="mmg-report-version" content="([^"]+)">', html)[1].decode()
         with patch.object(server.Handler, "_published_report", side_effect=AssertionError("expensive path")):
             for auth in (self.auth, cookie):
@@ -145,6 +146,7 @@ class ReportDelivery(unittest.TestCase):
         self.assertIn(updated["revision"].encode(), self.get("/", cookie)[1])
         (job / "JOB.txt").write_text("customer: Another site\n")
         self.assertEqual(self.get(path, cookie)[0].status, 404)
+        self.assertNotIn(b'mmg-onhire-exports', self.get("/", cookie)[1])
 
     def test_content_coding_is_lazy_concurrent_and_falls_back_to_gzip(self):
         with patch.object(report_delivery, "brotli", None):

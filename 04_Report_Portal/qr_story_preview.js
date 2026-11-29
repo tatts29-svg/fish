@@ -94,10 +94,10 @@
     const copy = node("div","sp-gear-copy");
     copy.append(node("p","sp-kicker","On your card"),node("h2","sp-feature-title",name));
     const ref = asset.mmg_barcode || (!asset.mmg_owned && asset.item);
-    if (ref) {
+    if (ref || asset.mmg_owned) {
       const label = node("p","sp-asset-ref");
-      label.append(node("span","sp-ref-label",asset.mmg_barcode ? "MMG asset reference " : "Asset "),
-        node("strong","sp-ref-value",ref));
+      label.append(node("span","sp-ref-label",asset.mmg_owned || asset.mmg_barcode ? "MMG asset reference " : "Asset "),
+        node("strong","sp-ref-value",ref || "Not recorded"));
       copy.append(label);
       art?.querySelector("button")?.addEventListener("click",()=>{
         const stage=document.querySelector("#product-photo-dialog[open] .product-photo-stage");
@@ -106,7 +106,7 @@
         // another asset opens, so its reference can never survive the selection.
         const plate=label.cloneNode(true);
         plate.classList.add("sp-photo-reference");
-        if (window.isSecureContext && navigator.clipboard?.writeText) {
+        if (ref && window.isSecureContext && navigator.clipboard?.writeText) {
           const copyButton=node("button","sp-copy-reference","Copy reference");
           copyButton.type="button";
           copyButton.addEventListener("click",async ()=>{

@@ -65,6 +65,20 @@ class ScopedReports(unittest.TestCase):
             for key in ("schedule_register", "STAFF-PROFORMA", "STAFF-STOCK-SOURCE"):
                 self.assertNotIn(key, packed)
 
+    def test_legacy_mmg_item_copies_never_become_physical_markings(self):
+        mine = self.facts['hires'][0]
+        mine.update(item='ZINI-EXAMPLE-007', source_owner='MMG', mmg_barcode='ZINI-EXAMPLE-007')
+        self.facts['hires'].append(dict(mine, item='ZINI-EXAMPLE-008', mmg_barcode='ZINI-OTHER'))
+        self.facts['hires'].append(dict(mine, item='COATES-123', source_owner='Coates', mmg_owned=True, mmg_barcode='SD777/001'))
+        self.save()
+        report = qr.personal(self.dir, self.person['barcode'])
+        assets = {a['item']:a for group in report['hires'] for a in group['items']}
+        for key in ('ZINI-EXAMPLE-007','ZINI-EXAMPLE-008'):
+            self.assertTrue(assets[key]['mmg_owned'])
+            self.assertNotIn('mmg_barcode', assets[key])
+        self.assertNotIn('mmg_owned', assets['COATES-123'])
+        self.assertNotIn('mmg_barcode', assets['COATES-123'])
+
     def test_mmg_asset_labels_follow_personal_and_company_scope(self):
         company_id = qr.companies(self.dir)['companies'][0]['id']
         original_revision = qr.company(self.dir, company_id)['return_list_revision']

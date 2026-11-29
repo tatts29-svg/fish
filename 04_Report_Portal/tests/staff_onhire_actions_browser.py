@@ -46,6 +46,10 @@ document.addEventListener("click",e=>{if(e.target.closest('a[href^="mailto:"]'))
         if outcome == "hold":
             pending.append(request)
             return
+        if outcome == "offline":
+            return request.abort("internetdisconnected")
+        if outcome in (401, 403, 503):
+            return request.fulfill(status=outcome, json={})
         if outcome == "login":
             return request.fulfill(content_type="text/html", body="<p>Please sign in</p>")
         if outcome == "changed":
@@ -95,10 +99,29 @@ document.addEventListener("click",e=>{if(e.target.closest('a[href^="mailto:"]'))
                                               "digest": hashlib.sha256(pdf).hexdigest()}
     dialog.locator("[data-report-close]").click()
 
-    for outcome, message in (("changed", "Gear records have changed"), ("login", "Sign in again")):
+    for outcome in ("offline", 503):
+        attempts = len(requests)
+        page.evaluate("window.shared = null")
+        choose("email")
+        expect(dialog.get_by_role("alert")).to_be_visible()
+        retry = dialog.get_by_role("button", name="Retry", exact=True)
+        expect(retry).to_be_visible()
+        outcome = "ok"
+        retry.evaluate("(button)=>{button.click();button.click()}")
+        expect(dialog.locator("[data-report-share]")).to_be_visible()
+        expect(dialog).to_have_count(1)
+        assert requests[attempts:] == [{"scope": "worker", "company": "A Ltd",
+                                        "worker": "Alex Smith", "items": ["A-1"]}] * 2
+        assert page.evaluate("window.shared") is None
+        dialog.locator("[data-report-close]").click()
+        expect(trigger).to_be_focused()
+
+    for outcome, message in (("changed", "Gear records have changed"), ("login", "Sign in again"),
+                             (401, "Sign in"), (403, "Sign in")):
         choose("save")
         expect(dialog.get_by_role("alert")).to_contain_text(message)
         expect(dialog.locator("[data-report-save]")).to_have_count(0)
+        expect(dialog.locator("[data-report-retry]")).to_have_count(0)
         dialog.locator("[data-report-close]").click()
 
     # Closing a slow worker request must never surface a download for the next person.

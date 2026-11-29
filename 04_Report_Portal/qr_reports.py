@@ -12,7 +12,7 @@ from pathlib import Path
 # The standalone report builder and the portal use the same shift and coverage rules.
 sys.path.append(os.environ.get('KIT_CODE') or str(Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit'))
 from rental_return_patterns import summarise as return_patterns, valid_due_date
-from mmg_asset_barcodes import is_mmg
+from mmg_asset_barcodes import is_mmg, physical_reference
 from onhire_record import AGE_FIELDS, age_fields, display_name_order, unconfirmed_name
 
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
@@ -111,10 +111,12 @@ def companies(data_dir):
 
 def _asset_id(row):
     fields = {'item': row['item']}
-    if is_mmg(row.get('source_owner')) or row.get('mmg_owned') is True:
+    owner = row.get('source_owner')
+    if is_mmg(owner) or (not owner and row.get('mmg_owned') is True):
         fields['mmg_owned'] = True
-        if row.get('mmg_barcode'):
-            fields['mmg_barcode'] = row['mmg_barcode']
+        mark = physical_reference(row['item'], row.get('mmg_barcode'))
+        if mark:
+            fields['mmg_barcode'] = mark
     return fields
 
 
@@ -779,7 +781,20 @@ class AmbiguousOnHireHolder(ValueError):
     """The current holdings do not identify a single worker at this company."""
 
 
-def staff_onhire(data_dir, selection):
+def _onhire_list(data, selection, records, profiles):
+    """Only current holdings already visible on the signed-in site dashboard."""
+    company_name = selection['company']
+    company_list = selection['scope'] == 'company'
+    asat = data.get('rental_pulled_at') or data['asat']
+    assigned = _assigned_holders(records['hires'], profiles)
+    hires = _hires(records['hires'], asat, assigned)
+    shifts = _crew_shifts(data, records, profiles, assigned)
+    return dict(kind='company' if company_list else 'person', name=company_name if company_list else selection['worker'],
+                company=company_name, asat=asat, holdings_only=True, hire_count=len(records['hires']),
+                return_groups=_return_groups(hires, assigned, shifts), return_instruction=_return_instruction(data))
+
+
+def staff_onhire(data_dir, selection, *, holdings_only=False):
     """Resolve a staff selection against the current rental register, independently of badge entry."""
     from build_onhire_workbook import person_name
 
@@ -789,6 +804,9 @@ def staff_onhire(data_dir, selection):
     if not current or unconfirmed_name(name):
         return None
     if selection['scope'] == 'company':
+        if holdings_only:
+            records = {key: [r for r in data[key] if r['company'] == name] for key in SOURCES}
+            return _onhire_list(data, selection, records, _record_profiles(records))
         company_id = _company_id(data['schedule'], name)
         result = company(data_dir, company_id)
         return result if result and result['hire_count'] else None
@@ -854,6 +872,8 @@ def staff_onhire(data_dir, selection):
         records = {k: [r for r in rows if _named_profile(r, profiles) == holder] for k, rows in company_rows.items()}
     if {r['item'] for r in records['hires']} != {r['item'] for r in held}:
         return None
+    if holdings_only:
+        return _onhire_list(data, selection, records, profiles)
     pairs = {(r['hirer'], r['employer']) for rows in records.values() for r in rows}
     employers = {e for _, e in pairs}
     result = _personal_report(data_dir, data, who, registry, records, pairs, employers)

@@ -135,35 +135,52 @@
     document.body.append(dialog);
     dialog.showModal();
     close.focus();
-    try {
-      const payload = scope === "worker" ? {scope,company,worker,items} : {scope,company};
-      const response = await fetch("/staff/onhire/report.pdf",{
-        method:"POST",headers:{"Content-Type":"application/json","X-Portal":"1"},
-        credentials:"same-origin",cache:"no-store",signal:session.request.signal,body:JSON.stringify(payload)
-      });
-      if (!response.ok) {
-        const details = await response.json().catch(() => ({}));
-        const fallback = response.status === 401 || response.status === 403
-          ? "Sign in to the staff portal again to open this report." : "The report could not be prepared. Try again.";
-        throw new Error(typeof details.error === "string" ? details.error : fallback);
-      }
-      const blob = await response.blob();
-      if (await blob.slice(0,5).text() !== "%PDF-") throw new Error("The PDF could not be opened. Sign in again and retry.");
-      if (active !== session) return;
-      session.file = {blob,url:URL.createObjectURL(blob),name:filename(response,subject)};
-      if (action === "email") emailFile(session,actions,status,title);
-      else if (action === "print") printFile(session,actions,status);
-      else {
-        save(session.file);
-        status.textContent = "PDF ready. Check your browser’s downloads or save menu.";
-        control(actions,"Save PDF again","save",() => save(session.file));
-      }
-    } catch (err) {
-      if (active === session && err.name !== "AbortError") {
-        status.textContent = err instanceof TypeError ? "Could not reach the portal. Check your connection and retry." : err.message;
-        status.setAttribute("role","alert");
+    const body = JSON.stringify(scope === "worker" ? {scope,company,worker,items} : {scope,company});
+    let preparing = false;
+    async function prepare() {
+      if (active !== session || preparing) return;
+      preparing = true;
+      actions.replaceChildren();
+      status.setAttribute("role","status");
+      status.textContent = "Preparing PDF…";
+      let retryable = false;
+      try {
+        // A connection may fail while receiving the response body as well as before its headers.
+        retryable = true;
+        const response = await fetch("/staff/onhire/report.pdf",{
+          method:"POST",headers:{"Content-Type":"application/json","X-Portal":"1"},
+          credentials:"same-origin",cache:"no-store",signal:session.request.signal,body
+        });
+        if (!response.ok) {
+          retryable = response.status >= 500 || response.status === 408 || response.status === 429;
+          const details = await response.json().catch(() => ({}));
+          const fallback = response.status === 401 || response.status === 403
+            ? "Sign in to the site portal again to open this report." : "The report could not be prepared.";
+          throw new Error(typeof details.error === "string" ? details.error : fallback);
+        }
+        const blob = await response.blob();
+        retryable = false;
+        if (await blob.slice(0,5).text() !== "%PDF-") throw new Error("The PDF could not be opened. Sign in again and retry.");
+        if (active !== session) return;
+        session.file = {blob,url:URL.createObjectURL(blob),name:filename(response,subject)};
+        if (action === "email") emailFile(session,actions,status,title);
+        else if (action === "print") printFile(session,actions,status);
+        else {
+          save(session.file);
+          status.textContent = "PDF ready. Check your browser’s downloads or save menu.";
+          control(actions,"Save PDF again","save",() => save(session.file));
+        }
+      } catch (err) {
+        if (active === session && err.name !== "AbortError") {
+          status.textContent = err instanceof TypeError ? "Could not reach the portal. Check your connection and retry." : err.message;
+          status.setAttribute("role","alert");
+          if (retryable) control(actions,"Retry","retry",() => {close.focus(); prepare();},true);
+        }
+      } finally {
+        preparing = false;
       }
     }
+    await prepare();
   }
 
   window.addEventListener("pagehide",() => dispose(false));

@@ -114,7 +114,7 @@ window.MMGReturnFollowup = (() => {
     }
     function workerRow(row, company) {
       const key = JSON.stringify([company, row.name]);
-      return `<div class="oh-worker-row"><div class="oh-party"><button type="button" class="oh-worker-link" data-hire-holder="${esc(key)}" aria-label="${esc('View assets held by '+row.name)}">${esc(row.name)}</button>${badge(row)}${historyCompare(row.fact)}${row.check?`<small>${plural(row.carried,'asset')} from a previous shift</small>`:''}</div><div class="oh-quantity"><b>${fmt(row.count)}</b><small>on hire now</small></div>${rate(row)}</div>`;
+      return `<div class="oh-worker-row"><div class="oh-party"><button type="button" class="oh-worker-link" data-hire-holder="${esc(key)}" aria-label="${esc('View assets held by '+row.name)}">${esc(row.name)}</button>${badge(row)}${historyCompare(row.fact)}${row.check?`<small>${plural(row.carried,'asset')} from a previous shift</small>`:''}</div><div class="oh-quantity"><b>${fmt(row.count)}</b><small>on hire now</small></div>${rate(row)}${window.MMGOnHireGear?.reportActions(company,row.name)||''}</div>`;
     }
     function render(rows, company) {
       selection = rows; selectedCompany = company;
@@ -147,6 +147,7 @@ window.MMGReturnFollowup = (() => {
         return `<details class="oh-co-group" data-company="${esc(co)}"${open.has(co)||(company && co === company)?' open':''}>
           <summary><span class="oh-disclose" aria-hidden="true"></span><span class="oh-party"><strong>${esc(co || 'Company unrecorded')}</strong>${badge(group)}<small>${plural(people.length,'recorded holder')}${group.age >= 0?' · Oldest issue '+(group.age?plural(group.age,'day')+' ago':'today'):''}${group.check?' · '+plural(group.carried,'asset')+' from a previous shift':''}</small></span><span class="oh-quantity"><b>${fmt(group.count)}</b><small>on hire now</small></span>${rate(group)}</summary>
           <div class="oh-company-body"><div class="oh-co-evidence"><div><b>${esc(measures[measure()])}</b>${historyCompare(group.fact)}</div>${co?`<button type="button" class="btn ghost" data-hire-company="${esc(co)}">View company assets</button>`:''}</div>
+          ${window.MMGOnHireGear?.reportActions(co)||''}
           ${coverage ? `<small class="oh-coverage">Earlier records · ${coverage}</small>` : ''}
           <div class="oh-crew-head"><h5>Workers with gear</h5><span>${esc(measures[measure()])}</span></div>
           ${people.map(person => workerRow(person,co)).join('')}${unknown?`<p>${plural(unknown,'asset')} with no holder recorded.</p>`:''}</div>

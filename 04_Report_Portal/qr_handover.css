@@ -32,7 +32,7 @@
   border-radius:.32rem; color:var(--on-3); font-size:.76rem; font-weight:650; line-height:1.4; }
 .mmg-asset-numbers {display:block;overflow-wrap:anywhere}
 .mmg-asset-numbers>strong,.mmg-asset-numbers>small {display:block}
-.mmg-asset-numbers>small {margin-top:.12rem;font-weight:400}
+.mmg-asset-numbers>small {margin-bottom:.08rem;font-weight:400}
 #report .holding-assets td.has-mmg-barcode::before {content:none}
 @media screen {
   #report .final-return-window { margin:.4rem 0 .6rem; padding:.2rem .6rem; }

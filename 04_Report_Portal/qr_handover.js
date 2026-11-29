@@ -86,8 +86,7 @@
   function assetNumbers(asset) {
     if (!asset.mmg_owned && !asset.mmg_barcode) return null;
     const numbers = node("span","mmg-asset-numbers");
-    numbers.append(node("strong","","MMG asset reference " + (asset.mmg_barcode || "not recorded")));
-    if (asset.item) numbers.append(node("small","","SiteIQ item " + asset.item));
+    numbers.append(node("small","","MMG asset reference "), node("strong","",asset.mmg_barcode || "Not recorded"));
     return numbers;
   }
 

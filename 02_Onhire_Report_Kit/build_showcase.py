@@ -721,7 +721,9 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
         "onhire": onhire_rows,
         # every item in the store, so any item number or barcode can be searched
         "assets": [{"i": kit._s(r.get("ITEM_NUMBER")), "b": kit._s(r.get("ITEM_BARCODE")), "dk": dkey(r),
-                    "status": kit._s(r.get("ITEM_STATUS"))} for r in rental],
+                    "status": kit._s(r.get("ITEM_STATUS")),
+                    **({"mmg_owned": True} if barcode_site and mmg_asset_barcodes.is_mmg(r.get("OWNER")) else {})}
+                   for r in rental],
         "draws": draws,
         "tools": {k: {"name": dname.get(k, k), "available": available[k], "site": kinds_fleet[k], "on": kinds_on[k], "best": best.get(k), "pic": dpic.get(k), "var": dvar.get(k),
                       "own": "Coates" if True in down.get(k, {True}) else other_owner, "tag": tag_of.get(k)}
@@ -764,7 +766,7 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
             if previous.get("project") == "MMG Dugald River Mine" and previous.get("schedule") == ref["schedule"]:
                 prior_movements = previous.get("shift_movement_archive")
                 prior_assets = previous.get("stock_issue_archive")
-                prior_barcodes = previous.get("mmg_asset_barcode_observations", [])
+                prior_barcodes = mmg_asset_barcodes.prior_observations(previous)
         if barcode_site:
             transaction_rows = ()
             if p_trans and tref.get("schedule") == ref["schedule"] and mmg_asset_barcodes.matching_project(tref, "project"):
@@ -876,11 +878,16 @@ def write_onhire(data, folder):
             return age_fields(None, None, None)
         return age_fields(issued, _time(row.get("time")), pull)
     barcodes = data.get("mmg_asset_barcodes") or {}
-    def mmg_barcode(row):
-        return barcodes.get(row["item"]) if row["own"] == "MMG" else None
-    show_sd = "mmg_asset_barcodes" in data and any(row["own"] == "MMG" for row in rows)
-    id_columns = ["MMG asset reference", "SiteIQ item number"] if show_sd else ["Item number"]
-    cols = ["Company", "Person", *id_columns, "Description", "Owner", "Date of hire", "Time of hire", "Days on hire", "Test tag"]
+    mmg_report = "mmg_asset_barcodes" in data or data["job"].get("schedule") == shut_costs.MMG_SCHEDULE
+    mmg_holdings = mmg_report and any(mmg_asset_barcodes.is_mmg(row["own"]) for row in rows)
+
+    def asset_number(row):
+        if mmg_report and mmg_asset_barcodes.is_mmg(row["own"]):
+            return mmg_asset_barcodes.physical_reference(row["item"], barcodes.get(row["item"])) or "Marking not recorded"
+        return row["item"]
+
+    id_heading = "Asset number" if mmg_holdings else "Item number"
+    cols = ["Company", "Person", id_heading, "Description", "Owner", "Date of hire", "Time of hire", "Days on hire", "Test tag"]
     for c in range(1, len(cols) + 1):
         ws.cell(1, c).fill = slate
         ws.cell(2, c).fill = orange
@@ -910,12 +917,10 @@ def write_onhire(data, folder):
     for i, r in enumerate(rows, 6):
         age = asset_age(r)
         age_value = age["on_hire_days"] if age["on_hire_days"] is not None else age["hire_age_label"]
-        ids = (mmg_barcode(r), r["item"]) if show_sd else (r["item"],)
-        for j, v in enumerate((r["co"], r["who"], *ids, r["desc"], r["own"], r["date"], r["time"], age_value, tagword(r)), 1):
+        for j, v in enumerate((r["co"], r["who"], asset_number(r), r["desc"], r["own"], r["date"], r["time"], age_value, tagword(r)), 1):
             ws.cell(i, j, v).font = F()
         ws.cell(i, cols.index("Days on hire") + 1).number_format = '[=0]"Under 1 day";[=1]0" day";0" days";@'
-    id_widths = (23, 24) if show_sd else (24,)
-    for col, width in enumerate((22, 24, *id_widths, 48, 12, 14, 13, 18, 20), 1):
+    for col, width in enumerate((22, 24, 24, 48, 12, 14, 13, 18, 20), 1):
         ws.column_dimensions[get_column_letter(col)].width = width
     ws.freeze_panes = "A6"
     ws.auto_filter.ref = "A5:{}{}".format(get_column_letter(len(cols)), max(6, 5 + len(rows)))
@@ -947,29 +952,22 @@ def write_onhire(data, folder):
     wb.properties.description = "Designed and built by Andrew Fisher. (c) 2026 Andrew Fisher. All rights reserved."
     wb.save(os.path.join(folder, "onhire.xlsx"))
     esc = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;")
-    def printed_asset(row):
-        barcode = mmg_barcode(row)
-        if barcode:
-            return f"<strong>MMG asset reference {esc(barcode)}</strong><br><small>SiteIQ item {esc(row['item'])}</small>"
-        if show_sd and row["own"] == "MMG":
-            return f"MMG asset reference not recorded<br><small>SiteIQ item {esc(row['item'])}</small>"
-        return esc(row["item"])
     if handback:
         body = '<section class="handback"><h2>Final-shift handback</h2>' + "".join(
             f"<p>{esc(line)}</p>" for line in handback) + "</section>"
     else:
         body = f"<p><b>{esc(final_hours)}</b></p>" if final_hours else ""
-    if show_sd:
-        body += "<p>Match the MMG asset reference to the barcode or engraving on the tool.</p>"
+    if mmg_holdings:
+        body += "<p>For MMG gear, match the asset number to the barcode or engraving on the tool.</p>"
     for co, rs in by.items():
-        body += "<h2>{} <span>{} on hire</span></h2><table><tr><th>Person</th><th>Description</th><th>{}</th><th>Owner</th><th>Date of hire</th><th>Time</th><th>Days on hire</th><th>Test tag</th></tr>".format(esc(co), len(rs), "Asset ID" if show_sd else "Item number")
-        body += "".join("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(esc(r["who"]), esc(r["desc"]), printed_asset(r), esc(r["own"]), r["date"], r["time"], esc(asset_age(r)["hire_age_label"]), esc(tagword(r))) for r in rs) + "</table>"
+        body += "<h2>{} <span>{} on hire</span></h2><table><tr><th>Person</th><th>Description</th><th>{}</th><th>Owner</th><th>Date of hire</th><th>Time</th><th>Days on hire</th><th>Test tag</th></tr>".format(esc(co), len(rs), id_heading)
+        body += "".join("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(esc(r["who"]), esc(r["desc"]), esc(asset_number(r)), esc(r["own"]), r["date"], r["time"], esc(asset_age(r)["hire_age_label"]), esc(tagword(r))) for r in rs) + "</table>"
     page = ("<!doctype html><html lang=\"en-AU\"><meta charset=\"utf-8\"><title>On-hire report</title><style>"
             "@page{size:A4;margin:14mm}body{font-family:Inter,Arial,sans-serif;color:#1B2028;font-size:10.5px}"
             ".top{background:#2A313C;color:#fff;padding:14px 18px;border-bottom:4px solid #F26222}.top b{color:#F26222;letter-spacing:.18em}"
             "h1{font-size:20px;margin:6px 0 2px}.sub{color:#cfd6df;font-size:11px}h2{font-size:14px;margin:18px 0 6px;border-bottom:2px solid #F26222;padding-bottom:3px}"
             "h2 span{font-weight:400;color:#5A6270;font-size:11px;margin-left:8px}table{width:100%;border-collapse:collapse;break-inside:auto}"
-            "th{text-align:left;background:#F4F5F7;padding:5px 6px;font-size:9.5px;text-transform:uppercase;letter-spacing:.05em}td{padding:5px 6px;border-bottom:1px solid #E3E6EA}"
+            "th{text-align:left;background:#F4F5F7;padding:5px 6px;font-size:9.5px;text-transform:uppercase;letter-spacing:.05em}td{padding:5px 6px;border-bottom:1px solid #E3E6EA}td:nth-child(3){font-weight:700;font-variant-numeric:tabular-nums}"
             ".handback{border-left:3px solid #F26222;padding:7px 12px;margin:10px 0;break-inside:avoid}.handback h2{margin:0 0 5px;border:0}.handback p{margin:3px 0}"
             "tr{break-inside:avoid}.ft{margin-top:18px;color:#5A6270;font-size:9.5px}</style>"
             "<div class=\"top\"><b>COATES</b><h1>@T · On-hire report</h1><div class=\"sub\">@N items on hire to @C companies · SiteIQ pull @A</div></div>@B"

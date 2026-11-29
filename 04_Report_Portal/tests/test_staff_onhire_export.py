@@ -21,10 +21,9 @@ class StaffOnhireExport(PortalHTTPCase):
         return self.request('POST', self.endpoint, user, json.dumps(self.target if body is None else body).encode(),
                             self.headers if headers is None else headers)
 
-    def test_only_authorized_staff_can_render_a_selected_report(self):
+    def test_dashboard_roles_and_scope_are_checked_before_rendering(self):
         with patch.object(qr_reports, 'staff_onhire', return_value={'name':'Alex "Smith" / QLD'}) as project, \
              patch('qr_report_pdf.render_pdf', return_value=b'%PDF-scoped') as render:
-            self.assertEqual(self.post(user='client')[0], 403)
             self.assertEqual(self.post(user=None)[0], 401)
             self.assertEqual(self.post(headers=dict(self.headers, Origin='https://example.test'))[0], 403)
             self.assertEqual(self.post(body=dict(self.target, items=[]))[0], 400)
@@ -32,16 +31,19 @@ class StaffOnhireExport(PortalHTTPCase):
             self.assertEqual(self.post(body=dict(self.target, badge='worker-badge'))[0], 400)
             self.assertEqual(self.request('GET', self.endpoint, 'testmanager')[0], 404)
             project.assert_not_called()
+            self.assertEqual(self.post(user='client')[0], 200)
+            project.assert_called_once_with(str(self.root), self.target, holdings_only=True)
             self.assertEqual(self.post(user='store')[0], 200)
+            project.assert_called_with(str(self.root), self.target, holdings_only=False)
             code, headers, data = self.post()
             self.assertEqual((code, headers['Content-Type'], data), (200, 'application/pdf', b'%PDF-scoped'))
             self.assertEqual(headers['Content-Disposition'], 'attachment; filename="mmg-worker-Alex-Smith-QLD-report.pdf"')
             self.assertEqual(headers['Cache-Control'], 'no-store')
             self.assertEqual(project.call_args.args[1], self.target)
-            self.assertEqual(render.call_count, 2)
+            self.assertEqual(render.call_count, 3)
             project.return_value = None
             self.assertEqual(self.post()[0], 409)
-            self.assertEqual(render.call_count, 2)
+            self.assertEqual(render.call_count, 3)
 
     def test_download_contains_only_the_requested_company_or_workers_records(self):
         sample = test_qr_reports.ScopedReports()
@@ -61,6 +63,33 @@ class StaffOnhireExport(PortalHTTPCase):
             self.assertNotIn(b'00-aA', response[2])
         self.assertIn(b'OTHER-PRIVATE', company[2])
         self.assertNotIn(b'OTHER-PRIVATE', person[2])
+
+    def test_client_exports_only_current_gear_for_the_selected_subject(self):
+        sample = test_qr_reports.ScopedReports()
+        sample.setUp()
+        self.addCleanup(sample.doCleanups)
+        row = sample.facts['hires'][0]
+        row.update(item='ZINI-TEST-801', mmg_barcode='SD-801', source_owner='MMG')
+        sample.save()
+        for filename in ('qr-identities.json', 'qr-report-data.json'):
+            (self.root / filename).write_bytes((sample.dir / filename).read_bytes())
+        target = dict(self.target, items=['ZINI-TEST-801'])
+        with patch.object(rl_config, 'pageCompression', 0):
+            company = self.post(user='client', body={'scope':'company', 'company':'A Ltd'})
+            worker = self.post(user='client', body=target)
+        for response in (company, worker):
+            self.assertEqual(response[0], 200)
+            self.assertTrue(response[2].startswith(b'%PDF-'))
+            self.assertIn(b'SD-801', response[2])
+            for excluded in (b'ZINI-TEST-801', b'B-CONFIDENTIAL', b'00-aA', b'Gloves'):
+                self.assertNotIn(excluded, response[2])
+        self.assertIn(b'OTHER-PRIVATE', company[2])
+        self.assertNotIn(b'OTHER-PRIVATE', worker[2])
+        self.assertEqual(self.post(user='client',body=dict(target,items=['OTHER-PRIVATE']))[0], 409)
+        code, _, status = self.request('GET', '/upload/status', 'client')
+        self.assertEqual(code, 200)
+        self.assertTrue(json.loads(status)['onhire_exports'])
+        self.assertFalse(json.loads(status).get('qr_reports_staff', False))
 
     def test_manager_only_private_asset_reference_import_is_idempotent_and_has_no_public_download(self):
         import server

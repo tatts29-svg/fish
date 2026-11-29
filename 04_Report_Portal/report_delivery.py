@@ -174,7 +174,7 @@ class ReportCache:
                             html = upload_receipt.STAMP.sub(b"", html, count=1)
                             html = _report_masthead(web_report_html(html), logo, receipt)
                             meta = f'<meta name="mmg-report-version" content="{report_version(stat)}">'.encode()
-                            html = html.replace(b"</head>", meta + b"</head>", 1)
+                            html = html.replace(b"</head>", meta + b'<meta name="mmg-onhire-exports" content="enabled"></head>', 1)
                         self.report = WebReport(html)
                         self.version = version
                     return self.report

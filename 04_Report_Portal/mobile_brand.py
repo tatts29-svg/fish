@@ -81,14 +81,20 @@ def public_asset(directory, filename):
 # Previously generated MMG reports inserted an older iOS title/icon with JS.
 # Suppress that one legacy insertion after supplying the tags in <head>, so
 # authentication and the on-disk standalone report remain unaffected.
-_LEGACY_INSERT = re.compile(
-    rb"""(?m)^[ \t]*document\.head\.insertAdjacentHTML\('beforeend','<link rel="manifest" href="/manifest\.webmanifest">[^'\r\n]*'\);[ \t]*$"""
-)
+_LEGACY_PREFIX = b"""document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="/manifest.webmanifest">"""
+_LEGACY_INSERT = re.compile(rb"(?m)^[ \t]*" + re.escape(_LEGACY_PREFIX) + rb"[^'\r\n]*'\);[ \t]*$")
 
 
 def web_report_html(source):
     """Attach the installed-app identity to the web edition at its first paint."""
-    source = _LEGACY_INSERT.sub(b"", source, count=1)
+    # A literal search skips the megabytes of stock data on modern reports.
+    # Legacy builds still need the full line check to preserve unrelated script.
+    first = source.find(_LEGACY_PREFIX)
+    if first >= 0:
+        start = source.rfind(b"\n", 0, first) + 1
+        match = _LEGACY_INSERT.search(source, start)
+        if match:
+            source = source[:match.start()] + source[match.end():]
     source = source.replace(b"Add MMG Tool Store to your home screen", b"Add MyGear HQ and MMG to your home screen", 1)
     head_end = source.find(b"</head>")
     title = b'<meta name="apple-mobile-web-app-title" content="MyGear HQ'

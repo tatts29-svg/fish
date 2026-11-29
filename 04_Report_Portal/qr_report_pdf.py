@@ -197,6 +197,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     if kind not in {"company", "person"} or not name:
         raise ValueError("A selected company or person is required.")
     company_report = kind == "company"
+    holdings_only = report.get("holdings_only") is True
     if returns_only and not company_report:
         raise ValueError("A company is required for a crew return list.")
     wash = PALE
@@ -216,7 +217,9 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
 
     out = BytesIO()
     title = "Company on-hire report" if company_report else "Personal tool store report"
-    if returns_only:
+    if holdings_only:
+        title = "Company on-hire list" if company_report else "Worker on-hire list"
+    elif returns_only:
         title = "End-of-shift return list"
     doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN,
                             topMargin=85, bottomMargin=59, title=f"{name} | {title}",
@@ -334,10 +337,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         barcode = text(asset.get("mmg_barcode"))
         if not barcode and not asset.get("mmg_owned"):
             return item
-        numbers = [para("MMG asset reference", 7.5), para(barcode or "Not recorded", 9.2, bold)]
-        if asset.get("item"):
-            numbers.append(para("SiteIQ item " + item, 7.5, colour=MUTED))
-        return numbers
+        return [para("MMG asset reference", 7.5), para(barcode or "Not recorded", 9.2, bold)]
 
     def table(headers, rows, weights, *, group_label=None):
         widths = [w * CONTENT for w in weights]
@@ -381,7 +381,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             table(("Equipment", "Asset number", "Issued (AEST)", "Time on hire"),
                   rows, (.36, .23, .25, .16), group_label=label)
 
-    if returns_only:
+    if returns_only or holdings_only:
         flow.extend(final_notes)
         groups = report["return_groups"]
         total = sum(len(group["items"]) for group in groups)

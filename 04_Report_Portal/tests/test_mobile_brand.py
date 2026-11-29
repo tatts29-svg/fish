@@ -59,6 +59,13 @@ class MobileIdentity(PortalHTTPCase):
             for path in ("/install", "/manifest.webmanifest", "/mobile/icon-180.png", "/favicon.ico"):
                 self.assertEqual(self.request("GET", path)[0], 404)
 
+    def test_only_first_independent_legacy_script_is_removed(self):
+        markup = b"""document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="/manifest.webmanifest">');"""
+        modern = markup.replace(b'/manifest.webmanifest"', b'/manifest.webmanifest?v=1"')
+        same_line = b"if (enabled) " + markup
+        source = b"\n".join([modern, same_line, b"  " + markup, b"  " + markup])
+        self.assertEqual(mobile.web_report_html(source), b"\n".join([modern, same_line, b"", b"  " + markup]))
+
     def test_upgrade_prebuilt_reports_without_rebuilding_stock(self):
         legacy = b"""<html><head></head><body>
 <a href="/install">Add MMG Tool Store to your home screen</a>

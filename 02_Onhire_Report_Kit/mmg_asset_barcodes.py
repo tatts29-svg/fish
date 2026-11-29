@@ -29,14 +29,34 @@ def matching_project(reference, field):
     return field not in reference or text(reference[field]).casefold() == 'mmg dugald river mine'
 
 
-def observation(kind, item, barcode, owner):
-    """Use a distinct literal tag from an asset barcode field; never derive one from the item or SKU."""
+def physical_reference(item, barcode):
+    """Preserve the literal equipment marking, including slashes and leading zeros."""
     item, barcode = text(item), text(barcode)
     if (barcode.casefold() == item.casefold() or barcode.upper().startswith('ZINI')
             or not ASSET_TAG.fullmatch(barcode) or not any(c.isdigit() for c in barcode)
             or not barcode.strip('0')):
         return None
-    return kind, item, barcode, text(owner)
+    return barcode
+
+
+def observation(kind, item, barcode, owner):
+    barcode = physical_reference(item, barcode)
+    return (kind, text(item), barcode, text(owner)) if barcode else None
+
+
+def prior_observations(previous):
+    """Older private snapshots can carry verified physical references on individual rental facts."""
+    if 'mmg_asset_barcode_observations' in previous:
+        return previous['mmg_asset_barcode_observations']
+    prior = set()
+    for group in ('hires', 'movements'):
+        for row in previous.get(group, ()):
+            owner = row.get('source_owner')
+            if is_mmg(owner) and row.get('item'):
+                pair = observation('tool', row['item'], row.get('mmg_barcode'), owner)
+                if pair:
+                    prior.add(pair)
+    return prior
 
 
 def seed_entries(payload, *, merging=False):

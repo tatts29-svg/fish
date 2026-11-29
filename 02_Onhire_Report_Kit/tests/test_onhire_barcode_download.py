@@ -7,37 +7,46 @@ from openpyxl import load_workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_showcase import write_onhire
+from shut_costs import MMG_SCHEDULE
 
 
 class OnHireDownload(unittest.TestCase):
-    def test_print_and_excel_show_the_verified_mmg_barcode_and_preserve_the_item_number(self):
+    def test_physical_markings_and_coates_numbers_in_mixed_gear_exports(self):
         base = dict(co='Example', who='A worker', desc='Radio', own='MMG', date='', time='')
-        data = dict(job={'title': 'MMG Dugald River'}, asat='29 Nov 2026 07:40',
-                    mmg_asset_barcodes={'ZINI-01': 'QA8801/092'},
-                    onhire=[dict(base, item='ZINI-01'), dict(base, item='ZINI-02')])
+        data = dict(job={'title': 'MMG Dugald River', 'schedule': MMG_SCHEDULE}, asat='29 Nov 2026 07:40',
+                    mmg_asset_barcodes={'ZINI-01': 'QA8801/092', 'ZINI-03': 'ZINI-03', 'X-01': 'QA999/1'},
+                    onhire=[dict(base, item='ZINI-01', own='MMG Australia Limited'), dict(base, item='ZINI-02'),
+                            dict(base, item='ZINI-03'), dict(base, own='Coates', item='X-01')])
         with tempfile.TemporaryDirectory() as directory:
             write_onhire(data, directory)
             page = Path(directory, 'onhire.html').read_text(encoding='utf-8')
-            self.assertIn('MMG asset reference QA8801/092</strong><br><small>SiteIQ item ZINI-01', page)
-            self.assertIn('MMG asset reference not recorded<br><small>SiteIQ item ZINI-02', page)
+            self.assertIn('QA8801/092', page)
+            self.assertIn('Marking not recorded', page)
+            self.assertIn('X-01', page)
+            self.assertNotIn('ZINI-', page)
+            self.assertNotIn('QA999/1', page)
             workbook = load_workbook(Path(directory, 'onhire.xlsx'), read_only=True)
             try:
-                header, first, second = list(workbook.active.values)[4:7]
-                self.assertEqual(header[2:4], ('MMG asset reference', 'SiteIQ item number'))
-                self.assertEqual(first[2:4], ('QA8801/092', 'ZINI-01'))
-                self.assertEqual(second[2:4], (None, 'ZINI-02'))
+                header, *records = list(workbook.active.values)[4:]
+                self.assertEqual(header[2:4], ('Asset number', 'Description'))
+                self.assertCountEqual([row[2] for row in records],
+                                 ['QA8801/092', 'Marking not recorded', 'Marking not recorded', 'X-01'])
+                self.assertNotIn('ZINI-', repr(records))
             finally:
                 workbook.close()
 
-    def test_mmg_download_keeps_barcode_column_when_no_asset_has_a_matching_tag(self):
+    def test_legacy_mmg_and_other_job_exports(self):
         row = dict(co='Example', who='A worker', desc='Radio', own='MMG', item='ZINI-02', date='', time='')
-        data = dict(job={'title': 'Example'}, asat='29 Nov 2026 07:40', onhire=[row])
+        base = dict(asat='29 Nov 2026 07:40', onhire=[row])
         with tempfile.TemporaryDirectory() as directory:
-            for job_data, expected in [(data, 'Item number'), (dict(data, mmg_asset_barcodes={}), 'MMG asset reference')]:
-                with self.subTest(expected=expected):
-                    write_onhire(job_data, directory)
+            for scope, label, value in [
+                    (dict(job={'title':'Example'}), 'Item number', 'ZINI-02'),
+                    (dict(job={'title':'MMG Dugald River', 'schedule':MMG_SCHEDULE}), 'Asset number', 'Marking not recorded'),
+                    (dict(job={'title':'Example'}, mmg_asset_barcodes={}), 'Asset number', 'Marking not recorded')]:
+                with self.subTest(scope=scope):
+                    write_onhire(dict(base, **scope), directory)
                     workbook = load_workbook(Path(directory, 'onhire.xlsx'), read_only=True)
                     try:
-                        self.assertEqual(workbook.active['C5'].value, expected)
+                        self.assertEqual((workbook.active['C5'].value, workbook.active['C6'].value), (label, value))
                     finally:
                         workbook.close()
