@@ -21,7 +21,11 @@ def check(browser, fixture, personal):
     report = qr_reports.personal(fixture.dir, badge) if personal else qr_reports.company(fixture.dir, cid)
     stats = report["returns"] if personal else report["return_rating"]
     stats.update(score=None if personal else 4.5, same_shift=3 if personal else 7, rating_eligible=3 if personal else 8)
-    if not personal:
+    if personal:
+        report["store_frequency"] = dict(active_days=3, mean_gap_days=2.5, last_at="2026-11-26T05:59")
+    else:
+        report["return_groups"][0]["store_frequency"] = dict(active_days=1, mean_gap_days=None, last_at="2026-11-26T05:59")
+        report["return_groups"][1]["store_frequency"] = dict(active_days=2, mean_gap_days=1, last_at="2026-11-26T05:59")
         report["return_groups"][0]["return_rating"]=dict(score=2.5,rating_eligible=8,same_shift=3)
         report["return_groups"][1].pop("return_rating",None)
     chapter = report["story"][0]
@@ -67,7 +71,18 @@ def check(browser, fixture, personal):
         expect(page.locator("#report-heading")).to_have_text(report["name"])
 
     lookup()
-    expect(page.locator("#current-gear .handback-flag").first).to_be_visible()
+    if personal:
+        store_use = page.locator(".worker-identity .store-use-days")
+        expect(store_use).to_have_text("Store use recorded on 3 operating days this shutdown · 2.5 days apart on average")
+        expect(store_use).to_have_attribute("title", "The operating day starts at 06:00 AEST. Latest recorded activity 26 Nov 2026, 05:59 AEST.")
+    else:
+        for section in ("#current-holders summary", ".sp-holder-list"):
+            expect(page.locator(section + " .store-use-days")).to_have_text([
+                "Store use recorded on 1 operating day this shutdown",
+                "Store use recorded on 2 operating days this shutdown · 1 day apart on average"
+            ], use_inner_text=True)
+    expect(page.locator("#current-gear .handback-summary")).to_contain_text("Confirm the current balance")
+    expect(page.locator("#current-gear .handback-flag,#current-gear .handback-count")).to_have_count(0)
     rating = page.locator("#name-rating")
     expect(rating.locator(".rating-face")).to_have_count(5)
     expect(rating).to_contain_text("3 of 5" if personal else "4.5 / 5")
@@ -134,6 +149,7 @@ def check(browser, fixture, personal):
     page.locator(".sp-anchor").click()
     expect(page.locator("#current-gear")).to_be_focused()
     page.locator("#reset").click()
+    expect(page.locator(".store-use-days")).to_have_count(0)
     expect(page.locator(".sp-feature,.sp-proof,.sp-trace")).to_have_count(0)
 
     # Only complete consecutive buckets produce a trace. An issue on the
@@ -143,11 +159,15 @@ def check(browser, fixture, personal):
         dict(start="2026-11-26T15:00", end="2026-11-26T17:00")]
     report["handover"]["shift"] = None
     if personal:
+        report.pop("store_frequency", None)
         report["shift_evidence"] = dict(source="roster", shift="night", shift_date="2026-11-30")
     else:
+        report["return_groups"][0].pop("store_frequency", None)
         report["return_groups"][1]["holder"]=None
+        report["return_groups"][1]["store_frequency"] = dict(active_days=2, last_at="2026-11-26T05:59")
     page.emulate_media(reduced_motion="reduce")
     lookup()
+    expect(page.locator(".store-use-days")).to_have_count(0)
     expect(page.locator(".sp-trace,.sp-activity-link")).to_have_count(0)
     expect(page.locator(".sp-motion-pending")).to_have_count(0)
     expect(rating.locator(".rating-face").first).to_have_css("animation-name", "none")

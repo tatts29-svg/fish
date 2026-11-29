@@ -1,8 +1,7 @@
 """Printable A4 reports from a single company or worker's scoped QR projection."""
 from datetime import date, datetime, time, timedelta
-import re
 from io import BytesIO
-from math import cos, pi, sin
+from math import cos, isfinite, pi, sin
 from pathlib import Path
 from threading import Lock
 from xml.sax.saxutils import escape
@@ -103,50 +102,46 @@ def worker_shift_label(evidence):
     return "Day shift" if shift == "day" else "Night shift"
 
 
-def _handback_window(plan, rental_stamp, now):
-    """Keep final-shift timing on the site clock and current holdings on the dated rental pull."""
+def store_frequency(record):
+    days = record.get("active_days") if isinstance(record, dict) else None
+    if type(days) is not int or days < 1:
+        return "", ""
+    count = number(days) + (" operating day" if days == 1 else " operating days")
+    gap = record.get("mean_gap_days")
+    if days > 1 and type(gap) in (int, float) and isfinite(gap) and gap >= 1:
+        return count, number(gap) + (" day" if gap == 1 else " days")
+    return count, ""
+
+
+def frequency_description(days, gap):
+    return f"Store use on {days} this shutdown" + (f" · {gap} apart on average" if gap else "")
+
+
+def _snapshot_predates_shift(plan, rental_stamp, now):
+    """Whether the dated rental stock predates the current final shift or collection day."""
     if (not isinstance(plan, dict) or plan.get("timezone") != "AEST" or
             plan.get("day_store_finish") != "18:00" or plan.get("night_store_finish") != "06:00"):
-        return None
+        return False
     try:
         day = date.fromisoformat(plan["day_shift_date"])
         night_end = date.fromisoformat(plan["night_finish_date"])
         if plan["night_shift_date"] != day.isoformat() or night_end - day != timedelta(days=1):
-            return None
+            return False
         starts = datetime.combine(day, time(6), AEST)
         handover = datetime.combine(day, time(18), AEST)
         ends = datetime.combine(night_end, time(6), AEST)
         limit = (datetime.combine(night_end + timedelta(days=1), time.min, AEST)
                  if plan.get("late_return_collection_date") == night_end.isoformat() else ends)
         if not starts <= now < limit or not rental_stamp or len(rental_stamp) <= 10:
-            return None
+            return False
         snapshot = datetime.fromisoformat(rental_stamp)
         snapshot = snapshot.astimezone(AEST) if snapshot.tzinfo else snapshot.replace(tzinfo=AEST)
         if snapshot > now:
-            return None
+            return False
         phase_start = max(stamp for stamp in (starts, handover, ends) if stamp <= now)
     except (KeyError, TypeError, ValueError, OverflowError):
-        return None
-    return starts - timedelta(minutes=30), snapshot, snapshot < phase_start
-
-
-def _earlier_issue(asset, window):
-    if not window:
         return False
-    cutoff, snapshot, _ = window
-    try:
-        issue_date = date.fromisoformat(asset["date"])
-        if issue_date.isoformat() != asset["date"]:
-            return False
-        clock = asset.get("time")
-        if clock in (None, ""):
-            return issue_date < min(cutoff.date(), snapshot.date())
-        if not re.fullmatch(r"\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?", clock):
-            return False
-        issued = datetime.combine(issue_date, time.fromisoformat(clock), AEST)
-        return issued < cutoff and issued <= snapshot
-    except (KeyError, TypeError, ValueError):
-        return False
+    return snapshot < phase_start
 
 
 class DailyMovements(Flowable):
@@ -329,6 +324,10 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
         identity.append(para(report["company"], 10, colour=MUTED))
     if not company_report and report.get("shift_evidence"):
         identity.append(para(worker_shift_label(report["shift_evidence"]), 9, colour=MUTED))
+    if not company_report:
+        days, gap = store_frequency(report.get("store_frequency"))
+        if days:
+            identity.append(para(frequency_description(days, gap), 9, colour=MUTED))
     eligible = (rating or {}).get("rating_eligible")
     same_shift = (rating or {}).get("same_shift")
     score = (rating or {}).get("score")
@@ -350,7 +349,6 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
     flow.extend([para("Latest SiteIQ rental stock snapshot  ·  " + issue_time, 9, colour=MUTED), Spacer(1, 10)])
 
     policy = report.get("return_instruction") or {}
-    window = _handback_window(policy, rental_asat, now or datetime.now(AEST))
     def shift_label(key):
         try:
             value = date.fromisoformat(policy[key])
@@ -375,6 +373,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
         if collection_day and policy["late_return_collection_date"] == policy["night_finish_date"]:
             final_notes.append(para(f"On {collection_day}, the day crew will collect late returns while demobilising. "
                                     "The shift deadlines still apply.", 9))
+        if report.get("hire_count") and _snapshot_predates_shift(policy, rental_asat, now or datetime.now(AEST)):
+            final_notes.append(para("The rental list predates this shift. Confirm current holdings with the tool store.", 9))
         if rental_asat and report.get("hire_count") == 0:
             final_notes.append(para("The rental snapshot shows no outstanding gear. Check any gear issued since that snapshot.", 9))
         final_notes.append(Spacer(1, 4))
@@ -421,27 +421,18 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
         if any(item.get("mmg_barcode") for group in groups for item in group["items"]):
             flow.append(para("Match the MMG asset reference to the barcode or engraving on the tool.",
                              9, spaceAfter=5))
-        if window and any(_earlier_issue(item, window) for group in groups for item in group["items"]):
-            cutoff, _, stale = window
-            prefix = "† Issued before the final shifts. " if compact_list else ""
-            note = f"{prefix}The final-shift pickup window began {cutoff:%A %d %b, %H:%M} AEST."
-            if stale:
-                note += " The rental list predates this shift. Confirm these items with the tool store."
-            flow.append(para(note, 9, spaceAfter=5))
 
     def issue_cell(asset, issued):
         if compact_list and held_over_day(asset):
             issued += "*"
-        if _earlier_issue(asset, window):
-            if compact_list:
-                return issued + "†"
-            return [para(issued, 8.8), para("Issued before the final shifts", 8, bold, ORANGE_INK)]
         return issued
 
     def holder_tables(groups):
         # One continuous table leaves room for the equipment itself. Repeat
         # each holder on their rows so a detached continuation page is usable.
         multiple_holders = compact_list and company_report and len(groups) > 1
+        frequency_column = multiple_holders and any(
+            g.get("holder") and store_frequency(g.get("store_frequency"))[0] for g in groups)
         combined_rows = []
         for group in groups:
             holder = group["holder"] or "Individual holder unconfirmed"
@@ -455,22 +446,36 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
             quantity = f"{len(rows)} " + ("asset" if len(rows) == 1 else "assets")
             label = holder + "  ·  " + quantity
             shift = worker_shift_label(group.get("shift_evidence")) if group.get("holder") else ""
+            days, gap = store_frequency(group.get("store_frequency")) if group.get("holder") else ("", "")
             if multiple_holders:
-                for i, row in enumerate(rows):
+                for i, (equipment, identifier, issued_at, age) in enumerate(rows):
                     worker_cell = [para(holder, 8.8, bold)]
                     if i == 0:
                         worker_cell.append(para(quantity + (" · " + shift if shift else ""), 7.6, colour=MUTED))
-                    combined_rows.append((worker_cell, *row))
+                    if frequency_column:
+                        usage = []
+                        if i == 0 and days:
+                            usage.append(para(days, 8))
+                            if gap:
+                                usage.append(para("Avg gap " + gap, 7.6, colour=MUTED))
+                        issue_and_age = [para(issued_at, 8.8), para(age, 7.6, colour=MUTED)]
+                        combined_rows.append((worker_cell, equipment, identifier, issue_and_age, usage))
+                    else:
+                        combined_rows.append((worker_cell, equipment, identifier, issued_at, age))
                 continue
             if shift:
                 label += "  ·  " + shift
+            if company_report and days:
+                label += "  ·  " + frequency_description(days, gap)
             if compact_list and not company_report:
                 label = shift if shift and not report.get("shift_evidence") else None
             flow.append(Spacer(1, 4 if compact_list else 8))
             table(("Equipment", "Asset number", "Issued (AEST)", "Time on hire"),
                   rows, (.36, .23, .25, .16), group_label=label)
         if combined_rows:
-            table(("Worker", "Equipment", "Asset number", "Issued (AEST)", "Time on hire"),
+            last_column = "Store use this shutdown" if frequency_column else "Time on hire"
+            issue_column = "Issued (AEST) / time on hire" if frequency_column else "Issued (AEST)"
+            table(("Worker", "Equipment", "Asset number", issue_column, last_column),
                   combined_rows, (.18, .295, .185, .205, .135))
 
     if compact_list:

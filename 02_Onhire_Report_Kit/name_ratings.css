@@ -1,3 +1,4 @@
+.staff-store-use { display:block; margin-block:.15rem; color:var(--mu); font-size:.79rem; line-height:1.35; font-weight:500; }
 .oh-company-identity,.oh-gear-holder .oh-holder-identity {
   display:inline-flex; flex-wrap:wrap; align-items:center;
   min-width:0; gap:.3rem .65rem;
@@ -18,31 +19,37 @@
 .oh-gear-company>h3:has(.stars),.oh-gear-holder>h4:has(.stars) { flex-wrap:wrap; align-items:center; }
 #pp-list .pp-rating { flex-wrap:wrap; row-gap:.2rem; }
 #dbody .chip:has(.stars) { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.27rem; max-width:100%; overflow-wrap:anywhere; }
+/* Geometry is independent per slot. The halo never paints a filled interior. */
+.mmg-star-strip { overflow:visible; stroke-linejoin:round; }
+.mmg-star-strip .star-halo { display:none; fill:none; }
+.mmg-star-strip .star-earned { fill:currentColor; stroke:currentColor; }
+@media screen and (forced-colors:none) {
+  .mmg-star-strip .star-halo {
+    display:inline; stroke:#ff9c59; stroke-width:2.65; opacity:.5;
+    filter:drop-shadow(0 0 1.4px rgb(255 115 37 / .92));
+  }
+  .mmg-building-rating .star-halo {
+    stroke:var(--mu); stroke-width:2.25; opacity:.35;
+    filter:drop-shadow(0 0 1.35px rgb(148 165 182 / .72));
+  }
+}
 @media screen and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   #pp-list .pp-rating .stars,.oh-name-rating .stars,.mmg-building-rating .stars,#dbody .stars { animation:mmg-rating-appear .58s ease-out both; }
-  html:not(.static) :is(.view.on,.drawer.on) :is(.oh-name-rating,.mmg-building-rating,.pp-rating,#dbody) .stars.liquid-inview > svg {
-    animation:mmg-star-glow 4.8s ease-in-out infinite;
+  html:not(.static) :is(.view.on,.drawer.on) .mmg-star-strip.liquid-inview .star-halo {
+    animation:mmg-star-glow 3.2s ease-in-out infinite;
   }
-  html:not(.static) :is(.view.on,.drawer.on) .mmg-building-rating .stars.liquid-inview .star-shell {
-    animation:mmg-rating-outline 4.8s ease-in-out infinite;
+  html:not(.static) :is(.view.on,.drawer.on) .mmg-building-rating .stars.liquid-inview .star-halo {
+    animation-name:mmg-rating-outline;
   }
-  @keyframes mmg-rating-outline {
-    0%,100% { filter:drop-shadow(0 0 .4px rgb(124 142 159 / .22)); }
-    50% { filter:drop-shadow(0 0 1.25px rgb(124 142 159 / .62)); }
+  html:not(.static) :is(.view.on,.drawer.on) .mmg-star-strip.liquid-inview .star-earned {
+    animation:mmg-star-highlight 3.2s ease-in-out infinite;
   }
-  @keyframes mmg-star-glow {
-    0%,100% { filter:drop-shadow(0 0 1px rgb(255 105 30 / .42)); }
-    50% { filter:drop-shadow(0 0 3.2px rgb(255 134 55 / .92)) brightness(1.19); }
-  }
+  @keyframes mmg-star-glow { 0%,100% { opacity:.23; } 50% { opacity:1; } }
+  @keyframes mmg-rating-outline { 0%,100% { opacity:.15; } 50% { opacity:.85; } }
+  @keyframes mmg-star-highlight { 0%,100% { fill:var(--or); } 50% { fill:#ff9c55; } }
   @keyframes mmg-rating-appear {
     from { opacity:.58; transform:translateY(2px); }
     to { opacity:1; transform:none; }
-  }
-}
-@media screen and (forced-colors:none) {
-  :is(.oh-name-rating,.mmg-building-rating,#pp-list .pp-rating,#dbody) .stars { overflow:visible; }
-  :is(.oh-name-rating,.mmg-building-rating,#pp-list .pp-rating,#dbody) .stars > svg {
-    filter:drop-shadow(0 0 1.8px rgb(255 105 30 / .55));
   }
 }
 @media (forced-colors:active) {

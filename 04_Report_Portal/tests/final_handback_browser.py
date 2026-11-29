@@ -1,4 +1,4 @@
-"""Exercise final-shift flags in the signed-in dashboard with invented stock and site times."""
+"""Exercise handback deadlines and asset ages in the signed-in dashboard with synthetic stock."""
 import datetime as dt
 import re
 import shutil
@@ -49,46 +49,37 @@ def exercise(browser, site, *, width, as_at, stale=False, before=False):
         older = gear.locator('.oh-gear-piece').filter(has=page.get_by_text('T0', exact=True))
         expect(older).to_have_count(1)
         summary = page.locator('.oh-final-review')
+        retired = gear.locator('[data-final-issue], [data-earlier-count], .oh-final-flag, .oh-final-unknown, .oh-review-count, .oh-earlier-count')
+        expect(retired).to_have_count(0)
         if before:
             expect(summary).not_to_be_visible()
-            expect(gear.locator('.oh-final-flag')).to_have_count(0)
             return
 
         expect(summary).to_be_visible()
         assert summary.evaluate("(el) => getComputedStyle(el).animationName") == 'none'
-        expect(summary).to_contain_text('Final shift returns', ignore_case=True)
-        expect(older).to_have_attribute('data-final-issue', 'earlier')
-        flag = older.locator('.oh-final-flag')
-        expect(flag).to_be_visible()
-        expect(flag).to_have_text('Issued before the final shifts')
-        expect(gear.locator('.oh-final-flag')).to_have_count(1)
-        expect(gear.locator('.oh-gear-company[data-earlier-count="1"]')).to_have_count(1)
-        expect(gear.locator('.oh-gear-holder[data-earlier-count="1"]')).to_have_count(1)
-        unknown = gear.locator('.oh-gear-piece').filter(has=page.get_by_text('T1', exact=True))
-        expect(unknown).to_have_attribute('data-final-issue', 'unknown')
-        expect(unknown.locator('.oh-final-flag')).to_have_count(0)
-        expect(unknown).to_contain_text('Issue timing unconfirmed')
+        if as_at.date() > MONDAY:
+            expect(summary).to_contain_text('Demobilisation returns')
+            expect(summary).to_contain_text('The final night shift ended at 06:00')
+            expect(summary).to_contain_text('late returns')
+        else:
+            expect(summary).to_contain_text('Final shift returns', ignore_case=True)
+            expect(summary).to_contain_text('Day shift by 18:00')
+            expect(summary).to_contain_text('Night shift by 06:00')
         if stale:
             expect(summary).to_contain_text('Check the latest rental stock')
             expect(summary).to_contain_text('23:00')
-        else:
-            today = gear.locator('.oh-gear-piece').filter(has=page.get_by_text('T2', exact=True))
-            expect(today).to_have_attribute('data-final-issue', 'final')
-            expect(today.locator('.oh-final-flag')).to_have_count(0)
         expect(gear.get_by_text('BACK', exact=True)).to_have_count(0)
-        assert flag.evaluate("(el) => getComputedStyle(el).animationName") == 'none'
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
-        label = flag.text_content()
+        items = gear.locator('.oh-gear-piece')
+        total = items.count()
         page.locator('#oh-q').fill('T0')
-        expect(gear.locator('.oh-gear-piece')).to_have_count(1)
-        expect(flag).to_have_text(label)
-        if not stale:
-            page.locator('#oh-q').fill('T2')
-            expect(gear.locator('.oh-gear-piece')).to_have_count(1)
-            expect(gear.locator('.oh-final-flag')).to_have_count(0)
+        expect(items).to_have_count(1)
+        expect(older).to_be_visible()
+        expect(gear.locator('.oh-gear-company>h3')).to_contain_text('1 asset on snapshot' if stale else '1 asset still out')
         page.locator('#oh-q').fill('')
-        expect(flag).to_have_text(label)
+        expect(items).to_have_count(total)
+        expect(retired).to_have_count(0)
         assert not errors, errors
     finally:
         context.close()
@@ -179,6 +170,7 @@ if __name__ == '__main__':
                     exercise(browser, site, width=width, as_at=dt.datetime(2026, 11, 30, 9, 15, tzinfo=AEST),
                              stale=stale)
                 if stale:
+                    exercise(browser, site, width=390, as_at=dt.datetime(2026, 12, 1, 7, 15, tzinfo=AEST), stale=True)
                     assert saved_report.read_bytes() == old
             finally:
                 site.doCleanups()

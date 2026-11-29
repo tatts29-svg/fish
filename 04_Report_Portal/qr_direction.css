@@ -7,6 +7,15 @@
   min-width: 0;
   max-width: 100%;
 }
+.store-use-days {
+  flex:1 0 100%;
+  min-width:0;
+  color:var(--on-2);
+  font-size:.78rem;
+  font-weight:500;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
 #assigned-number {
   max-width: 100%;
   font-size: .85rem;

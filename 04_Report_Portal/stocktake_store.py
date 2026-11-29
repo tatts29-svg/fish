@@ -46,21 +46,37 @@ def _review_inputs(path, revision):
     return stocktake, (report.get("costs") or {}).get("roster", [])
 
 
-def shift_review(data_dir):
-    # The portal's rebuild module adds the report kit to the application path.
-    from stocktake import shift_analysis
-
+def _published_review_inputs(data_dir):
     path = Path(data_dir) / "report.html"
     try:
         while True:
             revision = report_version(path.stat())
             stocktake, roster = _review_inputs(path, revision)
             if revision == report_version(path.stat()):
-                break
+                return revision, stocktake, roster
     except CountError:
         raise
     except (OSError, ValueError, TypeError, AttributeError) as exc:
         raise CountError("The published stocktake could not be read. Refresh to try again.", 503) from exc
+
+
+def team_trends(data_dir, entries):
+    from stocktake import team_count_trends
+
+    try:
+        _, stocktake, _ = _published_review_inputs(data_dir)
+    except CountError:
+        # The existing ledger can still be viewed while its report is unavailable.
+        return None
+    ledger_asat = dt.datetime.now(QUEENSLAND).isoformat(timespec="microseconds")
+    return team_count_trends(stocktake, entries, ledger_asat)
+
+
+def shift_review(data_dir):
+    # The portal's rebuild module adds the report kit to the application path.
+    from stocktake import shift_analysis
+
+    revision, stocktake, roster = _published_review_inputs(data_dir)
     ledger_asat = dt.datetime.now(QUEENSLAND).isoformat(timespec="microseconds")
     analysis = shift_analysis(stocktake, roster, all_entries(data_dir), ledger_asat)
     return {**analysis, "report_version": revision}

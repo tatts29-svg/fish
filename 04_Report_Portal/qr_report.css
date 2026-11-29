@@ -391,6 +391,7 @@ dialog::backdrop{background:#040609c9}.dialog-head{display:flex;align-items:cent
   #onhire-print thead{display:table-header-group}
   #onhire-print th{font-weight:bold;border-bottom:1pt solid #ab4819}
   #onhire-print td small{display:block;font-weight:bold;color:#83410e}
+  #onhire-print .store-use-days,#onhire-print .print-use-key{display:block;font:normal 8pt/1.25 Arial,sans-serif;color:#394653}
   #onhire-print .print-deadline{margin:3mm 0;font-size:8pt}
 }
 

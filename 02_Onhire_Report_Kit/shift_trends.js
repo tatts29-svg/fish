@@ -238,7 +238,7 @@
       const span = covered.find(r=>millis(r.start)<=at && at<millis(r.end));
       const point = {x:x(at), y:y(value), value, i, span, full:coverage==='full',
         observedOnly:coverage!=='full' && !covered.length &&
-          (numeric(b.stock_evidence?.[field]) || (field==='returned' && b.returnSubset))};
+          (numeric(b.stock_evidence?.[field]) || (field==='returned' && b.returnSubset) || (field==='count_events' && value>0))};
       points.push(point);
       const adjacent = previous && bins[previous.i].end===b.start;
       const leftCovered = previous && (previous.full || previous.span?.end===b.start);
@@ -437,6 +437,7 @@
     previous?.playback?.destroy();
     const old = previous?.mode === mode && previous.overview === overview ? previous : null;
     const model = controls[mode], isCount = mode === 'stocktake';
+    const teamOnly = isCount && data?.team_only === true;
     const locked = overview ? shiftAtReport(data) : null;
     const reportAt = data?.report_at || data?.as_at;
     const sourceAt = data?.asat || data?.as_at || '';
@@ -448,7 +449,7 @@
     const uid = 'mmg-trend-' + (++nextId);
     let series = model.series;
     let names = series.map(([field]) => field);
-    const state = {mode, overview, day:old?.day, shift:old?.shift || '', person:old?.person || '', paused:old?.paused || false, activeBin:old?.activeBin ?? null};
+    const state = {mode, overview, day:old?.day, shift:old?.shift || '', person:teamOnly ? '' : old?.person || '', paused:old?.paused || false, activeBin:old?.activeBin ?? null};
     if (overview) {
       state.day = locked?.day;
       state.shift = locked?.shift || '';
@@ -479,7 +480,7 @@
     if (!overview) host.insertAdjacentHTML('beforeend','<div class="stx-filters">'+
       '<label class="stx-field"><span>Operating day</span><select data-day><option value="all">All dates · daily totals</option>'+days.map(d => '<option value="'+esc(d.date)+'">'+esc(date(d.date))+'</option>').join('')+'</select></label>'+
       '<fieldset class="stx-shift"><legend>Shift</legend><div>'+[['','Full day'],['Day','Day'],['Night','Night']].map(([v,t])=>'<button type="button" aria-pressed="false" data-shift="'+v+'">'+t+'</button>').join('')+'</div></fieldset>'+
-      (isCount?'<label class="stx-field"><span>Stocktaker</span><select data-person></select></label>':'')+
+      (isCount && !teamOnly?'<label class="stx-field"><span>Stocktaker</span><select data-person></select></label>':'')+
       '</div>');
     host.insertAdjacentHTML('beforeend','<div data-content></div>');
     const find = s => host.querySelector(s);
@@ -505,9 +506,11 @@
       const group=d=>state.shift?d.shifts.find(s=>s.shift===state.shift):d;
       let countContext='';
       if(isCount){
-        const available = new Set(['',state.person,...scopeDays.flatMap(d=>(group(d)?.profiles||[]).map(p=>p.name || ''))]);
-        people.replaceChildren(...[...available].sort().map(name=>new Option(name || 'All stocktakers',name)));
-        people.value=state.person;
+        if (people) {
+          const available = new Set(['',state.person,...scopeDays.flatMap(d=>(group(d)?.profiles||[]).map(p=>p.name || ''))]);
+          people.replaceChildren(...[...available].sort().map(name=>new Option(name || 'All stocktakers',name)));
+          people.value=state.person;
+        }
         let period;
         if (daily) {
           period=date(scopeDays.at(-1).date)+' – '+date(scopeDays[0].date);
@@ -559,7 +562,8 @@
       content.innerHTML = '<div class="stx-metrics">'+metrics.map(([label,value,sub,tone])=>'<div class="stx-metric tone-'+tone+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(overview && sub==='Rental gear'?'':'<small>'+esc(sub)+'</small>')+'</div>').join('')+
         '<div class="stx-timing">'+(firstLast.length ?
           firstLast.map((at,i)=>'<span><i class="stx-signal"></i>'+(i?'Last':'First')+(isCount?' count':' activity')+' <b title="'+esc(stamp(at))+' AEST">'+esc(at.slice(0,10)!==state.day?at.slice(8,10)+' '+new Intl.DateTimeFormat('en-AU',{month:'short',timeZone:'UTC'}).format(new Date(millis(at)))+' · ':'')+esc(time(at))+'</b></span>').join('')
-          : '<span>'+(covered?'No timed '+(isCount?'counts':'movements')+' recorded':'No timed records available')+'</span>')+'</div></div>'+
+          : '<span>'+(teamOnly && profile.count_events>0 ? (daily?'Counts grouped by operating day':'Counts grouped by half hour') :
+            covered?'No timed '+(isCount?'counts':'movements')+' recorded':'No timed records available')+'</span>')+'</div></div>'+
         '<div class="stx-chart"><div class="stx-charthead"><div><h4>'+(isCount?'Count entries':profile.stockUnits?'Gear movements and consumable units':'Counter activity')+(daily?' by operating day':' per half hour')+'</h4>'+
         (isCount?'<p>'+esc(countContext+(zoomed?' · Readings through '+stamp(chartAsat)+' AEST':''))+'</p>':
           (overview && !zoomed)?'':'<p>'+esc(zoomed?'Elapsed activity · '+time(profile.start)+'–'+time(chartAsat)+' AEST':(state.shift ? state.shift+' shift' : daily?'All shifts':'Full operating day')+' · '+(daily?date(bins[0].day)+' – '+date(bins.at(-1).day):time(profile.start)+'–'+time(profile.end)+' AEST'))+'</p>')+'</div>'+

@@ -36,7 +36,7 @@ def _upgrade_handback_view(page):
     start = page.find(gear)
     if start < 0:
         return page
-    rating_tag = b'<style data-mmg-name-ratings="3">'
+    rating_tag = b'<style data-mmg-name-ratings="4">'
     if page.find(rating_tag, 0, start) >= 0:
         return page
     end = page.find(b'</script>', start + len(gear))
@@ -45,7 +45,7 @@ def _upgrade_handback_view(page):
     kit = Path(os.environ.get('KIT_CODE') or Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit')
     head = page[:start]
     rating_style = rating_tag + (kit / 'name_ratings.css').read_bytes() + b'</style>'
-    previous_rating = br'<style data-mmg-name-ratings(?:="2")?>.*?</style>'
+    previous_rating = br'<style data-mmg-name-ratings(?:="[23]")?>.*?</style>'
     head, upgraded = re.subn(previous_rating, lambda _: rating_style, head, count=1, flags=re.S)
     if not upgraded:
         head = head.replace(b'</head>', rating_style + b'</head>', 1)
@@ -70,7 +70,40 @@ def _upgrade_handback_view(page):
     pos = tail.find(old_selector, observer) if observer >= 0 else -1
     if pos >= 0:
         tail = tail[:pos] + selector + tail[pos + len(old_selector):]
+    # Earlier People and drawer templates call the shared stars function directly.
+    stars_start = tail.rfind(b"\nfunction stars(r, size) {")
+    if stars_start >= 0:
+        after_score = b"  const label = score + ' out of 5';"
+        pos = tail.find(after_score, stars_start, stars_start + 500)
+        if pos >= 0 and b'MMGOnHireGear?.drawStars' not in tail[stars_start:pos]:
+            tail = tail[:pos] + (b"  if (window.MMGOnHireGear?.drawStars) "
+                                 b"return window.MMGOnHireGear.drawStars(score,size);\n") + tail[pos:]
     return head + gear + (kit / 'onhire_gear.js').read_bytes() + tail
+
+def _upgrade_stocktake_chart(page):
+    """Apply the current team chart to MMG snapshots published before team access."""
+    old_call = b'scanReview.permission(data.can_review_shifts===true);'
+    call = page.rfind(old_call)
+    if call < 0:
+        return page
+    start_marker = b'function stocktakeShiftReview('
+    end_marker = b'// The stock register counts each asset or SKU once per round.'
+    start = page.rfind(start_marker, 0, call)
+    end = page.find(end_marker, start, call)
+    tag = b'<script data-shift-trends>'
+    script = page.rfind(tag, 0, start)
+    script_end = page.find(b'</script>', script + len(tag), start)
+    if min(start, end, script, script_end) < 0:
+        return page
+    kit = Path(os.environ.get('KIT_CODE') or Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit')
+    template = (kit / 'showcase_page.html').read_bytes()
+    new_start = template.index(start_marker)
+    new_end = template.index(end_marker, new_start)
+    return b''.join((page[:script + len(tag)], (kit / 'shift_trends.js').read_bytes(),
+                     page[script_end:start], template[new_start:new_end], page[end:call],
+                     b'scanReview.permission(data.can_review_shifts===true, data.trends);',
+                     page[call + len(old_call):]))
+
 
 def _upgrade_people_ratings(page):
     """Update the unscored worker and company views in a saved MMG report."""
@@ -263,6 +296,7 @@ class ReportCache:
                             # Management-only fields stay inside the private version on disk.
                             html = upload_receipt.STAMP.sub(b"", html, count=1)
                             html = _upgrade_handback_view(upgrade_saved_dashboard(html))
+                            html = _upgrade_stocktake_chart(html)
                             html = _upgrade_people_ratings(html)
                             html = _upgrade_onhire_print_actions(html)
                             html = _report_masthead(web_report_html(html), logo, receipt)

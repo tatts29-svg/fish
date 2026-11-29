@@ -90,3 +90,16 @@ class StocktakeChart(unittest.TestCase):
         self.assertIn("27 Nov", printed)
         self.assertIn("28 Nov", printed)
         self.assertTrue(self.page.locator(".stx-print-line").first.is_visible())
+
+    def test_observed_counts_without_export_coverage_draw_only_consecutive_readings(self):
+        current = model([stock("A")], [scan("A", t, "Day operator") for t in ("06:03","06:37","08:08")],
+                        cutoff=at("08:30"), windows=[])
+        trends = stocktake.shift_analysis(current)["trends"]
+        self.page.evaluate("data=>MMGShiftTrends.mount(document.querySelector('#stocktake-trend'),'stocktake',data)",trends)
+        self.page.locator('[data-shift="Day"]').click()
+        curves=self.page.locator('[data-tube-shape]')
+        self.assertEqual(curves.count(),1)
+        self.assertEqual(self.page.locator('.stx-dot.tone-count').count(),3)
+        # Two adjacent observed half hours support one segment. The unknown
+        # interval before 08:08 leaves that third point isolated.
+        self.assertLess(float(curves.get_attribute('d').split()[-2]),750)

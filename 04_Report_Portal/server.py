@@ -809,14 +809,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if role not in ("manager", "store", "client"):
                 return self._send(403, b"Portal sign-in required.", "text/plain")
-            from qr_staff_returns import staff_number_rows
+            from qr_staff_returns import staff_number_rows, staff_store_use_rows
             try:
                 with published_files(DATA_DIR):
                     rows = staff_number_rows(DATA_DIR, include_activity=role == "manager")
+                    store_use = staff_store_use_rows(DATA_DIR, include_activity=role == "manager")
                     revision = publication_revision(DATA_DIR)
             except (OSError, ValueError):
                 return self._send(503, b"Worker numbers are temporarily unavailable.", "text/plain")
-            payload = {"revision": revision, "workers": rows, "onhire_only": role == "client"}
+            payload = {"revision": revision, "workers": rows, "store_use": store_use, "onhire_only": role == "client"}
             return self._send(200, json.dumps(payload).encode(), "application/json")
         if path == "/report-revision" and is_mmg(JOB_DIR):
             if not self._role(read_cookie=True):
@@ -1163,17 +1164,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(exc.status, json.dumps({"error": str(exc)}).encode(), "application/json")
         except sqlite3.Error:
             return self._send(503, b'{"error":"The stocktake ledger is unavailable. Try again."}', "application/json")
-        body = json.dumps(analysis, separators=(",", ":")).encode()
+        return self._stocktake_json(200, analysis)
+
+    def _stocktake_json(self, status, payload):
+        body = json.dumps(payload, separators=(",", ":")).encode()
         headers = [("Vary", "Accept-Encoding")]
         if accepts_gzip(self.headers.get("Accept-Encoding", "")):
             body = gzip.compress(body, compresslevel=4, mtime=0)
             headers.append(("Content-Encoding", "gzip"))
-        return self._send(200, body, "application/json", headers=headers)
+        return self._send(status, body, "application/json", headers=headers)
 
     def _stocktake_entries(self, write=False):
-        def reply(status, payload):
-            return self._send(status, json.dumps(payload).encode(), "application/json")
-
         role = self._role(cookie=True)
         if not role:
             return
@@ -1181,26 +1182,29 @@ class Handler(BaseHTTPRequestHandler):
         roster = uploaders(JOB_DIR)
         try:
             if not write:
-                return reply(200, {"entries": stocktake_store.all_entries(DATA_DIR),
-                                   "controllers": roster, "can_record": can_record,
-                                   "can_review_shifts": role == "manager"})
+                entries = stocktake_store.all_entries(DATA_DIR)
+                payload = {"entries": entries, "controllers": roster, "can_record": can_record,
+                           "can_review_shifts": role == "manager"}
+                if role != "manager":
+                    payload["trends"] = stocktake_store.team_trends(DATA_DIR, entries)
+                return self._stocktake_json(200, payload)
             if not can_record or self.headers.get("X-Portal") != "1":
-                return reply(403, {"error": "Use a signed-in staff account to record stocktakes."})
+                return self._stocktake_json(403, {"error": "Use a signed-in staff account to record stocktakes."})
             if self.headers.get_content_type() != "application/json":
-                return reply(415, {"error": "Send a JSON count entry."})
+                return self._stocktake_json(415, {"error": "Send a JSON count entry."})
             body = self._body(8192)
             if body is None:
                 return
             try:
                 payload = json.loads(body)
             except (ValueError, UnicodeError):
-                return reply(400, {"error": "Cannot read this count entry."})
+                return self._stocktake_json(400, {"error": "Cannot read this count entry."})
             entry = stocktake_store.record(DATA_DIR, payload, roster)
-            return reply(200, {"entry": entry})
+            return self._stocktake_json(200, {"entry": entry})
         except stocktake_store.CountError as exc:
-            return reply(exc.status, {"error": str(exc)})
+            return self._stocktake_json(exc.status, {"error": str(exc)})
         except sqlite3.Error:
-            return reply(503, {"error": "Stocktake records are unavailable. Try again."})
+            return self._stocktake_json(503, {"error": "Stocktake records are unavailable. Try again."})
 
     def _uploader(self):
         return self._role(cookie=True)       # every login may upload exports (Andrew, 27 Nov 2026)

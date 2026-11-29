@@ -86,18 +86,43 @@ def worker_numbers(data_dir, *, company=None, worker=None, include_activity=Fals
     return result
 
 
-def staff_number_rows(data_dir, *, include_activity):
+def _employers_by_name(facts):
     from build_onhire_workbook import person_name
 
-    numbers = worker_numbers(data_dir, include_activity=include_activity)
-    # The legacy People tab groups on the name alone. Omit its label where
-    # several employers share that name, even if only one has a known badge.
+    # The historical People tab groups by name alone. A display-name collision
+    # can be shown under a particular company in On hire, but not on that merged record.
     employers = defaultdict(set)
-    for row in _facts(data_dir).get('workers', ()):
+    for row in facts.get('workers', ()):
         employers[person_name(row['hirer']).casefold()].add(identity_key((row['hirer'], row['employer']))[1])
+    return employers
+
+
+def staff_number_rows(data_dir, *, include_activity):
+    numbers = worker_numbers(data_dir, include_activity=include_activity)
+    employers = _employers_by_name(_facts(data_dir))
     return [dict(company=company, worker=worker, number=number,
                  person_record=len(employers[worker.casefold()]) == 1)
             for (company, worker), number in numbers.items()]
+
+
+def staff_store_use_rows(data_dir, *, include_activity):
+    """Only counts for subjects in this role's current register."""
+    from build_onhire_workbook import person_name
+    from store_frequency import by_worker
+
+    facts = _facts(data_dir)
+    employers = _employers_by_name(facts)
+    profiles = _record_profiles(facts)
+    sources = ('hires', 'movements', 'draws') if include_activity else ('hires',)
+    allowed = {(row['company'], person_name(row['hirer']))
+               for source in sources for row in facts[source] if _named_profile(row, profiles) is not None}
+    frequencies = by_worker(facts, person_name)
+    rows = []
+    for company, worker in sorted(allowed):
+        record = frequencies.get((company, worker), {})
+        rows.append(dict(company=company, worker=worker, active_days=record.get('active_days'),
+                         mean_gap_days=record.get('mean_gap_days'), person_record=len(employers[worker.casefold()]) == 1))
+    return rows
 
 
 def historical_projection(data_dir, current, holders):

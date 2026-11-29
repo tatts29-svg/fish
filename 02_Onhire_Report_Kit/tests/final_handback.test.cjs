@@ -50,27 +50,22 @@ test('final shift timing uses Queensland time, including after midnight', () => 
   assert.equal(handback.state({...plan, timezone:'UTC'}, pull, aest('2026-11-30T06:00')), null);
 });
 
-test('only an earlier current issue proven by the rental snapshot is eligible', () => {
+test('snapshot freshness uses the latest rental pull and current shift', () => {
   const now = aest('2026-11-30T06:45');
   for (const pull of ['30 Nov 2026 05:39','2026-11-30T05:39:00','2026-11-29T19:39Z','2026-11-30T05:39+10:00']) {
     const state = handback.state(plan, pull, now);
     assert.equal(state.stale, true);
     assert.match(state.snapshotLabel, /05:39 AEST/);
-    assert.equal(handback.classify(state,'29 Nov 2026',''), 'earlier');
-    assert.equal(handback.classify(state,'2026-11-30','05:29:59'), 'earlier');
-    assert.equal(handback.classify(state,'2026-11-30','05:30'), 'final');
-    assert.equal(handback.classify(state,'2026-11-30','06:39'), 'unknown');
-    assert.equal(handback.classify(state,'2026-11-30',''), 'unknown');
-    assert.equal(handback.classify(state,'2026-11-31','05:15'), 'unknown');
-    assert.equal(handback.classify(state,'2026-11-29','01:75'), 'unknown');
   }
   assert.equal(handback.state(plan,'30 Nov 2026 06:20',now).stale, false);
   for (const pull of ['','30 Nov 2026 07:00']) {
-    assert.equal(handback.classify(handback.state(plan,pull,now),'2026-11-29','07:00'), 'unknown');
+    const state = handback.state(plan, pull, now);
+    assert.equal(state.stale, true);
+    assert.equal(state.snapshotLabel, '');
   }
   const overnight = handback.state(plan, '2026-12-01T02:15', aest('2026-12-01T03:00'));
   assert.equal(overnight.stale, false);
-  assert.equal(handback.classify(overnight,'2026-12-01','02:00'), 'final');
+  assert.equal(overnight.phase, 'night');
 });
 
 function guidance(instruction, mmgDugaldRiver = true) {

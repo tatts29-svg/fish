@@ -58,12 +58,16 @@ class ScopedReports(unittest.TestCase):
         self.assertIsNone(qr.company(self.dir,'A Ltd'))
 
     def test_company_does_not_credit_an_ambiguous_holder_with_another_workers_returns(self):
+        from build_onhire_workbook import person_name
+        from store_frequency import by_worker
         self.facts['workers'] += [dict(self.a, hirer_id='First'), dict(self.a, hirer_id='Second')]
         self.save()
         report = qr.company(self.dir, qr.companies(self.dir)['companies'][0]['id'])
         unknown = next(g for g in report['return_groups'] if g['holder'] is None)
         self.assertEqual([row['item'] for row in unknown['items']], ['A-1'])
         self.assertNotIn('return_rating', unknown)
+        self.assertNotIn('store_frequency', unknown)
+        self.assertNotIn(('A Ltd','Alex Smith'), by_worker(self.facts, person_name))
 
     def test_crew_rating_requires_one_source_employer_even_for_a_named_hirer_id(self):
         held = self.facts['hires'][0]
@@ -78,6 +82,51 @@ class ScopedReports(unittest.TestCase):
                 report = qr.company(self.dir, qr.companies(self.dir)['companies'][0]['id'])
                 group = next(g for g in report['return_groups'] if g['holder'] == 'Alex Smith')
                 self.assertNotIn('return_rating', group)
+                self.assertNotIn('store_frequency', group)
+
+    def test_worker_store_use_uses_timed_operating_days_across_scoped_sources(self):
+        from build_onhire_workbook import person_name
+        from store_frequency import by_worker
+        self.facts['hires'] = [dict(self.a,item='A1',name='Drill',date='2026-11-25',time='06:00'),
+                               dict(self.other,item='Y',name='Drill',date='2026-11-26',time='')]
+        self.facts['movements'] = [dict(self.a,item='M',name='Gear',start='2026-11-24',start_time='18:00',
+                                        end='2026-11-25',end_time='05:59')]
+        self.facts['draws'] = [dict(self.a,name='Discs',date='2026-11-25',time='06:00',quantity=40,returned=2,
+                                    return_date='2026-11-27',return_time='22:10:30'),
+                               dict(self.other,name='Brush',date='2026-11-28',time='04:46',quantity=1,returned=0),
+                               dict(self.b,name='Discs',date='2026-11-26',time='08:15',quantity=1,returned=0)]
+        self.save()
+        expected = {'active_days':3, 'last_at':'2026-11-27T22:10', 'mean_gap_days':1.5}
+        personal = qr.personal(self.dir, '00-aA')
+        company = qr.company(self.dir, qr.companies(self.dir)['companies'][0]['id'])
+        groups = {g['holder']:g for g in company['return_groups']}
+        self.assertEqual(personal['store_frequency'], expected)
+        self.assertEqual(groups['Alex Smith']['store_frequency'], expected)
+        self.assertNotIn('store_frequency', groups['Other Worker'])
+        self.assertEqual(by_worker(self.facts, person_name), {
+            ('A Ltd','Alex Smith'): expected,
+            ('B Ltd','Alex Smith'): {'active_days':1,'last_at':'2026-11-26T08:15','mean_gap_days':None}})
+        for scope, target in [('worker',dict(worker='Alex Smith',items=['A1'])), ('company',{})]:
+            report = qr.staff_onhire(self.dir, dict(scope=scope,company='A Ltd',**target), holdings_only=True)
+            self.assertEqual(next(g['store_frequency'] for g in report['return_groups'] if g['holder']=='Alex Smith'), expected)
+            if scope=='worker':
+                self.assertEqual(report['store_frequency'], expected)
+
+    def test_frequency_with_incomplete_sources_and_late_recorded_return(self):
+        from build_onhire_workbook import person_name
+        from store_frequency import by_worker
+        self.facts.update(asat='', sales_asat='', period_end='2026-11-25T23:59:59',
+                          shift_opening_date='2026-11-24')
+        self.facts['movements'] = [dict(self.a,item='A1',name='Gear',start='2026-11-25',start_time='08:00',
+                                        end='2026-11-26',end_time='08:00')]
+        self.facts['hires'][2]['time'] = '23:30'
+        self.facts['draws'][0].update(date='2026-11-27',time='08:00')
+        self.assertEqual(by_worker(self.facts, person_name), {('A Ltd','Alex Smith'):
+                         {'active_days':2,'last_at':'2026-11-26T08:00','mean_gap_days':1.0}})
+        self.facts['transactions_asat'] = ''
+        self.assertFalse(by_worker(self.facts, person_name))
+        self.save()
+        self.assertIsNone(qr.personal(self.dir, '00-aA')['store_frequency'])
 
     def test_staff_schedule_evidence_is_excluded_from_both_public_reports(self):
         self.facts["schedule_register"] = [{"billing":{"reference":"STAFF-PROFORMA"},

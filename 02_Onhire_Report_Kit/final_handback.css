@@ -7,26 +7,9 @@
 }
 .oh-final-review h3, .oh-final-review p { margin: 0; }
 .oh-final-review h3 { font-size: 1rem; line-height: 1.35; }
-.oh-final-review .oh-review-count { margin-block: .22rem; font-weight: 700; color: var(--tx); }
 .oh-final-review .oh-review-deadlines { margin-block: .25rem; font-size: .88rem; font-weight: 650; }
 .gear-first:has(.oh-final-review) #oh-crew-finish { display: none; }
-.oh-final-review p:last-child { font-size: .83rem; line-height: 1.5; color: var(--mu); }
-.oh-gear-company[data-earlier-count] { border-top-color: var(--warn); }
-.oh-earlier-count { display: block; text-align: end; color: var(--warn); font-weight: 700; }
-.oh-final-flag {
-  display: inline-flex;
-  align-items: center;
-  gap: .32em;
-  padding: .06em .42em;
-  border: 1px solid color-mix(in srgb, var(--warn) 56%, transparent);
-  border-radius: .3rem;
-  background: var(--warnbg);
-  color: var(--warn);
-  font-weight: 700;
-  box-shadow: 0 0 .4rem color-mix(in srgb, var(--warn) 20%, transparent);
-}
-.oh-final-flag::before { content: ''; width: .42em; height: .42em; border-radius: 50%; background: currentColor; }
-.oh-final-unknown { color: var(--mu); }
+.oh-final-review .oh-review-action { font-size: .83rem; line-height: 1.5; color: var(--mu); }
 .oh-held-note {
   margin: 0; padding: 0 .72rem .48rem; background: var(--panel2);
   color: var(--mu); font-size: .78rem; line-height: 1.45;
@@ -75,9 +58,8 @@
   }
 }
 @media print {
-  .oh-final-review, .oh-gear-holder[data-aged-assets], .oh-final-flag {
+  .oh-final-review, .oh-gear-holder[data-aged-assets] {
     box-shadow: none; border-color: #666; background: white; color: #171717;
   }
-  .oh-earlier-count { color: #171717; }
   .oh-held-note, .oh-held-note strong { color: #171717; background: none; }
 }

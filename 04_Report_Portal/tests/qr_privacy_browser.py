@@ -135,12 +135,11 @@ def exercise(browser, scope, fixture):
         expect(page.locator("#clear-entry")).to_be_hidden()
         assert not page.locator("#email-draft").get_attribute("href")
     open_report()
-    expect(page.locator(".handback-flag")).to_have_count(0)
+    expect(page.locator(".handback-summary")).to_have_count(0)
     page.clock.fast_forward(61_000)
-    expect(page.locator(".handback-flag").first).to_have_text("Issued before the final shifts")
     expect(page.locator(".handback-summary")).to_contain_text("Confirm the current balance")
-    if scope == "company":
-        expect(page.locator("#current-holders summary .handback-count").first).to_be_visible()
+    expect(page.locator("#current-gear")).not_to_contain_text("Issued before the final shifts")
+    expect(page.locator(".handback-flag,.handback-count,.handback-priority")).to_have_count(0)
     selector = "#person-shift" if scope == "personal" else "#current-holders > details > summary"
     shift_badge = page.locator(selector+" .worker-shift-badge").first
     expect(shift_badge).to_have_text("Day shift")
@@ -235,12 +234,17 @@ def exercise(browser, scope, fixture):
     for selector in (["#print", "#print-returns"] if scope == "company" else ["#print"]):
         page.locator(selector).click()
         expect(page.locator("#onhire-print tbody tr")).to_have_count(sum(len(g["items"]) for g in report["hires"]))
+        if scope == "personal":
+            expect(page.locator("#onhire-print header .store-use-days")).to_have_count(1)
+            expect(page.locator("#onhire-print tbody .store-use-days")).to_have_count(0)
+        else:
+            named = [g for g in report["return_groups"] if g["holder"] and g.get("store_frequency")]
+            expect(page.locator("#onhire-print tbody .store-use-days")).to_have_count(len(named))
         eligible = sum(a["held_over_24h"] for g in report["hires"] for a in g["items"])
         assert sum("*" in s for s in page.locator("#onhire-print tbody td:last-child").all_text_contents()) == eligible
         assert ("* Held over 24 hours" in page.locator("#onhire-print .print-count").inner_text()) == bool(eligible)
-        issue_cells = page.locator("#onhire-print tbody td:last-child").all_text_contents()
-        assert sum("†" in s for s in issue_cells) == page.locator("#current-gear .handback-flag").count()
-        expect(page.locator("#onhire-print .print-count")).to_contain_text("† Issued before the final shifts")
+        expect(page.locator("#onhire-print")).not_to_contain_text("†")
+        expect(page.locator("#onhire-print")).not_to_contain_text("Issued before the final shifts")
         expect(page.locator("#onhire-print header")).to_contain_text("Confirm current holdings")
         # A closing note after a full table can force an extra sheet without any assets.
         expect(page.locator("#onhire-print > table:last-child")).to_have_count(1)

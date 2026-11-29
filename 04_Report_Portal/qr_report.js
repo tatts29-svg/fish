@@ -15,7 +15,6 @@
   let transaction = null;
   const pdfRequests = new Map();
   const pdfFiles = new Map();
-  const issuedAssets = new WeakMap();
   const motionVisibility = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
     for (const entry of entries) entry.target.classList.toggle("report-in-view",entry.isIntersecting);
   }) : null;
@@ -375,36 +374,10 @@
       }
     }
     handbackPhase = phase;
-    panel.querySelectorAll(".handback-flag,.handback-count,.handback-summary").forEach(node => node.remove());
-    panel.querySelectorAll(".handback-priority").forEach(node => node.classList.remove("handback-priority"));
-    if (!state) return;
-    let earlier = 0;
-    for (const entry of panel.querySelectorAll(".gear-entry")) {
-      let count = 0;
-      for (const row of entry.querySelectorAll(".holding-assets tbody tr")) {
-        const asset = issuedAssets.get(row);
-        if (!asset || helper.classify(state, asset.date, asset.time) !== "earlier") continue;
-        const issued = row.querySelector('td[data-label="Issued (AEST)"]');
-        issued.append(el("span","handback-flag","Issued before the final shifts"));
-        row.classList.add("handback-priority");
-        count++;
-      }
-      if (!count) continue;
-      earlier += count;
-      entry.classList.add("handback-priority");
-      const heading = entry.querySelector(":scope > summary");
-      if (heading) heading.append(el("span","handback-count",units(count,"earlier issue")));
-    }
-    if (!earlier && !state.stale) return;
-    const note = panel.querySelector(".final-return-rule");
-    if (note) {
-      const summary = el("p","handback-summary");
-      if (earlier) summary.append(el("strong","",units(earlier,"asset")+" issued before the final shifts. "));
-      if (state.stale) {
-        const source = state.snapshotLabel ? "Last rental list "+state.snapshotLabel+"." : "Rental stock time unavailable.";
-        summary.append(source+" Confirm the current balance with the tool store.");
-      }
-      note.after(summary);
+    panel.querySelector(".handback-summary")?.remove();
+    if (state?.stale) {
+      const source = state.snapshotLabel ? "Last rental list "+state.snapshotLabel+"." : "Rental stock time unavailable.";
+      panel.querySelector(".final-return-rule")?.after(el("p","handback-summary",source+" Confirm the current balance with the tool store."));
     }
   }
   function issueKey(asset) {
@@ -461,7 +434,6 @@
     tbl.tHead.rows[0].lastElementChild.classList.add("screen-only");
     for (const [index,asset] of tool.items.entries()) {
       const row=tbl.tBodies[0].rows[index];
-      issuedAssets.set(row,asset);
       const numbers=window.QRHandover.assetNumbers(asset);
       if (numbers) {
         const assetCell=row.cells[byHolder ? 1 : 0];
@@ -602,6 +574,18 @@
       list.append(group);
     }
   }
+  function storeFrequency(record,compact=false) {
+    const days=record?.active_days;
+    if (!Number.isSafeInteger(days) || days<1) return null;
+    const gap=record.mean_gap_days, hasGap=days>1 && finite(gap) && gap>=1;
+    const label=compact ? "Store use · "+units(days,"day") : "Store use recorded on "+units(days,"operating day")+" this shutdown";
+    const cadence=hasGap ? (compact ? " · avg gap "+units(gap,"day") : " · "+units(gap,"day")+" apart on average") : "";
+    const note=el("small","store-use-days",label+cadence);
+    const last=record.last_at;
+    note.title="The operating day starts at 06:00 AEST."+
+      (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(last) ? " Latest recorded activity "+when(last)+" AEST." : "");
+    return note;
+  }
   function holderGroups(r) {
     // Older report projections may predate holder grouping.
     let holders=r.return_groups;
@@ -617,7 +601,7 @@
         Number(!a.holder)-Number(!b.holder) || names.compare(a.holder,b.holder));
     }
     return holders.map(g=>({name:g.holder || "Individual holder unconfirmed",unconfirmed:!g.holder,
-      count:g.items.length,items:g.items,shiftEvidence:g.shift_evidence,returnRating:g.return_rating}));
+      count:g.items.length,items:g.items,shiftEvidence:g.shift_evidence,returnRating:g.return_rating,storeFrequency:g.store_frequency}));
   }
   function hires(parent,r) {
     const panel=section(parent,"On hire to your crew",null,true);
@@ -671,6 +655,8 @@
         const identity=el("span","holder-identity");
         name.replaceWith(identity);
         identity.append(name,holderRating(g.returnRating,covered));
+        const use=storeFrequency(g.storeFrequency);
+        if (use) identity.append(use);
         heading.append(shiftBadge(g.shiftEvidence,g.name));
       }
       heading.append(el("span","badge",units(g.count,"asset")));
@@ -1186,6 +1172,7 @@
       const identity=$("report-heading").parentElement;
       identity.classList.remove("qr-hold-frame","report-in-view");
       identity.querySelector(".qr-hold-note")?.remove();
+      identity.querySelector(".store-use-days")?.remove();
       $("assigned-number").textContent = "";
       $("assigned-number").hidden = true;
     }
@@ -1206,7 +1193,11 @@
       $("assigned-number").textContent = "Badge no. " + r.assigned_number;
       $("assigned-number").hidden = false;
     }
-    if(personal) $("person-shift").append(shiftBadge(r.shift_evidence,r.name));
+    if(personal) {
+      $("person-shift").append(shiftBadge(r.shift_evidence,r.name));
+      const use=storeFrequency(r.store_frequency);
+      if (use) $("report-heading").parentElement.append(use);
+    }
     const who=personal && r.company ? r.company+" · " : "";
     $("report-subtitle").textContent=who+rentalSnapshot(r);
     const cov=chapter?.coverage || r.coverage || {};
@@ -1295,7 +1286,7 @@
     $("lookup").hidden=true;$("report").hidden=false;snapshot=r;
     $("report").classList.toggle("report-tab-hidden",document.hidden);
     updateHandback();
-    window.MMGStoryPreview?.mount(r,{personal,tools,returnPlan:finalReturnPlan(r),holderRating:record=>holderRating(record,tools),
+    window.MMGStoryPreview?.mount(r,{personal,tools,returnPlan:finalReturnPlan(r),storeFrequency,holderRating:record=>holderRating(record,tools),
       flagHeldGear:(frame,label,items)=>flagHeldGear(frame,label,items.filter(asset=>heldBeyondDay(r,asset)).length)});
     if (!background) {
       $("report-heading").focus({preventScroll:true});
@@ -1521,9 +1512,15 @@
       el("h1","",r.name), el("h2","",personal ? "Worker on-hire report" : "Company on-hire report"));
     const identityLine=personal ? [r.company, r.assigned_number && "Badge no. "+r.assigned_number].filter(Boolean) : [];
     header.append(el("p","", [...identityLine, rentalSnapshot(r)].join(" · ")));
+    const groups=personal ? r.hires : holderGroups(r);
+    if (personal) {
+      const use=storeFrequency(r.store_frequency);
+      if (use) header.append(use);
+    } else if (groups.some(g=>!g.unconfirmed && g.storeFrequency?.active_days>0)) {
+      header.append(el("p","print-use-key","Store use counts recorded operating days this shutdown. The average gap is measured between those days."));
+    }
     sheet.append(header);
 
-    const groups=personal ? r.hires : holderGroups(r);
     const total=groups.reduce((sum,g)=>sum+g.items.length,0);
     if (total) {
       const plan=finalReturnPlan(r,true);
@@ -1538,11 +1535,16 @@
       const body=table.createTBody();
       const handback=window.MMGFinalHandback;
       const state=r.return_instruction && handback?.state(r.return_instruction,r.coverage?.rental_asat || r.asat,Date.now());
-      let marked=false, earlier=false;
+      let marked=false;
       for (const group of groups) {
-        for (const asset of group.items) {
+        for (const [index,asset] of group.items.entries()) {
           const row=body.insertRow();
-          if (!personal) row.insertCell().textContent=group.name;
+          if (!personal) {
+            const worker=row.insertCell();
+            worker.textContent=group.name;
+            const use=index===0 && !group.unconfirmed && storeFrequency(group.storeFrequency,true);
+            if (use) worker.append(use);
+          }
           row.insertCell().textContent=personal ? group.name : asset.name || "Equipment";
           row.insertCell().textContent=asset.mmg_owned || asset.mmg_barcode
             ? asset.mmg_barcode || "MMG reference not recorded" : asset.item || "Number unavailable";
@@ -1550,14 +1552,9 @@
           const held=heldBeyondDay(r,asset);
           issued.textContent=issueStamp(asset)+(held ? "*" : "");
           if (held) marked=true;
-          if (state && handback.classify(state,asset.date,asset.time)==="earlier") {
-            issued.append("†");
-            earlier=true;
-          }
         }
       }
       if (marked) count.append(" · * Held over 24 hours at this snapshot.");
-      if (earlier) count.append(" · † Issued before the final shifts.");
       if (state?.stale) {
         const source=state.snapshotLabel ? "The rental list predates this shift." : "Rental snapshot time unavailable.";
         header.append(el("p","",source+" Confirm current holdings with the tool store."));

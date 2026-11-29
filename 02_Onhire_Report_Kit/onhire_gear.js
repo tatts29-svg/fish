@@ -14,7 +14,7 @@ window.MMGOnHireGear = (() => {
     return compareHireNames(a[0], b[0]);
   }
 
-  function assetPiece(row, review, heldOverDay) {
+  function assetPiece(row, heldOverDay) {
     const mmg = isMmgAsset(row.item,row.own);
     const id = mmg ? mmgAssetBarcodes.get(row.item) || 'Not recorded' : row.item || 'Unrecorded';
     const prefix = mmg ? 'MMG asset reference' : 'Asset';
@@ -25,14 +25,11 @@ window.MMGOnHireGear = (() => {
     const band = known ? row.hire_age_band : 'unknown';
     const label = heldOverDay && (!known || row.on_hire_days === 1) ? 'Held over 24 hours'
       : known ? row.hire_age_label + ' on hire' : 'Age unavailable';
-    const issue = review?.issues.get(row);
-    const flag = issue === 'earlier' ? '<span class="oh-final-flag">Issued before the final shifts</span>'
-      : issue === 'unknown' ? '<span class="oh-final-unknown">Issue timing unconfirmed</span>' : '';
-    return `<span class="oh-gear-piece"${heldOverDay ? ' data-held-over-day title="Held over 24 hours at the rental snapshot"' : ''}${issue ? ' data-final-issue="'+issue+'"' : ''}><span class="oh-asset-prefix">${prefix}</span> ${identifier}
-      <span class="oh-hire-age" data-age-band="${band}">${esc(label)}</span>${flag}</span>`;
+    return `<span class="oh-gear-piece"${heldOverDay ? ' data-held-over-day title="Held over 24 hours at the rental snapshot"' : ''}><span class="oh-asset-prefix">${prefix}</span> ${identifier}
+      <span class="oh-hire-age" data-age-band="${band}">${esc(label)}</span></span>`;
   }
 
-  function product(group, review, older) {
+  function product(group, older) {
     const row = group[0];
     const tool = row.dk && D.tools[row.dk];
     const name = row.desc || tool?.name || 'Unrecorded equipment';
@@ -46,7 +43,7 @@ window.MMGOnHireGear = (() => {
     const items = [...group].sort((a, b) => compareHireNames(a.item, b.item));
     return `<li class="oh-product" data-variant="${esc(row.dk || name)}">${image}${title}
       <span class="oh-product-qty" aria-label="${plural(group.length,'asset')}">×${fmt(group.length)}</span>
-      <div class="oh-product-ids">${items.map(item => assetPiece(item, review, older.has(item))).join('')}</div></li>`;
+      <div class="oh-product-ids">${items.map(item => assetPiece(item, older.has(item))).join('')}</div></li>`;
   }
 
   function hasObservations(pair) {
@@ -60,10 +57,62 @@ window.MMGOnHireGear = (() => {
     return 1 + Math.floor((16*pair.same+pair.eligible)/(2*pair.eligible))/2;
   }
 
+  const starPoints = [[10,1.8],[12.5,7],[18.2,7.8],[14.1,11.8],[15.1,17.5],
+    [10,14.8],[4.9,17.5],[5.9,11.8],[1.8,7.8],[7.5,7]];
+  const outline = 'M' + starPoints.join(' ') + 'Z';
+
+  function partialStar(fraction) {
+    // Cut the star polygon at the earned width before sending it to the browser.
+    // Thus an unearned portion has no orange geometry, even when the halo is animated.
+    const edge = 1.8 + 16.4 * fraction, kept = [];
+    let [lastX,lastY] = starPoints[starPoints.length-1];
+    for (const [x,y] of starPoints) {
+      if ((lastX <= edge) !== (x <= edge)) {
+        kept.push([edge,lastY + (y-lastY) * (edge-lastX) / (x-lastX)]);
+      }
+      if (x <= edge) kept.push([x,y]);
+      lastX=x; lastY=y;
+    }
+    return 'M' + kept.join(' ') + 'Z';
+  }
+
+  function drawStars(score, size) {
+    const building = score === null;
+    const identity = building ? 'aria-hidden="true"' : `role="img" aria-label="${score} out of 5"`;
+    let slots = '';
+    for (let index=0; index<5; index++) {
+      const fraction = building ? 0 : Math.min(1, Math.max(0, score-index));
+      const shape = fraction === 1 ? outline : fraction > 0 ? partialStar(fraction) : '';
+      const halo = shape || (building ? outline : '');
+      slots += `<g transform="translate(${index*20} 0)">` +
+        (halo ? `<path class="star-halo" d="${halo}" fill="none"/>` : '') +
+        `<path class="star-shell" d="${outline}" fill="none"/>` +
+        (shape ? `<path class="star-earned" d="${shape}" fill="currentColor"/>` : '') + '</g>';
+    }
+    return `<svg class="stars mmg-star-strip${size === 'lg' ? ' lg' : ''}" width="100" height="20" viewBox="0 0 100 20" ${identity} focusable="false">${slots}</svg>`;
+  }
+
   function buildingRating(name) {
     if (missingHireName(name) || !/\p{L}/u.test(name) ||
         /(?:^store account$|free issue$|tool store consumables issue$)/i.test(name.trim())) return '';
-    return '<span class="mmg-building-rating"><svg class="stars" width="100" height="20" viewBox="0 0 100 20" aria-hidden="true" focusable="false"><use class="star-shell" href="#rating-strip"/></svg><span>Building return rating</span></span>';
+    return '<span class="mmg-building-rating">' + drawStars(null) + '<span>Building return rating</span></span>';
+  }
+
+  function storeUseText(record) {
+    const days = record?.active_days;
+    if (!record) return '';
+    if (!Number.isInteger(days) || days < 1) return 'Store use frequency unconfirmed';
+    const count = 'Store use recorded on ' + days + ' operating ' + (days === 1 ? 'day' : 'days') + ' this shutdown';
+    const gap = record.mean_gap_days;
+    if (days < 2 || !Number.isFinite(gap) || gap < 1) return count;
+    return count + ' · ' + gap + (gap === 1 ? ' day' : ' days') + ' apart on average';
+  }
+
+  function offlineStoreUse(record) {
+    // The signed-in copy projects only the fields permitted for its role.
+    if (!record || document.querySelector('meta[name="mmg-report-version"]')) return '';
+    const text = storeUseText(record);
+    return text ? '<small class="staff-store-use">' + text + '</small>' : '';
   }
 
   function companyRating(name) {
@@ -135,46 +184,39 @@ window.MMGOnHireGear = (() => {
     return `<div class="oh-report-actions noprint" role="group" data-report-company="${esc(company)}"${worker?' data-report-worker="'+esc(worker)+'"':''} aria-label="${esc(subject)}">${buttons}</div>`;
   }
 
-  function earlierCount(rows, review) {
-    return review ? rows.filter(row => review.issues.get(row) === 'earlier').length : 0;
+  function countLine(rows, state) {
+    return `<small>${plural(rows.length,'asset')} ${state?.stale ? 'on snapshot' : 'still out'}</small>`;
   }
 
-  function countLine(rows, count, review) {
-    const priority = count ? `<span class="oh-earlier-count">${plural(count,'earlier issue')}</span>` : '';
-    return `<small>${plural(rows.length,'asset')} ${review?.state.stale ? 'on snapshot' : 'still out'}${priority}</small>`;
-  }
-
-  function reviewSummary(rows, review) {
-    if (!review) return '';
-    const count = earlierCount(rows, review);
-    const collection = review.state.phase === 'collection';
+  function reviewSummary(state) {
+    if (!state) return '';
+    const collection = state.phase === 'collection';
     const heading = collection ? 'Demobilisation returns' : 'Final shift returns';
-    const total = count ? plural(count, 'earlier issue') : 'No confirmed earlier issues in this selection';
     const plan = D.return_instruction;
     const dayDate = shiftDate(plan.day_shift_date), finishDate = shiftDate(plan.night_finish_date);
     const deadlines = collection
       ? `The final night shift ended at ${plan.night_store_finish} ${finishDate} AEST. Check late returns with the demobilisation crew.`
       : `Day shift by ${plan.day_store_finish} ${dayDate} · Night shift by ${plan.night_store_finish} ${finishDate} AEST. Return gear before leaving site if finishing early.`;
-    const action = review.state.stale
-      ? 'Check the latest rental stock before contacting crews. ' + (review.state.snapshotLabel ? 'Last snapshot · '+review.state.snapshotLabel+'.' : 'Rental snapshot time unavailable.')
+    const action = state.stale
+      ? 'Check the latest rental stock before contacting crews. ' + (state.snapshotLabel ? 'Last snapshot · '+state.snapshotLabel+'.' : 'Rental snapshot time unavailable.')
       : collection ? '' : 'Companies should check that all gear is back before workers leave site.';
-    return `<section class="oh-final-review" aria-label="${heading}" data-phase="${review.state.phase}">
-      <h3>${heading}</h3><p class="oh-review-count">${esc(total)}</p>
+    return `<section class="oh-final-review" aria-label="${heading}" data-phase="${state.phase}">
+      <h3>${heading}</h3>
       <p class="oh-review-deadlines">${esc(deadlines)}</p>
-      <p>Flags mark gear issued before 05:30 AEST on ${esc(dayDate)}. ${esc(action)}</p></section>`;
+      ${action ? '<p class="oh-review-action">'+esc(action)+'</p>' : ''}</section>`;
   }
 
-  function holder([name, rows], record, evidence, id, review) {
+  function holder([name, rows], record, evidence, id, state) {
     const variants = [...groupRows(rows, r => JSON.stringify([r.dk, r.desc, r.own])).values()];
     variants.sort((a, b) => String(a[0].desc || '').localeCompare(String(b[0].desc || '')));
     const shift = shiftBadge(evidence, id);
-    const count = earlierCount(rows, review);
     const score = sameShiftScore(record);
     const older = new Set(rows.filter(row => window.MMGFinalHandback?.heldOver24Hours?.(D.asat,row.date,row.time,row.held_over_24h)));
     const ageNote = older.size ? `<p class="oh-held-note"><strong>Held over 24 hours</strong> · ${plural(older.size,'asset')} at the rental snapshot</p>` : '';
-    return `<section class="oh-gear-holder" data-holder="${esc(name)}"${older.size ? ' data-aged-assets="'+older.size+'"' : ''}${count ? ' data-earlier-count="'+count+'"' : ''}>
-      <h4><span class="oh-holder-identity"><span>${esc(name || 'Holder unrecorded')}</span>${nameRating(name,score)}${shift.badge}</span>${countLine(rows,count,review)}</h4>
-      ${ageNote}${reportActions(rows[0].co,name)}${shift.detail}${returnRecord(record,score)}<ul class="oh-products">${variants.map(group => product(group,review,older)).join('')}</ul></section>`;
+    return `<section class="oh-gear-holder" data-holder="${esc(name)}"${older.size ? ' data-aged-assets="'+older.size+'"' : ''}>
+      <h4><span class="oh-holder-identity"><span>${esc(name || 'Holder unrecorded')}</span>${nameRating(name,score)}${shift.badge}</span>${countLine(rows,state)}</h4>
+      ${offlineStoreUse(rows[0].store_frequency)}
+      ${ageNote}${reportActions(rows[0].co,name)}${shift.detail}${returnRecord(record,score)}<ul class="oh-products">${variants.map(group => product(group,older)).join('')}</ul></section>`;
   }
 
   function render(container, rows, records, shiftRecords, state) {
@@ -182,18 +224,15 @@ window.MMGOnHireGear = (() => {
       container.innerHTML = '<p class="empty">No gear is on hire in this selection.</p>';
       return;
     }
-    const review = state && {state, issues:new Map(rows.map(row =>
-      [row, window.MMGFinalHandback.classify(state,row.date,row.time)]))};
     const companies = [...groupRows(rows, r => r.co || '').entries()].sort(compareGroupNames);
     let index = 0;
-    container.innerHTML = reviewSummary(rows, review) + companies.map(([company, holdings]) => {
+    container.innerHTML = reviewSummary(state) + companies.map(([company, holdings]) => {
       const workers = groupRows(holdings, r => r.who && r.who !== '—' ? r.who : '');
-      const count = earlierCount(holdings, review);
-      return `<section class="oh-gear-company" data-company="${esc(company)}"${count ? ' data-earlier-count="'+count+'"' : ''}>
-        <h3><span class="oh-company-identity"><span>${esc(company || 'Company unrecorded')}</span>${nameRating(company,sameShiftScore(records.get(JSON.stringify([company]))))}</span>${countLine(holdings,count,review)}</h3>
+      return `<section class="oh-gear-company" data-company="${esc(company)}">
+        <h3><span class="oh-company-identity"><span>${esc(company || 'Company unrecorded')}</span>${nameRating(company,sameShiftScore(records.get(JSON.stringify([company]))))}</span>${countLine(holdings,state)}</h3>
         ${reportActions(company)}<div class="oh-gear-crew">${[...workers.entries()].sort(compareGroupNames).map(entry => {
           const key = JSON.stringify([company,entry[0]]);
-          return holder(entry, records.get(key), shiftRecords.get(key), 'oh-shift-' + (++index), review);
+          return holder(entry, records.get(key), shiftRecords.get(key), 'oh-shift-' + (++index), state);
         }).join('')}</div></section>`;
     }).join('');
   }
@@ -301,5 +340,5 @@ window.MMGOnHireGear = (() => {
     }
     window.MMGOnhireReportActions.open(request);
   });
-  return {mount,shiftLabel,reportActions,buildingRating,companyRating};
+  return {mount,shiftLabel,reportActions,buildingRating,companyRating,drawStars,storeUseText,offlineStoreUse};
 })();

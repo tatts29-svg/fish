@@ -133,7 +133,7 @@
     return feature;
   }
 
-  function crewFeature(report,flagHeldGear,holderRating) {
+  function crewFeature(report,flagHeldGear,holderRating,storeFrequency) {
     const groups = (report.return_groups || []).filter(g=>Array.isArray(g.items) && g.items.length);
     if (!groups.length) return null;
     const destinations = new Map();
@@ -177,10 +177,15 @@
         node("span","sp-holder-count",assets(g.items.length)));
       const mark=g.holder && holderRating?.(g.return_rating);
       if (mark) name.append(mark);
+      const use=g.holder && storeFrequency?.(g.store_frequency);
+      if (use) {
+        use.id="crew-store-use-"+list.childElementCount;
+        name.append(use);
+      }
       const age=flagHeldGear?.(name,name,g.items);
       if (content!==row) {
         if (age) age.id="crew-snapshot-age-"+list.childElementCount;
-        const labels=[mark?.id,age?.id].filter(Boolean);
+        const labels=[mark?.id,use?.id,age?.id].filter(Boolean);
         if (labels.length) content.setAttribute("aria-describedby",labels.join(" "));
       }
       if (total === report.hire_count && total > 0) {
@@ -404,13 +409,13 @@
     for (const el of inserted.splice(0)) el.remove();
   }
 
-  function mount(report, {personal,tools,returnPlan,flagHeldGear,holderRating} = {}) {
+  function mount(report, {personal,tools,returnPlan,flagHeldGear,holderRating,storeFrequency} = {}) {
     reset();
     if (!document.documentElement.classList.contains("qr-story-preview") ||
         !report || !Array.isArray(report.hires) || (personal ? report.kind !== "person" : report.kind !== "company")) return;
     const header=document.querySelector("#report .report-head"), gear=document.getElementById("current-gear");
     if (!header || !gear) return;
-    const feature=personal ? workerFeature(report,flagHeldGear) : crewFeature(report,flagHeldGear,holderRating);
+    const feature=personal ? workerFeature(report,flagHeldGear) : crewFeature(report,flagHeldGear,holderRating,storeFrequency);
     if (feature) {
       const gearLabel = count(report.hire_count) && report.hire_count > 1 ? "View all "+assets(report.hire_count) : "View asset details";
       const next=node("a","sp-anchor",personal ? gearLabel : "Open crew return list");

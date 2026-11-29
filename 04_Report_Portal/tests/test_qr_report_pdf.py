@@ -56,10 +56,10 @@ class ScopedPdfTests(unittest.TestCase):
                 self.assertEqual(stream.count(".94902 .384314 .133333 rg"), filled)
                 self.assertEqual(len(re.findall(r"re W\*? n", stream)), clips)
 
-    def output(self, report):
+    def output(self, report, *, returns_only=False):
         # Built-in PDF fonts keep these fixture text streams readable without adding a PDF parser dependency.
         with patch.object(rl_config, "pageCompression", 0):
-            pdf = render_pdf(report)
+            pdf = render_pdf(report, returns_only=returns_only)
         self.assertTrue(pdf.startswith(b"%PDF-"))
         self.assertRegex(pdf, rb"/MediaBox\s*\[\s*0\s+0\s+595\.27\d*\s+841\.88\d*\s*\]")
         return pdf
@@ -156,7 +156,7 @@ class ScopedPdfTests(unittest.TestCase):
                     r["return_instruction"] = None
                     self.assertNotIn(b"Final shift returns", render_pdf(r, returns_only=list_only))
 
-    def test_final_handback_flags_in_worker_company_and_return_list_pdfs(self):
+    def test_final_shift_notice_belongs_to_the_report_not_the_individual_items(self):
         plan = dict(day_shift_date="2026-11-30", night_shift_date="2026-11-30",
                     night_finish_date="2026-12-01", day_store_finish="18:00", night_store_finish="06:00",
                     timezone="AEST", late_return_collection_date="2026-12-01", snapshot_stage="before_final_shifts")
@@ -179,33 +179,31 @@ class ScopedPdfTests(unittest.TestCase):
                     pdf = pdf.replace(b") Tj T* (", b" ")
                     self.assertIn(b"30 Nov 2026 05:39 AEST", pdf)
                     self.assertIn(b"The rental list predates this shift", pdf)
-                    self.assertIn(b"Issued before", pdf)
-                    for i, item in enumerate(rows):
-                        section = pdf.split(item["item"].encode(), 1)[1]
-                        if i + 1 < len(rows):
-                            section = section.split(rows[i + 1]["item"].encode(), 1)[0]
-                        marked = rb"\206)" in section if holdings or list_only else b"(Issued before" in section
-                        self.assertEqual(marked, i in (0, 3), i)
+                    for label in (b"final shift", b"18:00", b"06:00"):
+                        self.assertIn(label, pdf)
+                    for removed in (b"Issued before the final shifts", b"final-shift pickup window", rb"\206"):
+                        self.assertNotIn(removed, pdf)
+                    for item in rows:
+                        self.assertIn(item["item"].encode(), pdf)
 
-    def test_handback_print_window_and_future_issue_boundaries(self):
-        from qr_report_pdf import _handback_window, _earlier_issue
+    def test_print_snapshot_freshness_at_shift_boundaries(self):
+        from qr_report_pdf import _snapshot_predates_shift
         plan = dict(day_shift_date="2026-11-30", night_shift_date="2026-11-30",
                     night_finish_date="2026-12-01", day_store_finish="18:00", night_store_finish="06:00",
                     timezone="AEST", late_return_collection_date="2026-12-01")
-        def state(stamp, pull="2026-11-30T05:20+10:00", policy=plan):
-            return _handback_window(policy, pull, datetime.fromisoformat(stamp))
-        self.assertIsNone(state("2026-11-30T05:59:59+10:00"))
-        self.assertTrue(state("2026-11-30T06:00+10:00")[2])
-        self.assertFalse(state("2026-11-30T17:59+10:00", "2026-11-30T06:30")[2])
-        self.assertTrue(state("2026-11-30T18:00+10:00", "2026-11-30T06:30")[2])
-        self.assertIsNotNone(state("2026-12-01T05:59:59+10:00"))
-        self.assertIsNotNone(state("2026-12-01T06:00+10:00"))
-        self.assertIsNone(state("2026-12-01T06:00+10:00", policy={**plan, "late_return_collection_date":None}))
-        self.assertIsNone(state("2026-12-02T00:00+10:00"))
-        self.assertIsNone(state("2026-11-30T06:00+10:00", "2026-11-30T06:01"))
-        self.assertIsNone(state("2026-11-30T06:00+10:00", "2026-11-30"))
-        self.assertIsNone(state("2026-11-30T08:00+10:00", policy={**plan, "day_store_finish":"16:00"}))
-        self.assertFalse(_earlier_issue(dict(date="2026-11-30", time="05:21"), state("2026-11-30T08:00+10:00")))
+        def stale(stamp, pull="2026-11-30T05:20+10:00", policy=plan):
+            return _snapshot_predates_shift(policy, pull, datetime.fromisoformat(stamp))
+        self.assertFalse(stale("2026-11-30T05:59:59+10:00"))
+        self.assertTrue(stale("2026-11-30T06:00+10:00"))
+        self.assertFalse(stale("2026-11-30T17:59+10:00", "2026-11-30T06:30"))
+        self.assertTrue(stale("2026-11-30T18:00+10:00", "2026-11-30T06:30"))
+        self.assertTrue(stale("2026-12-01T05:59:59+10:00"))
+        self.assertTrue(stale("2026-12-01T06:00+10:00"))
+        self.assertFalse(stale("2026-12-01T06:00+10:00", policy={**plan, "late_return_collection_date":None}))
+        self.assertFalse(stale("2026-12-02T00:00+10:00"))
+        self.assertFalse(stale("2026-11-30T06:00+10:00", "2026-11-30T06:01"))
+        self.assertFalse(stale("2026-11-30T06:00+10:00", "2026-11-30"))
+        self.assertFalse(stale("2026-11-30T08:00+10:00", policy={**plan, "day_store_finish":"16:00"}))
 
     def test_company_return_sheet_scopes_to_groups_and_handles_missing_date(self):
         r = projection(2)
@@ -246,6 +244,38 @@ class ScopedPdfTests(unittest.TestCase):
             self.assertEqual(pdf.count(f"(SD-123/{index:03d})".encode()), 1)
         for excluded in (b"PRIVATE HISTORY", b"ZINI-PRIVATE", b"SAME-SHIFT RETURN RATING"):
             self.assertNotIn(excluded, pdf)
+        for group in report["return_groups"]:
+            group.update(store_frequency={"active_days":3, "mean_gap_days":2},
+                         shift_evidence={"source":"last_issue","shift":"night"})
+        with_frequency = self.output(report)
+        self.assertLessEqual(len(re.findall(rb"/Type /Page\b", with_frequency)), 2)
+        self.assertEqual(with_frequency.count(b"(3 operating days)"), 29)
+        self.assertEqual(with_frequency.count(b"(Avg gap 2 days)"), 29)
+        for index in range(29):
+            self.assertEqual(with_frequency.count(f"(SD-123/{index:03d})".encode()), 1)
+
+    def test_store_frequency_on_worker_and_company_pdf_variants(self):
+        report = projection(2)
+        stats = dict(active_days=3, mean_gap_days=2.5, last_at="2026-11-28T02:55")
+        items = [dict(name="Driver", **v) for v in report["hires"][0]["items"]]
+        report.update(return_groups=[dict(holder="Pat Crew", store_frequency=stats, items=items)],
+                      activity=[], consumables=[], consumable_summary={}, history=[])
+        for kind, compact, returns in (("person",False,False), ("person",True,False), ("company",False,False),
+                                       ("company",True,False), ("company",False,True)):
+            with self.subTest(kind=kind, compact=compact, returns=returns):
+                pdf = self.output(dict(report, kind=kind, holdings_only=compact, store_frequency=stats),
+                                  returns_only=returns).replace(b") Tj T* (", b" ")
+                self.assertEqual(pdf.count(b"Store use on 3 operating days"), 1)
+                self.assertIn(b"2.5 days apart on average", pdf)
+        report["return_groups"] = [dict(holder="Pat Crew", items=items, store_frequency={"active_days":1}),
+                                   dict(holder=None, items=[], store_frequency=stats)]
+        compact = self.output(dict(report, holdings_only=True))
+        self.assertIn(b"(1 operating day)", compact)
+        self.assertNotIn(b"Avg gap", compact)
+        self.assertNotIn(b"3 operating days", compact)
+        for value in (None, {}, {"active_days":0}, {"active_days":True}):
+            self.assertNotIn(b"Store use on ", self.output(dict(report, kind="person", holdings_only=True,
+                                                               store_frequency=value)))
 
     def test_onhire_print_marks_only_the_eligible_assets(self):
         for kind in ("person", "company"):

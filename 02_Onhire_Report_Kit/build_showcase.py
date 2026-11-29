@@ -819,6 +819,23 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
         for holder in data["hirers"]:
             holder["shift_evidence"] = shifts.get((holder["co"], holder["name"]), unconfirmed())
         data["return_followup"] = rental_return_patterns.staff_report(private_facts, kit.person_name, histories)
+        from store_frequency import by_worker
+        frequencies = by_worker(private_facts, kit.person_name)
+        current = {(row["co"], row["who"]) for row in onhire_rows}
+        # All dashboard roles can see current holders. The separately authorised
+        # staff projection adds other named visitors only for store and manager users.
+        companies = collections.defaultdict(set)
+        for source in ("workers", "hires", "movements", "draws"):
+            for row in private_facts.get(source, ()):
+                companies[kit.person_name(row["hirer"]).casefold()].add(row.get("company") or kit.co_name(row["employer"]))
+        for row in onhire_rows:
+            value = frequencies.get((row["co"], row["who"]))
+            if value:
+                row["store_frequency"] = value
+        for row in people_rows:
+            key = row["co"], row["name"]
+            if key in current and key in frequencies and len(companies[row["name"].casefold()]) == 1:
+                row["store_frequency"] = frequencies[key]
     return data
 
 
@@ -1050,7 +1067,7 @@ def render(data, fonts, logo=None, client="MMG"):
                     page = page.replace(f"/*__{feature.upper()}_{extension.upper()}__*/", asset.read())
     if client == "MMG":
         with open(os.path.join(HERE, "name_ratings.css"), encoding="utf-8") as asset:
-            page = page.replace("</head>", '<style data-mmg-name-ratings="3">' + asset.read() + '</style></head>', 1)
+            page = page.replace("</head>", '<style data-mmg-name-ratings="4">' + asset.read() + '</style></head>', 1)
     if client == "MMG" and data.get("stock_categories"):
         for filename in ("stock_catalogue.css", "annual_usage.css", "annual_usage.js", "tooling_catalogue.js", "tooling_annual.js", "consumables_catalogue.js"):
             marker = filename.upper().replace(".", "_")

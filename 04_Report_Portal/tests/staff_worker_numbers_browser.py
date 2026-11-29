@@ -63,6 +63,9 @@ def exercise(browser, host, width, height, role):
         expect(tag).to_have_text('Badge no. 003')
         expect(tag).to_be_visible()
         expect(company.locator('.staff-badge-number')).to_have_count(1)
+        use = 'Store use recorded on 2 operating days this shutdown · 2 days apart on average'
+        expect(holder.locator('.staff-store-use')).to_have_text(use)
+        expect(page.locator('[data-holder="Other Worker"] .staff-store-use')).to_have_text('Store use recorded on 1 operating day this shutdown')
         expect(page.locator('[data-holder="Other Worker"] .staff-badge-number')).to_have_count(0)
         page.locator('#oh-analysis > summary').click()
         group = page.locator('.oh-co-group[data-company="Example Engineering"]')
@@ -74,6 +77,7 @@ def exercise(browser, host, width, height, role):
         table.locator('[data-open="co:Example Engineering"]').click()
         drawer = page.locator('#dbody')
         for item in ('.chip', 'td[data-open^="p:"]'):
+            expect(drawer.locator(item).locator('.staff-store-use')).to_have_text(use)
             expect(drawer.locator(item + ' .staff-badge-number')).to_have_text('Badge no. 003')
         page.locator('#dclose').click()
         holder.locator('.oh-product-title').click()
@@ -89,13 +93,17 @@ def exercise(browser, host, width, height, role):
         person = page.locator('.pp-entry').filter(has_text='Alex Smith')
         if role == 'client':
             expect(person.locator('.staff-badge-number')).to_have_count(0)
+            expect(person.locator('.staff-store-use')).to_have_text(use)
             person.click()
             expect(drawer.locator('h3')).to_have_text('Alex Smith')
             expect(drawer.locator('.staff-badge-number')).to_have_count(0)
+            expect(drawer.locator('.dh .staff-store-use')).to_have_text(use)
         else:
             expect(person.locator('.staff-badge-number')).to_be_visible()
+            expect(person.locator('.staff-store-use')).to_have_text(use)
             person.click()
             expect(drawer.locator('h3 .staff-badge-number')).to_have_text('Badge no. 003')
+            expect(drawer.locator('.dh .staff-store-use')).to_have_text(use)
         assert not errors, errors
     finally:
         context.close()
@@ -106,6 +114,14 @@ if __name__ == '__main__':
     site.setUp()
     try:
         publish(site.root)
+        # Reconcile an existing saved dashboard from the scoped, dated register.
+        facts_path = site.root / 'qr-report-data.json'
+        facts = json.loads(facts_path.read_text())
+        for asset in facts['hires']:
+            asset.update(date='2026-11-28', time='17:30')
+        worker = next(row for row in facts['hires'] if row['hirer'] == 'Alex Smith')
+        facts['draws'].append(dict(worker, date='2026-11-26', time='06:00', quantity=1, returned=0))
+        facts_path.write_text(json.dumps(facts))
         host = 'http://%s:%s' % site.httpd.server_address
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(executable_path=shutil.which('chromium'))

@@ -3880,6 +3880,7 @@ const lc=t=>t.startsWith('PPE')?t:t[0].toLowerCase()+t.slice(1);
 function stars(r, size) {
   if (r == null || r === '' || !Number.isFinite(Number(r))) return '';
   const score = Math.min(5, Math.max(0, Number(r)));
+  if (window.MMGOnHireGear?.drawStars) return window.MMGOnHireGear.drawStars(score,size);
   const label = score + ' out of 5';
   return `<svg class="stars${size === 'lg' ? ' lg' : ''}" width="100" height="20" viewBox="0 0 100 20" role="img" aria-label="${label}"><title>${label}</title><use class="star-shell" href="#rating-strip"/>${score > 0 ? `<svg width="${score * 20}" height="20" overflow="hidden"><use class="star-earned" href="#rating-strip"/></svg>` : ''}</svg>`;
 }
@@ -3910,7 +3911,7 @@ p(k){const p=PB[k];if(!p)return '<div class="dh"><h3>No record</h3></div>';const
  const why=p.rating==null?'':p.left>0?`<div class="note w"><b>${plural(p.left,'tool')} not returned</b> by the end of a shut.</div>`:`<div class="note g"><b>Returned everything:</b> ${fmt(p.ret)} of ${fmt(p.iss)} tools. ${pct(p.w12)} were back within the same shift (12 hours).</div>`;
  const flags=p.flags.map(f=>`<div class="note"><b>High ${esc(lc(f.type))} use:</b> ${f.units} units a shut. Most people who draw them take about ${f.typical}.</div>`).join('');
  const cmax=Math.max(0,...p.cons.map(c=>c.units));
- return `<div class="dh"><div><h3>${esc(p.name)}</h3><div class="ssub"><span class="lk" data-open="co:${esc(p.co)}">${esc(p.co)}</span>${p.now?` · <span class="stock-figure-issued">${plural(p.now,'item')} out now</span>`:''}</div>${mmgDugaldRiver ? rate : ''}</div></div>`+
+ return `<div class="dh"><div><h3>${esc(p.name)}</h3><div class="ssub"><span class="lk" data-open="co:${esc(p.co)}">${esc(p.co)}</span>${p.now?` · <span class="stock-figure-issued">${plural(p.now,'item')} out now</span>`:''}</div>${mmgDugaldRiver ? rate : ''}${window.MMGOnHireGear?.offlineStoreUse?.(p.store_frequency) || ''}</div></div>`+
  workerActions+(mmgDugaldRiver ? '' : rate)+why+flags+
  stat([[stockFigure(p.iss,'issued'),'Tools issued'],[stockFigure(p.ret,'returned'),'Tools returned'],[pct(p.w12),'Back same shift'],[p.hold==null?'–':p.hold+' h','Typical time out']])+
  (rs.length?`<h5>Has out now</h5>`+tbl(['Item','Item number','Hired · days on hire'],rs.map(r=>ohRow(r,0))):'')+
@@ -4070,7 +4071,7 @@ function initPeople(){const rated=D.people.filter(p=>p.rating!=null),fl=D.people
 $('#pp-lead').textContent=`Everyone who has used the ${CLIENT} tool store. The returns rating shows how promptly each person brings tools back; a flag marks unusually high use of one consumable type.`;
 stats($('#pp-stats'),[[D.people.length,'People on record'],[now.length,'Holding gear now'],[rated.filter(p=>p.rating>=4.5).length,`Rated 4.5 or better, of ${rated.length} rated`],[fl.length,'Flagged for high consumable use',fl.length?'w':'']]);
 let mode='all',q='';
-const rowP=p=>`<button type="button" class="prow pp-entry" data-open="p:${esc(p.key)}"><span class="pp-identity"><strong class="pn">${esc(p.name)}</strong><span class="pc">${esc(p.co)}</span></span><span class="pp-rating">${p.rating!=null?`${stars(p.rating)}<span class="pp-score" aria-hidden="true">${esc(p.rating)} / 5</span>`:(window.MMGOnHireGear?.buildingRating?.(p.name) || '<span class="pp-unrated">Not rated yet</span>')}</span><span class="tags pp-status">${p.now?`<span class="pill pp-out">${p.now} out now</span>`:''}${p.flags.map(f=>`<span class="pill w">High ${esc(lc(f.type))}</span>`).join('')}</span></button>`;
+const rowP=p=>`<button type="button" class="prow pp-entry" data-open="p:${esc(p.key)}"><span class="pp-identity"><strong class="pn">${esc(p.name)}</strong><span class="pc">${esc(p.co)}</span>${window.MMGOnHireGear?.offlineStoreUse?.(p.store_frequency) || ''}</span><span class="pp-rating">${p.rating!=null?`${stars(p.rating)}<span class="pp-score" aria-hidden="true">${esc(p.rating)} / 5</span>`:(window.MMGOnHireGear?.buildingRating?.(p.name) || '<span class="pp-unrated">Not rated yet</span>')}</span><span class="tags pp-status">${p.now?`<span class="pill pp-out">${p.now} out now</span>`:''}${p.flags.map(f=>`<span class="pill w">High ${esc(lc(f.type))}</span>`).join('')}</span></button>`;
 const F={all:p=>1,now:p=>p.now,top:p=>p.rating>=4.5,flag:p=>p.flags.length};
 function list(){const Q=q.trim().toUpperCase();let all=D.people.filter(p=>F[mode](p)&&(!Q||p.name.toUpperCase().includes(Q)||p.co.toUpperCase().includes(Q)));
 if(mode=='top')all=all.slice().sort((a,b)=>b.rating-a.rating||b.iss-a.iss);
@@ -4287,9 +4288,14 @@ function stocktakeShiftReview({when, day, number, openEntries, openPending, refr
     window.MMGShiftTrends?.unmount(trend);
     trend.hidden=true;
   }
-  function reset(){
+  function showTrend(data){
+    if(!data || !window.MMGShiftTrends){clearTrend();return}
+    trend.hidden=false;
+    window.MMGShiftTrends.mount(trend,'stocktake',data);
+  }
+  function reset(clearChart=true){
     permitted=false;request?.abort();request=null;model=null;selected=person=lastLineKey='';areaMode='areas';
-    clearTrend();
+    if(clearChart)clearTrend();
     panel.replaceChildren();panel.hidden=jump.hidden=true;
   }
   function goToReview(){
@@ -4545,10 +4551,7 @@ function stocktakeShiftReview({when, day, number, openEntries, openPending, refr
         reload.setAttribute('data-review-reload','');reload.textContent='Reload stocktake';return;
       }
       model=result;paint();
-      if(result.trends&&window.MMGShiftTrends){
-        trend.hidden=false;
-        window.MMGShiftTrends.mount(trend,'stocktake',result.trends);
-      }else clearTrend();
+      showTrend(result.trends);
     }catch(err){
       if(ticket!==request||!permitted||err.name==='AbortError')return;
       clearTrend();
@@ -4576,7 +4579,14 @@ function stocktakeShiftReview({when, day, number, openEntries, openPending, refr
     if(b.hasAttribute('data-review-pending'))openPending(model.follow_up,areaMode,model.follow_up[areaMode][Number(b.dataset.reviewPending)]);
   });
   jump.onclick=goToReview;
-  return {permission(ok){if(!ok){reset();return}permitted=true;refresh()},refresh};
+  return {permission(ok,team){
+    if(!ok){
+      reset(permitted || !team);
+      if(team)showTrend(team);
+      return;
+    }
+    permitted=true;refresh();
+  },refresh(){return permitted?refresh():refreshLedger()}};
 }
 
 // The stock register counts each asset or SKU once per round. Keep event history separate.
@@ -4925,7 +4935,7 @@ function initStocktake(st) {
       if(!Array.isArray(data.entries)||!Array.isArray(data.controllers))throw Error('Invalid portal ledger.');
       manual=data.entries;staff=data.controllers;canRecord=data.can_record===true;
       if(data.can_review_shifts!==true)reviewInventory=reviewLog=null;
-      scanReview.permission(data.can_review_shifts===true);
+      scanReview.permission(data.can_review_shifts===true, data.trends);
       $('#st-live-status').textContent=(st.asat?'SiteIQ stocktake imported through '+timeText(st.asat)+'. ':'')+'Additional count entries saved in the portal: '+fmt(manual.length)+'.';update();
     }catch(err){if(serial===sequence){scanReview.permission(false);reviewInventory=reviewLog=null;inventory();log();$('#st-live-status').textContent='Live portal counts could not be refreshed. '+baseline}}
   }

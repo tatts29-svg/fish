@@ -18,6 +18,8 @@ from onhire_record import AGE_FIELDS, age_fields, display_name_order, unconfirme
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
 from qr_identity import matched_pairs, _key as identity_key
 from qr_store_activity import summarise as summarise_store_activity
+from store_frequency import (_instant, _in_window, _periods, _movement_times, _by_pull, _normal_holder,
+                             _record_profiles, _named_profile, observations, by_subject)
 from worker_shifts import last_issue_evidence
 
 
@@ -158,19 +160,26 @@ def _crew_details(data, records, profiles, assigned, *, with_ratings=False):
         profile = _named_profile(row, profiles)
         if profile in by_holder:
             movements[profile].append(row)
+    def crew_identity(row):
+        profile = _named_profile(row, profiles)
+        return (profile, _normal_holder(row)) if profile in by_holder else None
+    frequencies = by_subject(data, records, crew_identity)
     details = {}
     for profile, held in by_holder.items():
         rows = movements[profile]
         details[profile] = {'shift_evidence': _worker_shift(data, held, rows)}
-        if with_ratings:
-            # Keep the name shown on the rental list. A score also requires a
-            # single source employer, even when two employers share a display name or native ID.
-            pairs = {_normal_holder(row) for row in held}
-            if profile[0] == 'profile':
-                pairs.update(profiles[1].get(profile[1], ()))
-            if len(pairs) == 1 and all(next(iter(pairs))):
+        # A worker's activity must resolve to one source employer, even when
+        # two employers share a display name or native ID.
+        pairs = {_normal_holder(row) for row in held}
+        if profile[0] == 'profile':
+            pairs.update(profiles[1].get(profile[1], ()))
+        if len(pairs) == 1 and all(next(iter(pairs))):
+            if with_ratings:
                 identified_rows = [row for row in rows if _normal_holder(row) in pairs]
                 details[profile]['return_rating'] = _same_shift_rating(return_patterns(data, identified_rows)['shift'])
+            frequency = frequencies.get((profile, next(iter(pairs))))
+            if frequency:
+                details[profile]['store_frequency'] = frequency
     return details
 
 
@@ -310,20 +319,6 @@ def _scope(data, who, pairs=None):
     return {field: [r for r in data[field] if _matches(r, who, pairs)] for field in ('hires', 'movements', 'draws')}
 
 
-def _instant(day, time):
-    return day + ('T' + time if time else '') if day else ''
-
-
-def _in_window(stamp, start, end):
-    if not stamp or not start or not end:
-        return False
-    if len(stamp) == 10:
-        return start <= stamp + 'T00:00:00' and stamp + 'T23:59:59' <= end
-    if len(stamp) == 16:
-        return start <= stamp + ':00' and stamp + ':59' <= end
-    return start <= stamp <= end
-
-
 def _usage(draws, sales_asat, activity):
     quantities, returns, days = Counter(), Counter(), Counter()
     any_draw = set()
@@ -357,14 +352,6 @@ def _usage(draws, sales_asat, activity):
     return lines, summary
 
 
-def _periods(data):
-    if 'transaction_periods' in data:
-        return data['transaction_periods']
-    if data.get('period_start') and data.get('period_end'):
-        return [{'start': data['period_start'], 'end': data['period_end']}]
-    return []
-
-
 def _benchmark(data, records, own_pairs):
     method = ('Positive dated sales units per borrower in this period. High means above the 90th percentile '
               'of other recorded borrowers. At least ten comparators and two observed sale dates are required.')
@@ -388,15 +375,6 @@ def _benchmark(data, records, own_pairs):
         threshold = sorted(peers.values())[math.ceil(0.9 * len(peers)) - 1]
         result.update(reason='', status='high' if own > threshold else 'within_range')
     return result
-
-
-def _movement_times(row):
-    start = _instant(row['start'], row['start_time'])
-    end = _instant(row['end'], row['end_time'])
-    if not start or (end and (row['end'] < row['start'] or (
-            row['end'] == row['start'] and row['start_time'] and row['end_time'] and end < start))):
-        return '', ''
-    return start, end
 
 
 def _same_shift_rating(shift):
@@ -460,10 +438,6 @@ def _metrics(data, records):
 def _coverage(data):
     result = {k: data.get(k, '') for k in ('sales_asat', 'consumable_issues_asat', 'transactions_asat', 'period_start', 'period_end')}
     return dict(result, rental_asat=data.get('rental_pulled_at') or data['asat'], transaction_periods=_periods(data))
-
-
-def _by_pull(stamp, pull):
-    return not stamp or not pull or stamp[:len(pull)] <= pull
 
 
 def _latest_return(data, metrics):
@@ -565,41 +539,6 @@ def _shift_counts(data, movements):
     return shift
 
 
-def _normal_holder(r):
-    # Only the spaced SiteIQ given-name separator may disappear. A hyphen
-    # inside a surname or the raw employer is significant.
-    raw = ' '.join((r.get('hirer') or '').casefold().split()).replace(' - ', ' ')
-    return (raw, ' '.join((r.get('employer') or '').casefold().split()))
-
-
-def _record_profiles(records, workers=()):
-    # Only present the name explicitly recorded on a current hire. Other
-    # scoped facts can disambiguate its profile, never supply a missing name.
-    ids_for = defaultdict(set)
-    pairs_for_id = defaultdict(set)
-    for rows in (records['hires'], records['draws'], records['movements'], workers):
-        for row in rows:
-            pair = _normal_holder(row)
-            if row.get('hirer_id') and all(pair):
-                profile = str(row['hirer_id'])
-                ids_for[pair].add(profile)
-                pairs_for_id[profile].add(pair)
-    return ids_for, pairs_for_id
-
-
-def _named_profile(row, profiles):
-    pair = _normal_holder(row)
-    name = pair[0]
-    if unconfirmed_name(name) or not any(c.isalpha() for c in name) or name == 'store account' or name.endswith(
-                ('free issue', 'tool store consumables issue')):
-        return None
-    ids_for, pairs_for_id = profiles
-    ids = {str(row['hirer_id'])} if row.get('hirer_id') else ids_for[pair]
-    if len(ids) > 1 or any(len({person for person, _ in pairs_for_id[i]}) > 1 for i in ids):
-        return None
-    return ('profile', next(iter(ids))) if ids else ('name', *pair)
-
-
 def _assigned_holders(hires, profiles):
     assigned = {}
     for row in hires:
@@ -611,49 +550,10 @@ def _assigned_holders(hires, profiles):
 
 
 def _store_activity(data, records, profiles=None):
-    # A private worker lookup already establishes one person across confirmed
-    # source aliases. A company needs separate named profiles per minute.
     def profile(row):
         return _named_profile(row, profiles) if profiles is not None else 'selected worker'
-    def loan(row):
-        return row['item'], profile(row) or _normal_holder(row)
-
-    periods = _periods(data)
-    events = []
-    open_issues = defaultdict(list)
-    for row in records['movements']:
-        start, end = _movement_times(row)
-        for stamp in (start, end):
-            if (stamp and _by_pull(stamp, data.get('transactions_asat')) and
-                    any(_in_window(stamp, p['start'], p['end']) for p in periods)):
-                events.append((profile(row), stamp))
-                if stamp == start and not end:
-                    open_issues[loan(row)].append(len(events) - 1)
-
-    for row in records['hires']:
-        stamp = _instant(row.get('date'), row.get('time'))
-        if not _by_pull(stamp, data.get('asat')):
-            continue
-        # The inventory snapshot independently proves this issue. Keep it
-        # once, including when its transaction lies after a 05:00 export cut.
-        matches = []
-        for idx in open_issues[loan(row)]:
-            observed = events[idx][1]
-            precision = min(len(stamp), len(observed), 16)
-            if observed[:precision] == stamp[:precision]:
-                matches.append(idx)
-        if matches:
-            if len(matches) == 1 and len(stamp) > len(events[matches[0]][1]):
-                events[matches[0]] = profile(row), stamp
-            continue
-        events.append((profile(row), stamp))
-
-    for row in records['draws']:
-        for quantity, date, time in (('quantity','date','time'), ('returned','return_date','return_time')):
-            stamp = _instant(row.get(date), row.get(time))
-            if row.get(quantity, 0) > 0 and _by_pull(stamp, data.get('sales_asat')):
-                events.append((profile(row), stamp))
-    covered = bool(data.get('asat') or data.get('sales_asat') or periods)
+    events = observations(data, records, profile)
+    covered = bool(data.get('asat') or data.get('sales_asat') or _periods(data))
     return summarise_store_activity(events, covered, personal=profiles is None)
 
 
@@ -791,13 +691,14 @@ def _personal_report(data_dir, data, who, registry, records, pairs, employers=No
     first = _story(data, records, metrics, current=True)
     history = _history(data_dir, who, registry, data, employers)
     store = _store_activity(data, records)
+    frequency = by_subject(data, records, lambda row: 1).get(1)
     handover = dict(latest_return=_latest_return(data, metrics), last_activity_date=(store['last_at'] or '')[:10] or None)
     roster_rows = (row for row in data.get('workers', ()) if _matches(row, who, pairs) and row.get('shift_evidence'))
     shift = _worker_shift(data, records['hires'], records['movements'], roster_rows)
     return dict(kind='person', name=who['name'], company=who['company'], asat=data['asat'], hires=hires, shift_evidence=shift,
                 hire_count=sum(g['count'] for g in hires), coverage=first['coverage'], return_instruction=_return_instruction(data),
                 history=history, story=[first, *history], shift_comparison=_shift_comparison(first, history),
-                handover=handover, store_activity=store, **metrics)
+                handover=handover, store_activity=store, store_frequency=frequency, **metrics)
 
 class AmbiguousOnHireHolder(ValueError):
     """The current holdings do not identify a single worker at this company."""
@@ -811,9 +712,12 @@ def _onhire_list(data, selection, records, profiles):
     assigned = _assigned_holders(records['hires'], profiles)
     hires = _hires(records['hires'], asat, assigned)
     details = _crew_details(data, records, profiles, assigned)
-    return dict(kind='company' if company_list else 'person', name=company_name if company_list else selection['worker'],
-                company=company_name, asat=asat, holdings_only=True, hire_count=len(records['hires']),
-                return_groups=_return_groups(hires, assigned, details), return_instruction=_return_instruction(data))
+    result = dict(kind='company' if company_list else 'person', name=company_name if company_list else selection['worker'],
+                  company=company_name, asat=asat, holdings_only=True, hire_count=len(records['hires']),
+                  return_groups=_return_groups(hires, assigned, details), return_instruction=_return_instruction(data))
+    if not company_list and len(details) == 1:
+        result['store_frequency'] = next(iter(details.values())).get('store_frequency')
+    return result
 
 
 def staff_onhire(data_dir, selection, *, holdings_only=False, print_list=False):

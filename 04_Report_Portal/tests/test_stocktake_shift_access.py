@@ -29,6 +29,29 @@ class ShiftReviewAccess(PortalHTTPCase):
             self.assertEqual(response["Content-Encoding"], "gzip")
             self.assertEqual(json.loads(gzip.decompress(data)), {"shifts": []})
 
+    def test_client_and_store_see_team_counts_with_half_hour_resolution(self):
+        def count(key, time):
+            return dict(kind="tool", key=key, sighted="2026-11-27T" + time, who="Demo Controller",
+                        action="Physical count", quantity=1)
+        model = {"stocktake": {"schedule": stocktake_store.MMG_SCHEDULE, "arrival": "2026-11-27",
+                              "departure": "2026-11-28", "asat": "2026-11-27T20:00",
+                              "sightings": [count("A", "18:03"), count("A", "18:14"), count("B", "18:36")]}}
+        (self.root / "report.html").write_text("const D=" + json.dumps(model) + ";")
+        for user in ("client", "store"):
+            status, _, body = self.request("GET", "/stocktake/entries", user)
+            self.assertEqual(status, 200)
+            trends = json.loads(body)["trends"]
+            self.assertTrue(trends["team_only"])
+            self.assertNotIn("Demo Controller", json.dumps(trends))
+            for key in ('"minutes"', '"first"', '"last"', '18:14', '18:36'):
+                self.assertNotIn(key, json.dumps(trends))
+            night, = (s for s in trends["days"][0]["shifts"] if s["shift"] == "Night")
+            team, = night["profiles"]
+            self.assertEqual((team["count_events"], team["tools"]), (3, 2))
+            self.assertEqual([b["count_events"] for b in team["bins"][:3]], [2, 1, None])
+            self.assertEqual(team["bins"][-1]["coverage"], "future")
+            self.assertEqual(self.request("GET", "/stocktake/shift-review", user)[0], 403)
+
     def test_review_is_only_served_for_the_published_mmg_job(self):
         path = self.root / "report.html"
         path.write_text('const D={"stocktake":{"schedule":"Another job"}};')

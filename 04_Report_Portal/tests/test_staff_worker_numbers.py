@@ -67,6 +67,30 @@ class StaffWorkerNumbers(PortalHTTPCase):
         self.assertEqual({(r['number'], r['person_record']) for r in self.numbers('testmanager')},
                          {('003', False), ('090', True)})
 
+    def test_store_use_is_independent_of_badges_and_follows_report_scope(self):
+        def rows(role):
+            status, headers, body = self.request('GET', self.endpoint, role)
+            self.assertEqual((status, headers['Cache-Control']), (200, 'no-store'))
+            return {(r['company'], r['worker']): r for r in json.loads(body)['store_use']}
+
+        former = dict(self.sample.a, hirer='Earlier Worker')
+        self.sample.facts['workers'].append(former)
+        self.sample.facts['draws'].append(dict(former, date='2026-11-26', time='17:00', quantity=2, returned=0, name='Gloves'))
+        self.sample.save()
+        company = self.sample.a['company']
+        current = rows('client')
+        self.assertEqual(current[(company,'Alex Smith')]['active_days'], 2)
+        self.assertEqual(current[(company,'Alex Smith')]['mean_gap_days'], 1)
+        self.assertFalse(current[(company,'Alex Smith')]['person_record'])  # two employers share the name
+        self.assertNotIn((company,'Earlier Worker'), current)
+        self.assertEqual(rows('store'), current)
+        self.assertEqual(rows('testmanager')[(company,'Earlier Worker')]['active_days'], 1)
+        untimed = dict(self.sample.a, hirer='Onsite Worker')
+        self.sample.facts['workers'].append(untimed)
+        self.sample.facts['hires'].append(dict(untimed, date='2026-11-26', time='', item='T-123'))
+        self.sample.save()
+        self.assertIsNone(rows('client')[(company,'Onsite Worker')]['active_days'])
+
     def test_confirmed_alias_and_conflicting_register_evidence(self):
         self.sample.person['barcodes'] = ['21993-100001']
         self.sample.save()

@@ -90,22 +90,7 @@ window.MMGFinalHandback = (() => {
     const snapshot = Number.isFinite(asAt) && asAt <= now ? asAt : null;
     return {phase, stale:snapshot === null || snapshot < phaseStart,
       snapshotLabel:snapshot === null ? '' : label(snapshot), nextChange:nextChange(plan, now),
-      dayDeadlineLabel:label(times.handover), nightDeadlineLabel:label(times.finish),
-      earlyPickup:times.start - 30 * minute, nightFinish:times.finish, snapshot};
+      dayDeadlineLabel:label(times.handover), nightDeadlineLabel:label(times.finish)};
   }
-
-  function classify(current, issuedDate, issuedTime) {
-    if (!current || current.snapshot === null) return 'unknown';
-    const date = siteMidnight(issuedDate);
-    if (!Number.isFinite(date)) return 'unknown';
-    // A date-only issue could fall anywhere in that day. Flag only a proven earlier issue.
-    if (issuedTime == null || issuedTime === '') {
-      return date + day <= current.earlyPickup && date + day <= current.snapshot ? 'earlier' : 'unknown';
-    }
-    const issued = date + clockTime(issuedTime);
-    if (!Number.isFinite(issued) || issued > current.snapshot || issued >= current.nightFinish) return 'unknown';
-    return issued < current.earlyPickup ? 'earlier' : 'final';
-  }
-
-  return {state, classify, nextChange, heldOver24Hours};
+  return {state, nextChange, heldOver24Hours};
 })();

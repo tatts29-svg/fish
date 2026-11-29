@@ -608,7 +608,7 @@ def _chart_totals(records):
             'unconfirmed_counts': sum(r['evidence'] == 'quantity_unconfirmed' for r in records)}
 
 
-def _chart_profile(name, start, records, windows, limit):
+def _chart_profile(name, start, records, windows, limit, *, team_only=False):
     """Build a 06:00-to-06:00 operating day; each selected span counts distinct lines afresh."""
     half_hour = dt.timedelta(minutes=30)
     bucket_rows = [[] for _ in range(48)]
@@ -632,8 +632,9 @@ def _chart_profile(name, start, records, windows, limit):
             entry['covered'] = [{'start': _iso(x), 'end': _iso(y)} for x, y in portions]
             entry['elapsed_end'] = _iso(min(b, limit))
         if rows:
-            entry.update(first=counts['first'], last=counts['last'],
-                         unattributed_counts=counts['unattributed_counts'], unconfirmed_counts=counts['unconfirmed_counts'])
+            entry.update(unattributed_counts=counts['unattributed_counts'], unconfirmed_counts=counts['unconfirmed_counts'])
+        if rows and not team_only:
+            entry.update(first=counts['first'], last=counts['last'])
             minutes = Counter(r['time'].strftime('%H:%M') for r in rows if r['evidence'] == 'physical_count')
             entry['minutes'] = list(minutes.items())
         intervals.append(entry)
@@ -643,14 +644,19 @@ def _chart_profile(name, start, records, windows, limit):
         coverage = next(iter(states)) if len(states) == 1 else (
             'partial' if states & {'partial', 'full'} else 'unknown')
         left, right = start + lo * half_hour, start + hi * half_hour
+        totals = _chart_totals([r for bucket in bucket_rows[lo:hi] for r in bucket])
+        if team_only:
+            totals = {field: totals[field] for field in ('count_events', 'tools', 'cons', 'unattributed_counts', 'unconfirmed_counts')}
         return {'name': name, 'start': _iso(left), 'end': _iso(right), 'coverage': coverage,
                 'elapsed_end': _iso(min(limit, right)) if limit >= left else '',
-                **_chart_totals([r for bucket in bucket_rows[lo:hi] for r in bucket]), 'bins': bins}
+                **totals, 'bins': bins}
     return span(0, 48), span(0, 24), span(24, 48)
 
 
-def _count_trends(events, plans, windows, begin, limit):
+def _count_trends(events, plans, windows, begin, limit, *, team_only=False):
     data = {'asat': _iso(limit) if limit != dt.datetime.min else '', 'bin_minutes': 30, 'days': []}
+    if team_only:
+        data['team_only'] = True
     if begin == dt.datetime.min or limit < begin:
         return data
     activity = defaultdict(list)
@@ -672,10 +678,11 @@ def _count_trends(events, plans, windows, begin, limit):
         covered = _within(windows, max(start, begin), min(end, limit))
         segments = {who: _segments(_within(periods, start, end)) for who, periods in roster.items()}
         names = {n.casefold(): n for n, spans in segments.items() if spans}
-        for r in records:
-            if r['who']:
-                names.setdefault(r['who'].casefold(), r['who'])
-        daily, dayshift, nightshift = _chart_profile('', start, records, covered, limit)
+        if not team_only:
+            for r in records:
+                if r['who']:
+                    names.setdefault(r['who'].casefold(), r['who'])
+        daily, dayshift, nightshift = _chart_profile('', start, records, covered, limit, team_only=team_only)
         profiles = [daily]
         shifts = [{'shift': 'Day', 'profiles': [dayshift]}, {'shift': 'Night', 'profiles': [nightshift]}]
         for who in sorted(names.values(), key=str.casefold):
@@ -692,13 +699,7 @@ def _count_trends(events, plans, windows, begin, limit):
     return data
 
 
-def shift_analysis(st, roster=None, recorded_entries=None, ledger_asat=None):
-    """Manager view of recorded physical counts and follow-up on the current register.
-
-    An export's requested window establishes the reporting boundary only. These
-    data cannot prove when a person worked, who was assigned an item, or that an
-    unrecorded check did not occur.
-    """
+def _review_context(st, roster, recorded_entries, ledger_asat):
     begin = _local(st.get('arrival')) or dt.datetime.min
     departure = _local(st.get('departure'))
     finish = departure + dt.timedelta(days=1) if departure else dt.datetime.max
@@ -718,6 +719,23 @@ def shift_analysis(st, roster=None, recorded_entries=None, ledger_asat=None):
         else:
             unknown = True
     windows = _segments(windows)
+    return begin, limit, site_asat, register, plans, events, windows, unknown
+
+
+def team_count_trends(st, entries, ledger_asat):
+    begin, limit, _, _, _, events, windows, _ = _review_context(st, (), entries, ledger_asat)
+    return _count_trends(events, {}, windows, begin, limit, team_only=True)
+
+
+def shift_analysis(st, roster=None, recorded_entries=None, ledger_asat=None):
+    """Manager view of recorded physical counts and follow-up on the current register.
+
+    An export's requested window establishes the reporting boundary only. These
+    data cannot prove when a person worked, who was assigned an item, or that an
+    unrecorded check did not occur.
+    """
+    begin, limit, site_asat, register, plans, events, windows, unknown = _review_context(
+        st, roster, recorded_entries, ledger_asat)
     counts = [r for r in events if r['evidence']=='physical_count']
     by_shift = {}
     for event in events:

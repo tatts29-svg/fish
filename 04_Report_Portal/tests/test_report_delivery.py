@@ -75,6 +75,19 @@ class ReportDelivery(unittest.TestCase):
         self.assertEqual(self.get(path, self.auth)[0].status, 404)
         self.assertNotEqual(self.get("/", self.auth)[1], html)
 
+    def test_saved_stocktake_chart_upgrades_without_altering_embedded_records(self):
+        data = b'<script type="text/plain" id="report-snapshot">const D={"name":"Example"};</script>'
+        old = (b'<script data-shift-trends>obsoleteChart()</script>' + data +
+               b'<script>function stocktakeShiftReview(args) { oldPermission(); }\n'
+               b'// The stock register counts each asset or SKU once per round.\n'
+               b'scanReview.permission(data.can_review_shifts===true);</script>')
+        page = report_delivery._upgrade_stocktake_chart(old)
+        self.assertIn(data, page)
+        self.assertIn(b'scanReview.permission(data.can_review_shifts===true, data.trends)', page)
+        self.assertNotIn(b'obsoleteChart()', page)
+        self.assertNotIn(b'oldPermission()', page)
+        self.assertEqual(report_delivery._upgrade_stocktake_chart(page), page)
+
     def test_saved_people_views_upgrade_unscored_ratings_and_preserve_existing_scores_and_stock(self):
         cells = b"${stars(p.rating)}</span>:'<span class=\"pp-unrated\">Not rated yet</span>'"
         stock = b'<script id="report-snapshot">' + cells + b'</script>'
