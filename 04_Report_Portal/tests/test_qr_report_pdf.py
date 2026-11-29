@@ -227,11 +227,28 @@ class ScopedPdfTests(unittest.TestCase):
         self.assertLessEqual(pages, 2)
         self.assertEqual(pdf.count(b"(ISSUED "), pages)
         self.assertIn(b"29 assets still to return", pdf)
+        self.assertEqual(pdf.count(b"* Held over 24 hours at this snapshot."), 1)
+        self.assertEqual(pdf.count(b"11:29*)"), 29)
         for index in range(29):
             self.assertEqual(pdf.count(f"(Example Worker {index:02d})".encode()), 1)
             self.assertEqual(pdf.count(f"(SD-123/{index:03d})".encode()), 1)
         for excluded in (b"PRIVATE HISTORY", b"ZINI-PRIVATE", b"SAME-SHIFT RETURN RATING"):
             self.assertNotIn(excluded, pdf)
+
+    def test_onhire_print_marks_only_the_eligible_assets(self):
+        for kind in ("person", "company"):
+            with self.subTest(kind=kind):
+                report = projection(2)
+                items = [dict(name="Drill", item="SD-101", date="2026-11-27", time="05:39"),
+                         dict(name="Battery", item="SD-102", date="", time="")]
+                report.update(kind=kind, holdings_only=True, return_groups=[dict(holder="Crew member", items=items)])
+                pdf = self.output(report)
+                self.assertNotIn(b"* Held over 24 hours", pdf)
+                items[0]["held_over_24h"] = True  # Report's full source clock resolves this boundary minute.
+                pdf = self.output(report)
+                self.assertIn(b"* Held over 24 hours", pdf)
+                self.assertIn(b"05:39*)", pdf)
+                self.assertNotIn(b"Issue date unavailable*", pdf)
 
     def test_time_on_hire_follows_each_asset_in_all_three_a4_outputs(self):
         for kind, list_only in (("company", True), ("company", False), ("person", False)):

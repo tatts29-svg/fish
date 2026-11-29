@@ -156,7 +156,7 @@ def exercise(browser, scope, fixture):
     expect(page.locator("#story-body")).to_be_hidden()
     first_row=page.locator("#current-gear .holding-assets tbody tr").first
     expect(first_row).to_be_visible()
-    expect(first_row.locator(".holding-age")).to_have_text("2 days on hire")
+    expect(first_row.locator(".holding-age")).to_have_text("2 days on hire · over 24h")
     expect(first_row.locator(".holding-age")).to_have_attribute("data-band","extended")
     window=page.locator("#current-gear .final-return-window")
     expect(window).to_contain_text("Final shift returns · AEST")
@@ -235,6 +235,9 @@ def exercise(browser, scope, fixture):
     for selector in (["#print", "#print-returns"] if scope == "company" else ["#print"]):
         page.locator(selector).click()
         expect(page.locator("#onhire-print tbody tr")).to_have_count(sum(len(g["items"]) for g in report["hires"]))
+        eligible = sum(a["held_over_24h"] for g in report["hires"] for a in g["items"])
+        assert sum("*" in s for s in page.locator("#onhire-print tbody td:last-child").all_text_contents()) == eligible
+        assert ("* Held over 24 hours" in page.locator("#onhire-print .print-count").inner_text()) == bool(eligible)
         # A closing note after a full table can force an extra sheet without any assets.
         expect(page.locator("#onhire-print > table:last-child")).to_have_count(1)
         expect(page.locator("#onhire-print header")).to_contain_text("Andrew Fisher")

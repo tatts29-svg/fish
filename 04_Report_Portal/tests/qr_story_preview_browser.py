@@ -21,6 +21,9 @@ def check(browser, fixture, personal):
     report = qr_reports.personal(fixture.dir, badge) if personal else qr_reports.company(fixture.dir, cid)
     stats = report["returns"] if personal else report["return_rating"]
     stats.update(score=None if personal else 4.5, same_shift=3 if personal else 7, rating_eligible=3 if personal else 8)
+    if not personal:
+        report["return_groups"][0]["return_rating"]=dict(score=2.5,rating_eligible=8,same_shift=3)
+        report["return_groups"][1].pop("return_rating",None)
     chapter = report["story"][0]
     chapter["coverage"]["transaction_periods"] = [
         {"start": "2026-11-24T05:00:00", "end": "2026-11-28T04:59:59"}]
@@ -66,19 +69,44 @@ def check(browser, fixture, personal):
     lookup()
     expect(page.locator("#current-gear .handback-flag").first).to_be_visible()
     rating = page.locator("#name-rating")
-    expect(rating.locator(".rating-face")).to_have_count(5)
+    expect(rating.locator(".rating-face")).to_have_count(1 if personal else 5)
     expect(rating).to_contain_text("3 of 5" if personal else "4.5 / 5")
     for width in (320, 1440, 3840, 390):
         page.set_viewport_size({"width": width, "height": 844})
         strip = rating.locator("svg").bounding_box()
-        assert strip["width"] >= (160 if width < 768 else 200), strip
+        assert strip["width"] >= (32 if personal else 160 if width < 768 else 200), strip
         assert strip["x"] >= 0 and strip["x"] + strip["width"] <= width, strip
+        if not personal:
+            assert page.locator(".holder-rating").evaluate_all("""marks=>marks.every(mark=>{
+              const box=mark.getBoundingClientRect(), row=mark.closest("summary,.sp-holder").getBoundingClientRect();
+              return box.width>0 && box.left>=row.left-1 && box.right<=row.right+1 && box.right<=innerWidth;
+            })""")
     if personal:
         expect(rating.locator(".rated")).to_have_count(0)
+        expect(rating).to_contain_text("Starting star")
+        expect(rating.locator(".starting-fill")).to_have_count(1)
     else:
         expect(rating.locator(".rated")).to_have_count(5)
         expect(rating.locator(".rated").first).to_have_css("animation-name", "rating-star-arrive")
         expect(rating.locator(".rated").last).to_have_css("animation-iteration-count", "1")
+        for selector in ("#current-holders summary .holder-rating",".sp-holder-name .holder-rating"):
+            marks=page.locator(selector)
+            expect(marks).to_have_count(2)
+            expect(marks.first).to_have_accessible_name("2.5 / 5 · Same-shift return rating")
+            expect(marks.first.locator(".rating-fill").last).to_have_attribute("width","24")
+            expect(marks.last).to_have_accessible_name("Starting star")
+            expect(marks.last.locator(".starting-fill")).to_have_count(1)
+    glow=rating.locator(".rating-glow")
+    expect(glow).to_have_css("animation-iteration-count", "infinite")
+    expect(glow).to_have_css("animation-play-state", "running")
+    levels=glow.evaluate("""e=>{
+      const a=e.getAnimations()[0], t=a.effect.getTiming();
+      return [1,1.5,2].map(cycle=>{
+        a.currentTime=t.delay+cycle*t.duration;
+        return Number(getComputedStyle(e).opacity);
+      });
+    }""")
+    assert levels[0] < .05 and levels[1] > .85 and levels[2] < .05, levels
     expect(page.locator(".sp-handback summary")).to_contain_text("Day Mon 18:00 · Mon night ends Tue 06:00")
     handback = page.locator(".sp-handback")
     handback.locator("summary").click()
@@ -97,6 +125,9 @@ def check(browser, fixture, personal):
     rating.focus()
     page.keyboard.press("Enter")
     expect(page.locator("#return-rating")).to_be_focused()
+    expect(glow).to_have_css("animation-play-state","paused")
+    if not personal:
+        expect(page.locator("#return-rating .rating-glow")).to_have_css("animation-play-state","running")
     assert page.locator("#story-drawer").evaluate("el=>el.open")
     page.locator(".sp-anchor").click()
     expect(page.locator("#current-gear")).to_be_focused()
@@ -111,17 +142,29 @@ def check(browser, fixture, personal):
     report["handover"]["shift"] = None
     if personal:
         report["shift_evidence"] = dict(source="roster", shift="night", shift_date="2026-11-30")
+    else:
+        report["return_groups"][1]["holder"]=None
     page.emulate_media(reduced_motion="reduce")
     lookup()
     expect(page.locator(".sp-trace,.sp-activity-link")).to_have_count(0)
     expect(page.locator(".sp-motion-pending")).to_have_count(0)
     expect(rating.locator(".rating-face").first).to_have_css("animation-name", "none")
+    expect(glow).to_be_hidden()
+    page.emulate_media(reduced_motion="no-preference", forced_colors="active")
+    expect(glow).to_be_hidden()
+    page.emulate_media(media="print", forced_colors="none")
+    expect(glow).to_be_hidden()
+    page.emulate_media(media="screen", reduced_motion="reduce")
     if personal:
         confirmed = page.locator(".sp-confirmed")
         expect(confirmed).to_contain_text("1 Dec 06:00 AEST")
         confirmed.locator("summary").click()
         expect(confirmed).to_contain_text("before you leave site")
         expect(confirmed).to_contain_text("late returns")
+    else:
+        expect(page.locator(".holder-unconfirmed")).to_have_count(1)
+        expect(page.locator(".holder-unconfirmed .holder-rating")).to_have_count(0)
+        expect(page.locator(".sp-holder-name .holder-rating")).to_have_count(1)
     assert not errors, errors
     context.close()
 

@@ -49,9 +49,35 @@ class ScopedReports(unittest.TestCase):
         serialized=json.dumps(a)
         self.assertEqual({item['holder'] for group in a['hires'] for item in group['items']},
                          {'Alex Smith', 'Other Worker'})
+        crew = {g['holder']: g['return_rating'] for g in a['return_groups']}
+        own = qr.personal(self.dir, self.person['barcode'])['returns']
+        self.assertEqual(crew['Alex Smith'], {k: own[k] for k in ('score', 'rating_eligible', 'same_shift')})
+        self.assertEqual(crew['Other Worker'], dict(score=None, rating_eligible=0, same_shift=0))
         for secret in ('B-CONFIDENTIAL','B-MOVEMENT','B-CONSUMABLE','barcode','hirer_id','movements'):
             self.assertNotIn(secret,serialized)
         self.assertIsNone(qr.company(self.dir,'A Ltd'))
+
+    def test_company_does_not_credit_an_ambiguous_holder_with_another_workers_returns(self):
+        self.facts['workers'] += [dict(self.a, hirer_id='First'), dict(self.a, hirer_id='Second')]
+        self.save()
+        report = qr.company(self.dir, qr.companies(self.dir)['companies'][0]['id'])
+        unknown = next(g for g in report['return_groups'] if g['holder'] is None)
+        self.assertEqual([row['item'] for row in unknown['items']], ['A-1'])
+        self.assertNotIn('return_rating', unknown)
+
+    def test_crew_rating_requires_one_source_employer_even_for_a_named_hirer_id(self):
+        held = self.facts['hires'][0]
+        held['hirer_id'] = 'shared'
+        for row in self.facts['movements']:
+            if row['company'] == held['company']:
+                row.update(hirer_id='shared', employer='A LTD OPERATIONS')
+        for raw_employer in ('A LTD', ''):
+            with self.subTest(raw_employer=raw_employer):
+                held['employer'] = raw_employer
+                self.save()
+                report = qr.company(self.dir, qr.companies(self.dir)['companies'][0]['id'])
+                group = next(g for g in report['return_groups'] if g['holder'] == 'Alex Smith')
+                self.assertNotIn('return_rating', group)
 
     def test_staff_schedule_evidence_is_excluded_from_both_public_reports(self):
         self.facts["schedule_register"] = [{"billing":{"reference":"STAFF-PROFORMA"},
@@ -207,14 +233,18 @@ class ScopedReports(unittest.TestCase):
                         ('D','2026-11-25','05:30',{}),
                         ('E','2026-11-27','',{}),
                         ('F','2026-11-28','05:30',{'issue_clock':'05:30:11'}),
+                        ('G','2026-11-27','05:30',{'issue_clock':'05:30:09'}),
+                        ('H','2026-11-27','05:30',{}),
                     ]]
         self.save()
         worker=qr.personal(self.dir, '00-aA')
         company=qr.company(self.dir, next(c['id'] for c in qr.companies(self.dir)['companies'] if c['name']=='A Ltd'))
-        expected={'A':(0,'recent'), 'B':(0,'recent'),'C':(1,'extended'),'D':(3,'long'),'E':(None,None),'F':(None,None)}
+        expected={'A':(0,'recent'), 'B':(0,'recent'),'C':(1,'extended'),'D':(3,'long'),'E':(None,None),
+                  'F':(None,None),'G':(1,'extended'),'H':(1,'extended')}
         for groups in (worker['hires'],company['hires'],company['return_groups']):
             result={i['item']:(i['on_hire_days'],i['hire_age_band']) for g in groups for i in g['items']}
             self.assertEqual(result,expected)
+            self.assertEqual({i['item'] for g in groups for i in g['items'] if i['held_over_24h']}, {'D', 'G'})
             self.assertNotIn('issue_clock',json.dumps(groups))
 
     def test_directory_and_crew_sort_by_display_name_with_unconfirmed_last(self):

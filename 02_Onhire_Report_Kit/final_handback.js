@@ -49,6 +49,16 @@ window.MMGFinalHandback = (() => {
     return local + offset - (stamp[3][0] === '-' ? -zone : zone);
   }
 
+  function heldOver24Hours(rentalAsAt, issuedDate, issuedTime, recorded) {
+    // New reports calculate this before rounding clocks for display. Saved
+    // reports only carry the displayed clocks, so compare at their precision.
+    if (typeof recorded === 'boolean') return recorded;
+    const asAt = snapshotTime(rentalAsAt);
+    const issued = siteMidnight(issuedDate) + clockTime(issuedTime);
+    const comparableAsAt = /^\d{2}:\d{2}$/.test(issuedTime) ? Math.floor(asAt / minute) * minute : asAt;
+    return comparableAsAt - issued > day;
+  }
+
   function boundaries(plan) {
     if (plan?.timezone !== 'AEST' || plan.night_shift_date !== plan.day_shift_date ||
         plan.day_store_finish !== '18:00' || plan.night_store_finish !== '06:00') return null;
@@ -97,5 +107,5 @@ window.MMGFinalHandback = (() => {
     return issued < current.earlyPickup ? 'earlier' : 'final';
   }
 
-  return {state, classify, nextChange};
+  return {state, classify, nextChange, heldOver24Hours};
 })();

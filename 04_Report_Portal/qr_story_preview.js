@@ -4,7 +4,6 @@
   const dayMs = 86400000;
   const inserted = [];
   const cleanups = [];
-  let ratingText = null;
   let observer = null;
   const motionTargets = [];
   let arrivalTimer = 0;
@@ -73,7 +72,7 @@
     return null;
   }
 
-  function workerFeature(report) {
+  function workerFeature(report,flagHeldGear) {
     const rows = report.hires.flatMap(group=>(group.items || []).map(asset=>({group,asset})));
     if (!rows.length) return null;
     // Prioritise an identifiable, pictured asset. Only the scoped, signed media
@@ -129,11 +128,12 @@
     if (asset.date && displayStamp(asset.date)) {
       copy.append(node("p","sp-issue-date","Issued "+displayStamp(asset.date+(asset.time ? "T"+asset.time : ""))));
     }
+    flagHeldGear?.(copy,copy,[asset]);
     feature.append(copy);
     return feature;
   }
 
-  function crewFeature(report) {
+  function crewFeature(report,flagHeldGear,holderRating) {
     const groups = (report.return_groups || []).filter(g=>Array.isArray(g.items) && g.items.length);
     if (!groups.length) return null;
     const destinations = new Map();
@@ -172,8 +172,17 @@
         content.addEventListener("click",()=>viewHolder(g.holder));
         row.append(content);
       }
-      content.append(node("span","sp-holder-name",g.holder || "Holder unconfirmed"),
+      const name=node("span","sp-holder-name",g.holder || "Holder unconfirmed");
+      content.append(name,
         node("span","sp-holder-count",assets(g.items.length)));
+      const mark=g.holder && holderRating?.(g.return_rating);
+      if (mark) name.append(mark);
+      const age=flagHeldGear?.(name,name,g.items);
+      if (content!==row) {
+        if (age) age.id="crew-snapshot-age-"+list.childElementCount;
+        const labels=[mark?.id,age?.id].filter(Boolean);
+        if (labels.length) content.setAttribute("aria-describedby",labels.join(" "));
+      }
       if (total === report.hire_count && total > 0) {
         row.style.setProperty("--sp-share",(100*g.items.length/total).toFixed(2)+"%");
         row.dataset.measured = "true";
@@ -393,30 +402,15 @@
     clearTimeout(arrivalTimer);
     document.getElementById("current-gear")?.classList.remove("sp-arrived");
     for (const el of inserted.splice(0)) el.remove();
-    if (ratingText) {
-      ratingText.node.textContent=ratingText.text;
-      ratingText=null;
-    }
   }
 
-  function mount(report, {personal,stars,tools,earned,returnPlan} = {}) {
+  function mount(report, {personal,tools,returnPlan,flagHeldGear,holderRating} = {}) {
     reset();
     if (!document.documentElement.classList.contains("qr-story-preview") ||
         !report || !Array.isArray(report.hires) || (personal ? report.kind !== "person" : report.kind !== "company")) return;
     const header=document.querySelector("#report .report-head"), gear=document.getElementById("current-gear");
     if (!header || !gear) return;
-    const rating=document.getElementById("name-rating");
-    if (rating && typeof stars==="function" && !earned && !rating.querySelector("svg")) {
-      const outlines=stars(0,"sp-building");
-      rating.prepend(outlines);inserted.push(outlines);
-      const text=rating.querySelector(".rating-status");
-      const n=(personal ? report.returns : report.return_rating)?.rating_eligible;
-      if (text) {
-        ratingText={node:text,text:text.textContent};
-        text.textContent=tools && count(n) && n<5 ? n+" of 5 completed hires towards a rating" : "Same-shift rating awaiting timed returns";
-      }
-    }
-    const feature=personal ? workerFeature(report) : crewFeature(report);
+    const feature=personal ? workerFeature(report,flagHeldGear) : crewFeature(report,flagHeldGear,holderRating);
     if (feature) {
       const gearLabel = count(report.hire_count) && report.hire_count > 1 ? "View all "+assets(report.hire_count) : "View asset details";
       const next=node("a","sp-anchor",personal ? gearLabel : "Open crew return list");

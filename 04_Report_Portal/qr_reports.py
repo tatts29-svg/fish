@@ -124,7 +124,8 @@ def _hires(records, rental_as_at, assigned=None):
     by_type = defaultdict(list)
     for r in records:
         item = dict(_asset_id(r), date=r['date'], time=r['time'])
-        item.update(age_fields(r['date'], r.get('issue_clock', r['time']), rental_as_at))
+        item.update(age_fields(r['date'], r.get('issue_clock', r['time']), rental_as_at,
+                               rounded_issue='issue_clock' not in r))
         if assigned is not None:
             item['holder'] = assigned.get(r['item'], (None, None))[0]
         by_type[r['name']].append(item)
@@ -146,7 +147,7 @@ def _worker_shift(data, hires, movements, roster_rows=()):
     return observed
 
 
-def _crew_shifts(data, records, profiles, assigned):
+def _crew_details(data, records, profiles, assigned, *, with_ratings=False):
     by_holder = defaultdict(list)
     for row in records['hires']:
         profile = assigned.get(row['item'], (None, None))[1]
@@ -157,10 +158,23 @@ def _crew_shifts(data, records, profiles, assigned):
         profile = _named_profile(row, profiles)
         if profile in by_holder:
             movements[profile].append(row)
-    return {profile: _worker_shift(data, held, movements[profile]) for profile, held in by_holder.items()}
+    details = {}
+    for profile, held in by_holder.items():
+        rows = movements[profile]
+        details[profile] = {'shift_evidence': _worker_shift(data, held, rows)}
+        if with_ratings:
+            # Keep the name shown on the rental list. A score also requires a
+            # single source employer, even when two employers share a display name or native ID.
+            pairs = {_normal_holder(row) for row in held}
+            if profile[0] == 'profile':
+                pairs.update(profiles[1].get(profile[1], ()))
+            if len(pairs) == 1 and all(next(iter(pairs))):
+                identified_rows = [row for row in rows if _normal_holder(row) in pairs]
+                details[profile]['return_rating'] = _same_shift_rating(return_patterns(data, identified_rows)['shift'])
+    return details
 
 
-def _return_groups(hires, assigned, shifts):
+def _return_groups(hires, assigned, details):
     """Group the company’s current stock by confirmed holder, keeping distinct profiles separate."""
     names, rows = {}, defaultdict(list)
     for tool in hires:
@@ -178,7 +192,7 @@ def _return_groups(hires, assigned, shifts):
             indexes[holder.casefold()] += 1
             holder += f" (record {indexes[holder.casefold()]} of {labels[holder.casefold()]})"
         items = sorted(rows[profile], key=lambda a: (a['date'] or '~', a['time'] or '~', a['name'], a['item']))
-        groups.append(dict(holder=holder, items=items, shift_evidence=shifts.get(profile)))
+        groups.append(dict(holder=holder, items=items, **details.get(profile, {'shift_evidence': None})))
     return groups
 
 
@@ -214,10 +228,11 @@ def company(data_dir, company_id, *, bind_subject=None):
         return None
     name, employers = selected
     records = {field: [r for r in data[field] if r.get('company') == name] for field in SOURCES}
-    profiles = _record_profiles(records)
+    profiles = _record_profiles(records, (r for r in data.get('workers', ()) if r.get('company') == name))
     assigned = _assigned_holders(records['hires'], profiles)
     hires = _hires(records['hires'], data.get('rental_pulled_at') or data['asat'], assigned)
-    return_groups = _return_groups(hires, assigned, _crew_shifts(data, records, profiles, assigned))
+    details = _crew_details(data, records, profiles, assigned, with_ratings=True)
+    return_groups = _return_groups(hires, assigned, details)
     instruction = _return_instruction(data)
     checklist_groups = [dict(holder=g['holder'], items=[{k: item[k] for k in ('name', 'item', 'date', 'time')}
                                                        for item in g['items']]) for g in return_groups]
@@ -384,6 +399,15 @@ def _movement_times(row):
     return start, end
 
 
+def _same_shift_rating(shift):
+    eligible, same = shift['eligible'], shift['same']
+    score = None
+    if eligible >= 5:
+        # Round 1 + 4 times the same-shift share to the nearest half star.
+        score = 1 + ((16 * same + eligible) // (2 * eligible)) / 2
+    return dict(score=score, rating_eligible=eligible, same_shift=same)
+
+
 def _metrics(data, records):
     activity = defaultdict(lambda: dict(issued=0, returned=0, consumable_units=0, consumable_returns=0))
     issues = returned = eligible = same = 0
@@ -415,12 +439,6 @@ def _metrics(data, records):
             rentals.append(dict(_asset_id(r), name=r['name'], issued_at=start, returned_at=end))
     patterns = return_patterns(data, records['movements'], with_due=True)
     due = patterns.pop('by_due')
-    rating_eligible = patterns['shift']['eligible']
-    same_shift = patterns['shift']['same']
-    score = None
-    if rating_eligible >= 5:
-        # Integer half-up rounding of 1 + 4 × the same-shift share to half stars.
-        score = 1 + ((16 * same_shift + rating_eligible) // (2 * rating_eligible)) / 2
     lines, usage = _usage(records['draws'], data.get('sales_asat') or data.get('consumable_issues_asat', ''), activity)
     if data.get('transaction_only') and not data.get('sales_asat'):
         usage['returned_units'] = None
@@ -433,7 +451,7 @@ def _metrics(data, records):
             'rental_history': sorted(rentals, key=lambda r: r['issued_at'], reverse=True),
             'consumables': lines, 'consumable_summary': usage, 'return_patterns': patterns,
             'returns': dict(issues=issues, returned=returned, eligible=eligible, same_day=same,
-                            rating_eligible=rating_eligible, same_shift=same_shift, score=score,
+                            **_same_shift_rating(patterns['shift']),
                             method='The score is one plus four times the share returned in the issue shift, rounded to the nearest half star. Five completed hires with recorded issue and return times are needed.',
                             due_dates_available=bool(due_recorded), due_recorded=due_recorded,
                             due_assessed=due['eligible'], returned_by_due=due['same'])}
@@ -554,19 +572,19 @@ def _normal_holder(r):
     return (raw, ' '.join((r.get('employer') or '').casefold().split()))
 
 
-def _record_profiles(records):
+def _record_profiles(records, workers=()):
     # Only present the name explicitly recorded on a current hire. Other
     # scoped facts can disambiguate its profile, never supply a missing name.
     ids_for = defaultdict(set)
-    names_for = defaultdict(set)
-    for field in SOURCES:
-        for row in records[field]:
+    pairs_for_id = defaultdict(set)
+    for rows in (records['hires'], records['draws'], records['movements'], workers):
+        for row in rows:
             pair = _normal_holder(row)
             if row.get('hirer_id') and all(pair):
                 profile = str(row['hirer_id'])
                 ids_for[pair].add(profile)
-                names_for[profile].add(pair[0])
-    return ids_for, names_for
+                pairs_for_id[profile].add(pair)
+    return ids_for, pairs_for_id
 
 
 def _named_profile(row, profiles):
@@ -575,9 +593,9 @@ def _named_profile(row, profiles):
     if unconfirmed_name(name) or not any(c.isalpha() for c in name) or name == 'store account' or name.endswith(
                 ('free issue', 'tool store consumables issue')):
         return None
-    ids_for, names_for = profiles
+    ids_for, pairs_for_id = profiles
     ids = {str(row['hirer_id'])} if row.get('hirer_id') else ids_for[pair]
-    if len(ids) > 1 or any(len(names_for[i]) > 1 for i in ids):
+    if len(ids) > 1 or any(len({person for person, _ in pairs_for_id[i]}) > 1 for i in ids):
         return None
     return ('profile', next(iter(ids))) if ids else ('name', *pair)
 
@@ -792,10 +810,10 @@ def _onhire_list(data, selection, records, profiles):
     asat = data.get('rental_pulled_at') or data['asat']
     assigned = _assigned_holders(records['hires'], profiles)
     hires = _hires(records['hires'], asat, assigned)
-    shifts = _crew_shifts(data, records, profiles, assigned)
+    details = _crew_details(data, records, profiles, assigned)
     return dict(kind='company' if company_list else 'person', name=company_name if company_list else selection['worker'],
                 company=company_name, asat=asat, holdings_only=True, hire_count=len(records['hires']),
-                return_groups=_return_groups(hires, assigned, shifts), return_instruction=_return_instruction(data))
+                return_groups=_return_groups(hires, assigned, details), return_instruction=_return_instruction(data))
 
 
 def staff_onhire(data_dir, selection, *, holdings_only=False, print_list=False):

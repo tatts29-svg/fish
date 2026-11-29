@@ -54,7 +54,8 @@
         label(name, personNumbers.get(key(company, name?.firstChild?.textContent)), true);
       }
       if (document.getElementById('drawer-context')?.textContent === 'Company holdings') {
-        const company = name?.textContent;
+        const company = root.querySelector('.oh-report-actions[data-report-company]')?.dataset.reportCompany
+          || name?.firstChild?.textContent.trim();
         for (const anchor of root.querySelectorAll('td[data-open^="p:"] > b')) {
           label(anchor, numbers.get(key(company, anchor.textContent)));
         }

@@ -36,24 +36,65 @@ def _upgrade_handback_view(page):
     start = page.find(gear)
     if start < 0:
         return page
-    needs_handback = page.find(b'<script data-final-handback>', 0, start) < 0
-    needs_ratings = b'<style data-mmg-name-ratings>' not in page[:start]
-    if not (needs_handback or needs_ratings):
+    rating_tag = b'<style data-mmg-name-ratings="2">'
+    if page.find(rating_tag, 0, start) >= 0:
         return page
     end = page.find(b'</script>', start + len(gear))
     if end < 0:
         return page
     kit = Path(os.environ.get('KIT_CODE') or Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit')
     head = page[:start]
-    if needs_ratings:
-        styles = (kit / 'name_ratings.css').read_bytes()
-        head = head.replace(b'</head>', b'<style data-mmg-name-ratings>' + styles + b'</style></head>', 1)
-    if needs_handback:
-        styles = (kit / 'final_handback.css').read_bytes()
-        head = head.replace(b'</head>', b'<style>'+styles+b'</style></head>', 1)
-        head += b'<script data-final-handback>' + (kit / 'final_handback.js').read_bytes() + b'</script>'
-    renderer = (kit / 'onhire_gear.js').read_bytes()
-    return head + gear + renderer + page[end:]
+    rating_style = rating_tag + (kit / 'name_ratings.css').read_bytes() + b'</style>'
+    previous_rating = br'<style data-mmg-name-ratings>.*?</style>'
+    if b'<style data-mmg-name-ratings>' in head:
+        head = re.sub(previous_rating, lambda _: rating_style, head, count=1, flags=re.S)
+    else:
+        head = head.replace(b'</head>', rating_style + b'</head>', 1)
+
+    handback_tag = b'<script data-final-handback>'
+    handback = handback_tag + (kit / 'final_handback.js').read_bytes() + b'</script>'
+    if handback_tag in head:
+        head = re.sub(br'<script data-final-handback>.*?</script>', lambda _: handback, head, count=1, flags=re.S)
+    else:
+        head += handback
+    # Some historical exports combine all feature CSS in one inline style.
+    # Append current handback rules so surrounding dashboard styles stay intact.
+    styles = (kit / 'final_handback.css').read_bytes()
+    head = head.replace(b'</head>', b'<style>' + styles + b'</style></head>', 1)
+
+    # The viewport observer is part of the generated dashboard script after its data.
+    tail = page[end:]
+    old_selector = b"const metricSelector='.tr,.meter,.cbi .m,.liquid-chart,.liquid-gauge,.liquid-range';"
+    selector = old_selector[:-1] + b" + (mmgDugaldRiver ? ',.stars,.oh-gear-holder[data-aged-assets]' : '');"
+    observer = tail.rfind(b"function syncVisibility()")
+    pos = tail.find(old_selector, observer) if observer >= 0 else -1
+    if pos >= 0:
+        tail = tail[:pos] + selector + tail[pos + len(old_selector):]
+    return head + gear + (kit / 'onhire_gear.js').read_bytes() + tail
+
+def _upgrade_people_ratings(page):
+    """Add the starting-star fallback to the People views in a saved MMG report."""
+    kit = page.find(b'<script data-onhire-gear>')
+    start = page.find(b'\nconst V={\n', kit) if kit >= 0 else -1
+    end = page.find(b'/* ---------- tabs, motion', start) if start >= 0 else -1
+    if end < 0:
+        return page
+    views = page[start:end]
+    if b'MMGOnHireGear?.startingStar?.(p.name)' in views:
+        return page
+    starter = b'window.MMGOnHireGear?.startingStar?.(p.name)'
+    views = views.replace(b'<h3>${esc(n)}</h3>',
+                          b"<h3>${esc(n)} ${window.MMGOnHireGear?.companyRating?.(n) || ''}</h3>", 1)
+    views = views.replace(b'${stars(p.rating)}</span>', b"${stars(p.rating) || " + starter + b" || ''}</span>", 1)
+    for fallback in (b"'<span class=\"pp-unrated\">Not rated yet</span>'",
+                     b'`<div class="ssub" style="margin-top:10px;color:var(--mu);font-size:13px">'
+                     b'No returns rating yet: fewer than 5 tools on record.</div>`'):
+        views = views.replace(b':' + fallback, b':(' + starter + b' || ' + fallback + b')', 1)
+    # Keep the rating within the worker's identity block when the saved view has
+    # the matching header and action layout. Older layouts keep their own order.
+    header_end = b"}</div></div></div>`+\n workerActions+rate+why+flags+"
+    views = views.replace(header_end, b"}</div>${rate}</div></div>`+\n workerActions+why+flags+", 1)
+    return page[:start] + views + page[end:]
 
 def _upgrade_onhire_print_actions(page):
     """Serve the current Print action immediately on existing MMG reports."""
@@ -220,6 +261,7 @@ class ReportCache:
                             # Management-only fields stay inside the private version on disk.
                             html = upload_receipt.STAMP.sub(b"", html, count=1)
                             html = _upgrade_handback_view(upgrade_saved_dashboard(html))
+                            html = _upgrade_people_ratings(html)
                             html = _upgrade_onhire_print_actions(html)
                             html = _report_masthead(web_report_html(html), logo, receipt)
                             meta = f'<meta name="mmg-report-version" content="{report_version(stat)}">'.encode()

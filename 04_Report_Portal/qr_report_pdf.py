@@ -18,7 +18,7 @@ from reportlab.platypus import CondPageBreak, Flowable, LongTable, Paragraph, Si
 
 from portal_design import DESIGN_CREDIT, DESIGN_ID, DESIGNER
 from qr_palette import PRINT_INKS
-from onhire_record import AEST
+from onhire_record import AEST, age_fields
 
 SLATE = HexColor("#2A313C")
 INK = HexColor("#232B35")
@@ -417,6 +417,12 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
             grid.setStyle(TableStyle([("SPAN", (0, 0), (-1, 0))]))
         flow.append(grid)
 
+    def held_over_day(asset):
+        flag = asset.get("held_over_24h")
+        if isinstance(flag, bool):
+            return flag
+        return age_fields(asset.get("date"), asset.get("time"), rental_asat, rounded_issue=True)["held_over_24h"]
+
     def asset_reference_hint(groups):
         if any(item.get("mmg_barcode") for group in groups for item in group["items"]):
             flow.append(para("Match the MMG asset reference to the barcode or engraving on the tool.",
@@ -431,6 +437,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
             flow.append(para(note, 9, spaceAfter=5))
 
     def issue_cell(asset, issued):
+        if compact_list and held_over_day(asset):
+            issued += "*"
         if _earlier_issue(asset, window):
             label = "Earlier issue · confirm still out" if window[2] and not compact_list else "Earlier issue"
             return [para(issued, 8.8), para(label, 8, bold, ORANGE_INK)]
@@ -477,6 +485,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
         total = sum(len(group["items"]) for group in groups)
         if total:
             heading(f"{number(total)} " + ("asset" if total == 1 else "assets") + " still to return")
+            if any(held_over_day(asset) for group in groups for asset in group["items"]):
+                flow.append(para("* Held over 24 hours at this snapshot.", 8, colour=MUTED))
             if not final_shifts:
                 flow.append(para("Return unneeded equipment at shift end. Return all gear before leaving site.",
                                  9, spaceAfter=8))

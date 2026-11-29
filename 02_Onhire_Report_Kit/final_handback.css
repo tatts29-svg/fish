@@ -12,10 +12,6 @@
 .gear-first:has(.oh-final-review) #oh-crew-finish { display: none; }
 .oh-final-review p:last-child { font-size: .83rem; line-height: 1.5; color: var(--mu); }
 .oh-gear-company[data-earlier-count] { border-top-color: var(--warn); }
-.oh-gear-holder[data-earlier-count] {
-  border-color: color-mix(in srgb, var(--warn) 50%, var(--line));
-  box-shadow: 0 0 .55rem color-mix(in srgb, var(--warn) 16%, transparent);
-}
 .oh-earlier-count { display: block; text-align: end; color: var(--warn); font-weight: 700; }
 .oh-final-flag {
   display: inline-flex;
@@ -31,6 +27,46 @@
 }
 .oh-final-flag::before { content: ''; width: .42em; height: .42em; border-radius: 50%; background: currentColor; }
 .oh-final-unknown { color: var(--mu); }
+.oh-held-note {
+  margin: 0; padding: 0 .72rem .48rem; background: var(--panel2);
+  color: var(--mu); font-size: .78rem; line-height: 1.45;
+}
+.oh-held-note strong { color: var(--warn); }
+.oh-held-note strong::before {
+  content: ''; display: inline-block; width: .5em; height: .5em; margin-inline-end: .45em;
+  vertical-align: .1em; border-radius: 50%; background: currentColor;
+}
+.oh-gear-piece[data-held-over-day] {
+  padding-inline-start: .45em; border-inline-start: 2px solid var(--warn);
+}
+.oh-gear-piece[data-held-over-day] .oh-hire-age {
+  color: var(--warn); border-color: color-mix(in srgb, var(--warn) 60%, var(--line));
+  background: var(--warnbg); box-shadow: none;
+}
+@media screen {
+  .oh-gear-holder[data-aged-assets] {
+    position: relative;
+    border-color: color-mix(in srgb, var(--warn) 68%, var(--line));
+    box-shadow: 0 0 .6rem color-mix(in srgb, var(--warn) 20%, transparent);
+  }
+}
+@media screen and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .oh-gear-holder[data-aged-assets].liquid-inview::after {
+    content: ''; position: absolute; z-index: 1; inset: 0; pointer-events: none;
+    border-radius: inherit; border: 1px solid var(--warn);
+    box-shadow: inset 0 0 .65rem color-mix(in srgb, var(--warn) 35%, transparent);
+    animation: oh-held-border-pulse 3.8s ease-in-out infinite;
+  }
+  @keyframes oh-held-border-pulse {
+    0%,100% { opacity: .12; }
+    50% { opacity: .9; }
+  }
+  html.motion-idle .oh-gear-holder[data-aged-assets]::after { animation-play-state: paused; }
+}
+@media (forced-colors:active) {
+  .oh-gear-holder[data-aged-assets], .oh-gear-piece[data-held-over-day] { border-color: Highlight; }
+  .oh-held-note strong { color: CanvasText; }
+}
 @media screen and (prefers-reduced-motion: no-preference) {
   .oh-final-review { animation: oh-handback-arrival 1.4s ease-out 1; }
   @keyframes oh-handback-arrival {
@@ -39,8 +75,9 @@
   }
 }
 @media print {
-  .oh-final-review, .oh-gear-holder[data-earlier-count], .oh-final-flag {
+  .oh-final-review, .oh-gear-holder[data-aged-assets], .oh-final-flag {
     box-shadow: none; border-color: #666; background: white; color: #171717;
   }
   .oh-earlier-count { color: #171717; }
+  .oh-held-note, .oh-held-note strong { color: #171717; background: none; }
 }

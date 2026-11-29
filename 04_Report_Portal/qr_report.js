@@ -16,6 +16,10 @@
   const pdfRequests = new Map();
   const pdfFiles = new Map();
   const issuedAssets = new WeakMap();
+  const motionVisibility = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
+    for (const entry of entries) entry.target.classList.toggle("report-in-view",entry.isIntersecting);
+  }) : null;
+  let holderRatingId=0;
   let handbackTimer = 0, handbackPhase;
   let dialogDocument = "report";
   let snapshot = null;
@@ -409,6 +413,19 @@
   function issueStamp(asset) {
     return asset.date ? when(asset.date,asset.time)+(asset.time ? "" : " · time unavailable") : "Issue date unavailable";
   }
+  function heldBeyondDay(r,asset) {
+    return window.MMGFinalHandback?.heldOver24Hours?.(r.coverage?.rental_asat || r.asat,asset.date,asset.time,asset.held_over_24h) === true;
+  }
+  function flagHeldGear(frame,label,count) {
+    if (!count) return;
+    frame.classList.add("qr-hold-frame");
+    const note=el("small","qr-hold-note",units(count,"asset")+" held over 24 hours");
+    note.title="At the rental stock snapshot";
+    label.append(note);
+    if (motionVisibility) motionVisibility.observe(frame);
+    else frame.classList.add("report-in-view");
+    return note;
+  }
   function orderedHoldings(r) {
     const hires = r.hires.map(tool => ({...tool, items:[...tool.items].sort((a,b) =>
       issueKey(a).localeCompare(issueKey(b)) || String(a.item).localeCompare(String(b.item)))}));
@@ -456,6 +473,11 @@
       const measured=validCount(asset.on_hire_days) && Boolean(asset.hire_age_label);
       const age=el("span","holding-age",measured ? asset.hire_age_label+" on hire" : "Age unavailable");
       if (measured && ["recent","extended","long"].includes(asset.hire_age_band)) age.dataset.band=asset.hire_age_band;
+      if (heldBeyondDay(r,asset)) {
+        row.classList.add("qr-hold-item");
+        age.textContent=measured && asset.on_hire_days>1 ? age.textContent+" · over 24h" : "Held over 24 hours";
+        age.title="At the rental stock snapshot";
+      }
       issued.append(age);
       if (!sharedPhoto && media[index]) {
         const ref=window.QRHandover.artwork(r,{item:asset.item,name:asset.name || tool.name});
@@ -509,24 +531,33 @@
         if (words.length && !beforeSearch) {
           beforeSearch=new Map(Array.from(list.querySelectorAll("details"),d=>[d,d.open]));
         }
-        let matches=0;
+        let matches=0,matchedHeld=0;
+        function updateHeldCount(frame,count) {
+          if (!frame.classList.contains("qr-hold-frame")) return;
+          frame.classList.toggle("qr-hold-filtered",count===0);
+          frame.querySelector(".qr-hold-note").textContent=units(count,"asset")+" held over 24 hours";
+        }
         entries.forEach((entry,i)=>{
           const tool=groups[i];
-          let visible=0;
+          let visible=0,visibleHeld=0;
           entry.querySelectorAll("tbody tr").forEach((tr,j)=>{
             const asset=tool.items[j];
             const terms=([tool.name,asset.name,asset.item,asset.mmg_barcode,asset.holder].filter(Boolean).join(" ")).toLocaleLowerCase();
             const match=words.every(word=>terms.includes(word));
             tr.classList.toggle("gear-omit",!match);
             if (match) visible++;
+            if (match && tr.classList.contains("qr-hold-item")) visibleHeld++;
           });
           matches+=visible;
+          matchedHeld+=visibleHeld;
+          updateHeldCount(entry,visibleHeld);
           entry.classList.toggle("gear-omit",Boolean(words.length) && !visible);
           if (words.length && visible && entry.tagName==="DETAILS") entry.open=true;
         });
         const more=list.querySelector(".more-tools");
         if (more && words.length) more.open=true;
         list.classList.toggle("gear-searching",Boolean(words.length));
+        if (personal) updateHeldCount(panel,matchedHeld);
         if (!words.length && beforeSearch) {
           beforeSearch.forEach((open,d)=>{d.open=open;});
           beforeSearch=null;
@@ -558,6 +589,10 @@
       return;
     }
     const list=gearList(panel,r);
+    const heldCount=r.hires.reduce((n,tool)=>n+tool.items.filter(asset=>heldBeyondDay(r,asset)).length,0);
+    flagHeldGear(panel,panel.querySelector("h2"),heldCount);
+    const identity=$("report-heading").parentElement;
+    flagHeldGear(identity,identity,heldCount);
     for (const tool of r.hires) {
       const group=el("section","holding-group readout gear-entry");
       const title=el("h3","",tool.name);
@@ -582,7 +617,7 @@
         Number(!a.holder)-Number(!b.holder) || names.compare(a.holder,b.holder));
     }
     return holders.map(g=>({name:g.holder || "Individual holder unconfirmed",unconfirmed:!g.holder,
-      count:g.items.length,items:g.items,shiftEvidence:g.shift_evidence}));
+      count:g.items.length,items:g.items,shiftEvidence:g.shift_evidence,returnRating:g.return_rating}));
   }
   function hires(parent,r) {
     const panel=section(parent,"On hire to your crew",null,true);
@@ -624,14 +659,22 @@
       });
       list.addEventListener("toggle",sync,true);
     }
+    const covered=coveredTransactions(r.coverage);
     for (const g of groups) {
       const d=group(g.name,null);
       d.classList.add("gear-entry");
       if (g.unconfirmed) d.classList.add("holder-unconfirmed");
       d.open=true;
       const heading=d.querySelector("summary");
-      if(!g.unconfirmed) heading.append(shiftBadge(g.shiftEvidence,g.name));
+      if(!g.unconfirmed) {
+        const name=heading.querySelector(".summary-name");
+        const identity=el("span","holder-identity");
+        name.replaceWith(identity);
+        identity.append(name,holderRating(g.returnRating,covered));
+        heading.append(shiftBadge(g.shiftEvidence,g.name));
+      }
       heading.append(el("span","badge",units(g.count,"asset")));
+      flagHeldGear(d,heading,g.items.filter(asset=>heldBeyondDay(r,asset)).length);
       if (window.QRStoryEquipment) window.QRStoryEquipment.mount(d,g,r,gearTable);
       else gearTable(d,g,r,true);
       list.append(d);
@@ -674,26 +717,52 @@
       validCount(record.same_shift) && record.same_shift <= record.rating_eligible && finite(record.score) &&
       record.score >= 1 && record.score <= 5;
   }
+  function holderRating(record,covered) {
+    const score=covered && earnedRating(record) ? record.score : null;
+    const mark=el("span","holder-rating");
+    mark.id="holder-rating-"+(++holderRatingId);
+    const label=score===null ? "Starting star" : fmt(score)+" / 5";
+    const progress=score===null && covered && validCount(record?.rating_eligible) && record.rating_eligible<5
+      ? fmt(record.rating_eligible)+" of 5 timed hires" : "";
+    mark.title=score===null ? [label,progress].filter(Boolean).join(" · ") : label+" · Same-shift return rating";
+    mark.setAttribute("role","img");
+    mark.setAttribute("aria-label",mark.title);
+    const copy=el("span","holder-rating-copy",label);
+    if (progress) copy.append(el("small","",progress));
+    mark.append(stars(score,mark.id),copy);
+    return mark;
+  }
   function stars(value, prefix="rating") {
-    const chart=svgNode("svg",{viewBox:"0 0 278 54",class:"rating-stars","aria-hidden":"true",focusable:"false"});
+    const starting=value===null;
+    const chart=svgNode("svg",{viewBox:starting ? "0 0 54 54" : "0 0 278 54",
+      class:starting ? "rating-stars starting-star" : "rating-stars","aria-hidden":"true",focusable:"false"});
     const defs=svgNode("defs"),path="M24 3.1 30.3 16.3 45.1 18.4 34.4 28.9 37 43.7 24 36.7 11 43.7 13.6 28.9 2.9 18.4 17.7 16.3Z";
     const clip=svgNode("clipPath",{id:prefix+"-star-cut"});
     clip.append(svgNode("path",{d:path}));defs.append(clip);
     chart.append(defs);
-    for(let i=0;i<5;i++){
-      const amount=Math.max(0,Math.min(1,value-i));
-      const anchor=svgNode("g",{transform:"translate("+(i*56+2)+" 3)"});
-      const face=svgNode("g",{class:amount>0 ? "rating-face rated" : "rating-face"});
+    const glow=svgNode("g",{class:"rating-glow"});
+    for(let i=0;i<(starting ? 1 : 5);i++){
+      const amount=starting ? 1 : Math.max(0,Math.min(1,value-i));
+      const position="translate("+(i*56+2)+" 3)";
+      const anchor=svgNode("g",{transform:position});
+      const face=svgNode("g",{class:starting ? "rating-face starting" : amount>0 ? "rating-face rated" : "rating-face"});
       face.append(svgNode("path",{d:path,fill:"none",stroke:"var(--on-3)","stroke-width":"1.35","stroke-linejoin":"round"}));
       if(amount>0){
         if(prefix==="identity") face.style.setProperty("--star-order",i);
-        const cut=svgNode("g",{"clip-path":"url(#"+prefix+"-star-cut)"});
+        const id=prefix+"-lit-"+i;
+        const cut=svgNode("g",{id,"clip-path":"url(#"+prefix+"-star-cut)"});
         // The symmetric star spans x=2.9..45.1. A half rating ends at the centre point.
         const w=2.9+(45.1-2.9)*amount;
-        cut.append(svgNode("rect",{x:0,y:0,width:w,height:48,fill:"var(--coates)",class:"rating-fill"}));
+        cut.append(svgNode("rect",{x:0,y:0,width:w,height:48,fill:"var(--coates)",class:starting ? "starting-fill" : "rating-fill"}));
         face.append(cut);
+        glow.append(svgNode("use",{href:"#"+id,transform:position}));
       }
       anchor.append(face);chart.append(anchor);
+    }
+    if (glow.hasChildNodes()) {
+      chart.append(glow);
+      if (motionVisibility) motionVisibility.observe(chart);
+      else chart.classList.add("report-in-view");
     }
     return chart;
   }
@@ -742,7 +811,7 @@
       let message="Awaiting a completed hire with both times recorded.";
       if (n===2 && count===2) message="Both of "+subject+" completed hires came back during the shift they were issued.";
       else if (n>0) message=fmt(count)+" of "+subject+" "+units(n,"completed hire")+" came back during the issuing shift.";
-      evidence.append(el("strong","",message),el("p","","Stars appear after five completed hires with issue and return times."));
+      evidence.append(el("strong","",message),el("p","","The same-shift rating starts after five completed hires with issue and return times."));
 
     }
     stage.append(evidence);panel.append(stage);
@@ -1099,6 +1168,8 @@
     return button;
   }
   function clearIdentity() {
+    motionVisibility?.disconnect();
+    holderRatingId=0;
     clearTimeout(handbackTimer);
     handbackPhase = undefined;
     window.MMGStoryPreview?.reset();
@@ -1109,6 +1180,9 @@
     window.QRHandover?.closePhoto?.();
     $("report-heading").textContent="";
     if (personal) {
+      const identity=$("report-heading").parentElement;
+      identity.classList.remove("qr-hold-frame","report-in-view");
+      identity.querySelector(".qr-hold-note")?.remove();
       $("assigned-number").textContent = "";
       $("assigned-number").hidden = true;
     }
@@ -1150,13 +1224,13 @@
     const score=personal ? r.returns?.score : r.return_rating?.score;
     const earned=tools && earnedRating(personal ? r.returns : r.return_rating);
     const rating=$("name-rating");
-    rating.classList.toggle("rating-arrival",earned && !background);
+    rating.classList.toggle("rating-arrival",!background);
     if (earned) {
       rating.append(stars(score,"identity"),el("span","rating-status",fmt(score)+" / 5 · Same-shift return rating"));
-    } else if (tools && validCount(eligible) && eligible<5) {
-      rating.append(el("span","rating-status","Building rating"));
     } else {
-      rating.append(el("span","rating-status","Same-shift rating awaiting timed returns"));
+      const progress=tools && validCount(eligible) && eligible<5 ? fmt(eligible)+" of 5 completed hires towards a rating"
+        : "Same-shift rating awaiting timed returns";
+      rating.append(stars(null,"identity"),el("strong","starting-label","Starting star"),el("span","rating-status",progress));
     }
     $("direction-strap").classList.toggle("follow-up",!personal && handover.unassigned_assets>0);
     $("direction-strap").textContent=personal ?
@@ -1216,8 +1290,10 @@
     $("trail-current").textContent = "Report";
     $("pull").textContent=r.asat ? "SiteIQ rental stock pull "+when(r.asat)+" AEST" : "SiteIQ rental stock pull time unavailable.";
     $("lookup").hidden=true;$("report").hidden=false;snapshot=r;
+    $("report").classList.toggle("report-tab-hidden",document.hidden);
     updateHandback();
-    window.MMGStoryPreview?.mount(r,{personal,stars,tools,earned,returnPlan:finalReturnPlan(r)});
+    window.MMGStoryPreview?.mount(r,{personal,tools,returnPlan:finalReturnPlan(r),holderRating:record=>holderRating(record,tools),
+      flagHeldGear:(frame,label,items)=>flagHeldGear(frame,label,items.filter(asset=>heldBeyondDay(r,asset)).length)});
     if (!background) {
       $("report-heading").focus({preventScroll:true});
       window.scrollTo({top:0,behavior:"instant"});
@@ -1449,7 +1525,8 @@
     if (total) {
       const plan=finalReturnPlan(r,true);
       if (plan) sheet.append(el("p","print-deadline",[plan.heading,...plan.shifts,plan.departure].join(" · ")));
-      sheet.append(el("p","print-count",units(total,"asset")+" still to return"));
+      const count=el("p","print-count",units(total,"asset")+" still to return");
+      sheet.append(count);
       const table=el("table");
       const head=table.createTHead().insertRow();
       const labels=["Equipment","Asset reference","Issued (AEST)"];
@@ -1458,6 +1535,7 @@
       const body=table.createTBody();
       const handback=window.MMGFinalHandback;
       const state=r.return_instruction && handback?.state(r.return_instruction,r.coverage?.rental_asat || r.asat,Date.now());
+      let marked=false;
       for (const group of groups) {
         for (const asset of group.items) {
           const row=body.insertRow();
@@ -1466,12 +1544,15 @@
           row.insertCell().textContent=asset.mmg_owned || asset.mmg_barcode
             ? asset.mmg_barcode || "MMG reference not recorded" : asset.item || "Number unavailable";
           const issued=row.insertCell();
-          issued.textContent=issueStamp(asset);
+          const held=heldBeyondDay(r,asset);
+          issued.textContent=issueStamp(asset)+(held ? "*" : "");
+          if (held) marked=true;
           if (state && handback.classify(state,asset.date,asset.time)==="earlier") {
             issued.append(el("small","",state.stale ? "Check still out" : "Check return first"));
           }
         }
       }
+      if (marked) count.append(" · * Held over 24 hours at this snapshot.");
       sheet.append(table);
     } else {
       const clear=r.hire_count===0 && (r.asat || r.coverage?.rental_asat);
@@ -1758,6 +1839,7 @@
 
   } else {companies();$("retry-companies").addEventListener("click",companies);}
   document.addEventListener("visibilitychange", () => {
+    $("report").classList.toggle("report-tab-hidden",document.hidden);
     if (document.hidden) {stopCamera();clearTimeout(updateTimer);clearTimeout(handbackTimer);updateRequest?.abort();}
     syncDeadline();
     if (!document.hidden) {updateHandback();hint();}

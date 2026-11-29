@@ -48,7 +48,8 @@ def check(browser, fixture):
     expect(first_asset).to_contain_text(item["time"])
     assert first_asset.evaluate("element=>element.getBoundingClientRect().bottom<=innerHeight")
     expect(page.locator("#story-body")).to_be_hidden()
-    expect(page.locator("#name-rating")).to_have_text("Building rating")
+    expect(page.locator("#name-rating")).to_contain_text("Starting star")
+    expect(page.locator("#name-rating")).to_contain_text("3 of 5 completed hires")
     page.locator("#name-rating").click()
     expect(page.locator("#return-rating")).to_be_focused()
     timing = page.locator("#shutdown-story .return-timing")
@@ -64,7 +65,7 @@ def check(browser, fixture):
     timing.locator("summary").click()
     expect(timing.locator("tbody th")).to_have_text("25 Nov 2026")
     timing.locator("summary").click()
-    assert not page.locator("#name-rating .rating-stars").count()
+    expect(page.locator("#name-rating .starting-star .starting-fill")).to_have_count(1)
     # Inspect rendered CSS geometry and the final SVG wet-layer clip, including subpixel values.
     result = page.evaluate("""() => {
         const d=document.createElement("div"), p=document.createElement("span");
@@ -299,6 +300,15 @@ def check(browser, fixture):
         expect(shift).to_be_focused()
         page.locator("#reset").click()
         expect(page.locator("#worker-shift-evidence")).to_be_empty()
+    # Legacy and snapshot-only records still get a starting star without a numeric rating.
+    report["coverage"]["transactions_asat"]=None
+    report["returns"].pop("rating_eligible",None)
+    lookup()
+    expect(page.locator("#name-rating .starting-star")).to_be_visible()
+    expect(page.locator("#name-rating")).to_contain_text("Starting star")
+    expect(page.locator("#name-rating")).not_to_contain_text("of 5")
+    page.locator("#name-rating").click()
+    expect(page.locator("#return-rating")).to_be_focused()
     assert not errors, errors
     bp.close()
 

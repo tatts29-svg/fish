@@ -4,16 +4,17 @@ import re
 import unicodedata
 
 AEST = dt.timezone(dt.timedelta(hours=10))
-AGE_FIELDS = ("on_hire_days", "hire_age_label", "hire_age_band")
+AGE_FIELDS = ("on_hire_days", "hire_age_label", "hire_age_band", "held_over_24h")
 
 
 def _site_clock(value):
     return value if value.tzinfo is not None else value.replace(tzinfo=AEST)
 
 
-def age_fields(issue_date, issue_time, rental_as_at):
+def age_fields(issue_date, issue_time, rental_as_at, *, rounded_issue=False):
     """Accept native Excel-derived values or their ISO forms from a private snapshot."""
     days = None
+    held_over_24h = False
     if issue_date and issue_time and rental_as_at:
         try:
             date = dt.date.fromisoformat(issue_date) if isinstance(issue_date, str) else issue_date
@@ -27,6 +28,11 @@ def age_fields(issue_date, issue_time, rental_as_at):
                 elapsed = _site_clock(rental_as_at) - _site_clock(dt.datetime.combine(date, clock))
                 if elapsed >= dt.timedelta(0):
                     days = elapsed.days
+                    # Older QR snapshots kept only the issue minute. Compare at
+                    # that precision so unknown issue seconds cannot trigger a flag.
+                    if rounded_issue and isinstance(issue_time, str) and re.fullmatch(r'\d{2}:\d{2}', issue_time):
+                        elapsed -= dt.timedelta(seconds=rental_as_at.second, microseconds=rental_as_at.microsecond)
+                    held_over_24h = elapsed > dt.timedelta(days=1)
         except (ValueError, TypeError, OverflowError):
             pass
     if days is None:
@@ -36,7 +42,7 @@ def age_fields(issue_date, issue_time, rental_as_at):
     else:
         label = "1 day" if days == 1 else f"{days} days"
         band = "extended" if days < 3 else "long"
-    return dict(on_hire_days=days, hire_age_label=label, hire_age_band=band)
+    return dict(on_hire_days=days, hire_age_label=label, hire_age_band=band, held_over_24h=held_over_24h)
 
 
 UNCONFIRMED = {"", "-", "—", "n/a", "unknown", "unassigned", "unconfirmed", "not recorded",

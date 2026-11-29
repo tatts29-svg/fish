@@ -75,6 +75,23 @@ class ReportDelivery(unittest.TestCase):
         self.assertEqual(self.get(path, self.auth)[0].status, 404)
         self.assertNotEqual(self.get("/", self.auth)[1], html)
 
+    def test_saved_people_views_add_starting_stars_without_changing_existing_scores_or_stock(self):
+        cells = b"${stars(p.rating)}</span>:'<span class=\"pp-unrated\">Not rated yet</span>'"
+        stock = b'<script id="report-snapshot">' + cells + b'</script>'
+        old = (stock + b'<script data-onhire-gear></script><script>\nconst V={\n'
+               + b'<h3>${esc(n)}</h3> ' + cells
+               + b':`<div class="ssub" style="margin-top:10px;color:var(--mu);font-size:13px">'
+                 b'No returns rating yet: fewer than 5 tools on record.</div>`;'
+                 b'}</div></div></div>`+\n workerActions+rate+why+flags+'
+                 b'/* ---------- tabs, motion')
+        updated = report_delivery._upgrade_people_ratings(old)
+        self.assertTrue(updated.startswith(stock))
+        self.assertEqual(updated.count(b'?.startingStar?.(p.name)'), 3)
+        self.assertIn(b'?.companyRating?.(n)', updated)
+        self.assertIn(b'${stars(p.rating) ||', updated)
+        self.assertIn(b'</div>${rate}</div></div>', updated)
+        self.assertEqual(report_delivery._upgrade_people_ratings(updated), updated)
+
     def test_mmg_existing_and_rebuilt_reports_share_authenticated_brand_and_search_header(self):
         job = self.root / "job"
         (job/"kit").mkdir(parents=True)

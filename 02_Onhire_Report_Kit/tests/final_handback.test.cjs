@@ -17,6 +17,24 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'final_handback.js
 const handback = sandbox.window.MMGFinalHandback;
 const aest = value => Date.parse(value + '+10:00');
 
+test('held over 24 hours uses elapsed rental time, independently of the final shift plan', () => {
+  const held = handback.heldOver24Hours;
+  for (const pull of ['1 Dec 2026 05:39','2026-12-01T05:39:00','2026-11-30T19:39:00Z']) {
+    assert.equal(held(pull, '30 Nov 2026', '05:39'), false);
+    assert.equal(held(pull, '2026-11-30', '05:38:59'), true);
+    assert.equal(held(pull, '2026-11-30', '23:30'), false);
+    assert.equal(held(pull, '2026-12-01', '05:40'), false);
+    assert.equal(held(pull, '2026-11-31', '05:39'), false);
+    assert.equal(held(pull, '2026-11-28', ''), false);
+  }
+  assert.equal(held('2026-12-01', '2026-11-01', '04:00'), false);
+  // A legacy minute-only issue could be 05:39:59. The exact flag wins
+  // when the source records seconds that its presentation intentionally omits.
+  assert.equal(held('2026-12-01T05:39:10', '2026-11-30', '05:39'), false);
+  assert.equal(held('2026-12-01T05:39:10', '2026-11-30', '05:39', true), true);
+  assert.equal(held('2026-12-01T05:39:10', '2026-11-30', '05:39', false), false);
+});
+
 test('final shift timing uses Queensland time, including after midnight', () => {
   const pull = '30 Nov 2026 05:39';
   const phase = when => handback.state(plan, pull, aest(when))?.phase;

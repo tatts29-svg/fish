@@ -94,6 +94,63 @@ def exercise(browser, site, *, width, as_at, stale=False, before=False):
         context.close()
 
 
+def held_duration(browser):
+    snapshot = dt.datetime(2026, 11, 29, 7, 5)
+
+    def prepare(sheet):
+        stock_rows(sheet, stale=False)
+        columns = {cell.value: cell.column for cell in sheet[1]}
+        for row, minute in ((2, 4), (4, 5)):
+            sheet.cell(row, columns['ON_HIRE_DATE']).value = snapshot.date() - dt.timedelta(days=1)
+            sheet.cell(row, columns['ON_HIRE_TIME']).value = dt.time(7, minute)
+
+    site = PortalHTTPCase()
+    site.setUp()
+    try:
+        publish(site.root, pulled_at=snapshot, prepare_rental=prepare)
+        host = 'http://%s:%s' % site.httpd.server_address
+        for width, motion in ((390, 'reduce'), (1440, 'no-preference')):
+            page = browser.new_page(viewport={'width':width,'height':880}, reduced_motion=motion,
+                                    timezone_id='America/New_York')
+            try:
+                page.context.add_cookies([{'name':'s','value':server._session('client'),'url':host}])
+                page.goto(host + '/#onhire')
+                holder = page.locator('.oh-gear-holder[data-holder="Alex Smith"]')
+                note = holder.locator('.oh-held-note')
+                expect(note).to_have_text('Held over 24 hours · 1 asset at the rental snapshot')
+                expect(holder).to_have_attribute('data-aged-assets','1')
+                expect(holder.locator('h4')).to_contain_text('Alex Smith')
+                expect(holder.locator('[data-report-action="print"]')).to_be_enabled()
+                expect(holder.locator('[data-held-over-day] .oh-gear-id')).to_have_text('T0')
+                expect(holder.locator('[data-held-over-day] .oh-hire-age')).to_have_text('Held over 24 hours')
+                expect(holder.locator('.oh-gear-piece:not([data-held-over-day]) .oh-gear-id')).to_have_text('T2')
+                expect(holder.locator('.oh-gear-piece:not([data-held-over-day]) .oh-hire-age')).to_have_text('1 day on hire')
+                expect(page.locator('[data-holder="Other Worker"][data-aged-assets]')).to_have_count(0)
+                expect(page.locator('.oh-gear-company[data-aged-assets]')).to_have_count(0)
+                holder.scroll_into_view_if_needed()
+                pulse = "(el) => getComputedStyle(el,'::after').animationName"
+                if motion == 'no-preference':
+                    expect(holder).to_have_class(re.compile(r'liquid-inview'))
+                    assert holder.evaluate(pulse) == 'oh-held-border-pulse'
+                    assert holder.evaluate("(el) => getComputedStyle(el,'::after').animationIterationCount") == 'infinite'
+                else:
+                    assert holder.evaluate(pulse) == 'none'
+                page.emulate_media(forced_colors='active')
+                assert holder.evaluate(pulse) == 'none'
+                page.emulate_media(media='print', forced_colors='none')
+                assert holder.evaluate(pulse) == 'none'
+                page.emulate_media(media='screen')
+                page.locator('#oh-q').fill('T2')
+                expect(page.locator('[data-aged-assets]')).to_have_count(0)
+                page.locator('#oh-q').fill('')
+                expect(note).to_be_visible()
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            finally:
+                page.close()
+    finally:
+        site.doCleanups()
+
+
 if __name__ == '__main__':
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=shutil.which('chromium'))
@@ -109,6 +166,8 @@ if __name__ == '__main__':
                     saved_report = site.root / 'report.html'
                     old, helpers = re.subn(rb'<script data-final-handback>.*?</script>', b'',
                                            saved_report.read_bytes(), count=1, flags=re.S)
+                    old = re.sub(rb'<style data-mmg-name-ratings(?:="[^"]*")?>.*?</style>', b'',
+                                 old, count=1, flags=re.S)
                     old, renderers = re.subn(rb'(<script data-onhire-gear>).*?(</script>)',
                                              rb'\1/* existing register */\2', old, count=1, flags=re.S)
                     assert helpers == renderers == 1
@@ -122,5 +181,6 @@ if __name__ == '__main__':
                     assert saved_report.read_bytes() == old
             finally:
                 site.doCleanups()
+        held_duration(browser)
         browser.close()
-    print('Final-shift handback checks passed on phone and desktop')
+    print('Final-shift handback and 24-hour holding checks passed on phone and desktop')

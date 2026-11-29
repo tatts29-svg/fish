@@ -1039,7 +1039,7 @@ def render(data, fonts, logo=None, client="MMG"):
         "rental_snapshot_history": client == "MMG" and (data.get("rental_snapshot_history") or {}).get("periods"),
         "return_followup": data.get("return_followup"),
         "onhire_gear": client == "MMG",
-        "final_handback": client == "MMG" and data.get("return_instruction"),
+        "final_handback": client == "MMG",
         "onhire_report_actions": client == "MMG",
         "report_updates": client == "MMG",
     }
@@ -1050,7 +1050,7 @@ def render(data, fonts, logo=None, client="MMG"):
                     page = page.replace(f"/*__{feature.upper()}_{extension.upper()}__*/", asset.read())
     if client == "MMG":
         with open(os.path.join(HERE, "name_ratings.css"), encoding="utf-8") as asset:
-            page = page.replace("</head>", '<style data-mmg-name-ratings>' + asset.read() + '</style></head>', 1)
+            page = page.replace("</head>", '<style data-mmg-name-ratings="2">' + asset.read() + '</style></head>', 1)
     if client == "MMG" and data.get("stock_categories"):
         for filename in ("stock_catalogue.css", "annual_usage.css", "annual_usage.js", "tooling_catalogue.js", "tooling_annual.js", "consumables_catalogue.js"):
             marker = filename.upper().replace(".", "_")

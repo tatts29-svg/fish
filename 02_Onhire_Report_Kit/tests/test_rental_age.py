@@ -17,12 +17,13 @@ class RentalAge(unittest.TestCase):
 
     def test_whole_days_across_midnight_and_boundaries(self):
         for start, expected in [
-            ('2026-11-28T23:00', (0, 'Under 1 day', 'recent')),
-            ('2026-11-28T00:48:01', (0, 'Under 1 day', 'recent')),
-            ('2026-11-28T00:48:00', (1, '1 day', 'extended')),
-            ('2026-11-27T00:48:00', (2, '2 days', 'extended')),
-            ('2026-11-26T00:48:00', (3, '3 days', 'long')),
-            ('2026-11-29T00:48:00', (0, 'Under 1 day', 'recent'))]:
+            ('2026-11-28T23:00', (0, 'Under 1 day', 'recent', False)),
+            ('2026-11-28T00:48:01', (0, 'Under 1 day', 'recent', False)),
+            ('2026-11-28T00:48:00', (1, '1 day', 'extended', False)),
+            ('2026-11-28T00:47:59', (1, '1 day', 'extended', True)),
+            ('2026-11-27T00:48:00', (2, '2 days', 'extended', True)),
+            ('2026-11-26T00:48:00', (3, '3 days', 'long', True)),
+            ('2026-11-29T00:48:00', (0, 'Under 1 day', 'recent', False))]:
             with self.subTest(start=start):
                 self.assertEqual(tuple(age_fields(*start.split('T'), '2026-11-29T00:48:00').values()), expected)
 
@@ -33,7 +34,7 @@ class RentalAge(unittest.TestCase):
         self.assertEqual(utc['on_hire_days'], 1)
 
     def test_unknown_ambiguous_or_future_input(self):
-        expected = {'on_hire_days':None,'hire_age_label':'Age unavailable','hire_age_band':None}
+        expected = {'on_hire_days':None,'hire_age_label':'Age unavailable','hire_age_band':None,'held_over_24h':False}
         for day, clock, pull in [
                 ('2026-11-28', None, '2026-11-29T00:48'), (None, '23:00', '2026-11-29T00:48'),
                 ('2026-11-28', 'bad', '2026-11-29T00:48'), ('invalid', '23:00', '2026-11-29T00:48'),
