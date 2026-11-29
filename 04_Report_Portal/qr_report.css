@@ -381,17 +381,17 @@ dialog::backdrop{background:#040609c9}.dialog-head{display:flex;align-items:cent
   #onhire-print h1{font-size:20pt;margin:1mm 0;line-height:1.1;color:#151d26}
   #onhire-print h2{font-size:12pt;margin:1mm 0;color:#293542}
   #onhire-print p{margin:1.5mm 0}
-  #onhire-print .print-brand{color:#98410f;font-size:9pt;font-weight:bold;letter-spacing:.07em}
+  #onhire-print .print-brand{display:flex;align-items:baseline;justify-content:space-between;gap:3mm;color:#98410f;font-size:9pt;font-weight:bold;letter-spacing:.07em}
+  #onhire-print .print-credit{color:#505962;font-size:7.5pt;font-weight:normal;letter-spacing:normal}
   #onhire-print .print-count{font-weight:bold;margin:2mm 0}
   #onhire-print table{width:100%;min-width:0;border-collapse:collapse;table-layout:auto}
   #onhire-print tr{break-inside:avoid}
-  #onhire-print th,#onhire-print td{color:#202833;padding:1.3mm 1.6mm;text-align:left;vertical-align:top;
+  #onhire-print th,#onhire-print td{color:#202833;padding:.9mm 1.6mm;text-align:left;vertical-align:top;
     font:inherit;overflow-wrap:anywhere;white-space:normal;border-bottom:.5pt solid #c6cbd1}
   #onhire-print thead{display:table-header-group}
   #onhire-print th{font-weight:bold;border-bottom:1pt solid #ab4819}
   #onhire-print td small{display:block;font-weight:bold;color:#83410e}
   #onhire-print .print-deadline{margin:3mm 0;font-size:8pt}
-  #onhire-print footer{margin-top:3mm;font-size:7.5pt;color:#505962}
 }
 
 @media screen {

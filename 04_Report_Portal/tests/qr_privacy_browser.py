@@ -235,6 +235,9 @@ def exercise(browser, scope, fixture):
     for selector in (["#print", "#print-returns"] if scope == "company" else ["#print"]):
         page.locator(selector).click()
         expect(page.locator("#onhire-print tbody tr")).to_have_count(sum(len(g["items"]) for g in report["hires"]))
+        # A closing note after a full table can force an extra sheet without any assets.
+        expect(page.locator("#onhire-print > table:last-child")).to_have_count(1)
+        expect(page.locator("#onhire-print header")).to_contain_text("Andrew Fisher")
         page.evaluate("window.dispatchEvent(new Event('afterprint'))")
     page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
     page.clock.fast_forward(315_000)

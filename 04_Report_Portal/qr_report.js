@@ -1436,7 +1436,9 @@
     const sheet=el("section");
     sheet.id="onhire-print";
     const header=el("header");
-    header.append(el("p","print-brand","COATES  /  MMG Dugald River"),
+    const brand=el("p","print-brand","COATES  /  MMG Dugald River");
+    brand.append(el("small","print-credit","Report design © 2026 Andrew Fisher. All rights reserved."));
+    header.append(brand,
       el("h1","",r.name), el("h2","",personal ? "Worker on-hire report" : "Company on-hire report"));
     const identityLine=personal ? [r.company, r.assigned_number && "Badge no. "+r.assigned_number].filter(Boolean) : [];
     header.append(el("p","", [...identityLine, rentalSnapshot(r)].join(" · ")));
@@ -1445,6 +1447,8 @@
     const groups=personal ? r.hires : holderGroups(r);
     const total=groups.reduce((sum,g)=>sum+g.items.length,0);
     if (total) {
+      const plan=finalReturnPlan(r,true);
+      if (plan) sheet.append(el("p","print-deadline",[plan.heading,...plan.shifts,plan.departure].join(" · ")));
       sheet.append(el("p","print-count",units(total,"asset")+" still to return"));
       const table=el("table");
       const head=table.createTHead().insertRow();
@@ -1474,9 +1478,6 @@
       sheet.append(el("p","print-count",clear ? "No outstanding equipment at this snapshot." :
         "Return balance unavailable. Check with the tool store."));
     }
-    const plan=finalReturnPlan(r,true);
-    if (total && plan) sheet.append(el("p","print-deadline",[plan.heading,...plan.shifts,plan.departure].join(" · ")));
-    sheet.append(el("footer","","Report design © 2026 Andrew Fisher. All rights reserved."));
     return sheet;
   }
   $("print").addEventListener("click",() => window.print());
