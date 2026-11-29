@@ -3901,7 +3901,7 @@ asset(item){
 co(n){const rs=D.onhire.filter(r=>r.co==n),ppl=[...new Set(rs.map(r=>r.pk))];
  return `<div class="dh"><div><h3>${esc(n)} ${window.MMGOnHireGear?.companyRating?.(n) || ''}</h3><div class="ssub">${plural(rs.length,'item')} on hire · ${plural(ppl.length,'person','people')}</div></div></div>`+
  (rs.length?window.MMGOnHireGear?.reportActions(n)||'':'')+
- `<h5>People</h5><div class="chips">${ppl.map(k=>{const p=PB[k]||{name:k};return `<span class="chip" data-open="p:${esc(k)}"><b>${rs.filter(r=>r.pk==k).length}</b>${esc(p.name)} ${stars(p.rating) || window.MMGOnHireGear?.buildingRating?.(p.name) || ''}</span>`}).join('')}</div>`+
+ `<h5>People</h5><div class="chips">${ppl.map(k=>{const p=PB[k]||{name:k};return `<span class="chip" data-open="p:${esc(k)}"><b>${rs.filter(r=>r.pk==k).length}</b>${esc(p.name)} ${stars(p.rating) || window.MMGOnHireGear?.buildingRating?.(p.name) || ''}${window.MMGOnHireGear?.offlineStoreUse?.(p.store_frequency) || ''}</span>`}).join('')}</div>`+
  `<h5>On hire now</h5>`+tbl(['Person','Item','Item number','Hired · days on hire'],rs.map(r=>ohRow(r,1)))},
 p(k){const p=PB[k];if(!p)return '<div class="dh"><h3>No record</h3></div>';const rs=D.onhire.filter(r=>r.pk==k);
  const holder=rs[0];

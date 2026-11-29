@@ -576,7 +576,9 @@
   }
   function storeFrequency(record,compact=false) {
     const days=record?.active_days;
-    if (!Number.isSafeInteger(days) || days<1) return null;
+    if (!Number.isSafeInteger(days) || days<1) {
+      return compact ? null : el("small","store-use-days","Store use frequency unconfirmed");
+    }
     const gap=record.mean_gap_days, hasGap=days>1 && finite(gap) && gap>=1;
     const label=compact ? "Store use · "+units(days,"day") : "Store use recorded on "+units(days,"operating day")+" this shutdown";
     const cadence=hasGap ? (compact ? " · avg gap "+units(gap,"day") : " · "+units(gap,"day")+" apart on average") : "";
@@ -1513,9 +1515,8 @@
     const identityLine=personal ? [r.company, r.assigned_number && "Badge no. "+r.assigned_number].filter(Boolean) : [];
     header.append(el("p","", [...identityLine, rentalSnapshot(r)].join(" · ")));
     const groups=personal ? r.hires : holderGroups(r);
-    if (personal) {
-      const use=storeFrequency(r.store_frequency);
-      if (use) header.append(use);
+    if (personal && Number.isSafeInteger(r.store_frequency?.active_days) && r.store_frequency.active_days>0) {
+      header.append(storeFrequency(r.store_frequency));
     } else if (groups.some(g=>!g.unconfirmed && g.storeFrequency?.active_days>0)) {
       header.append(el("p","print-use-key","Store use counts recorded operating days this shutdown. The average gap is measured between those days."));
     }

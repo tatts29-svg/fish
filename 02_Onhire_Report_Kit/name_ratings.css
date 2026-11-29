@@ -1,4 +1,6 @@
 .staff-store-use { display:block; margin-block:.15rem; color:var(--mu); font-size:.79rem; line-height:1.35; font-weight:500; }
+#dbody .chip:has(> .staff-store-use) { display:inline-flex; flex-wrap:wrap; max-width:100%; white-space:normal; }
+#dbody .chip > .staff-store-use { flex-basis:100%; }
 .oh-company-identity,.oh-gear-holder .oh-holder-identity {
   display:inline-flex; flex-wrap:wrap; align-items:center;
   min-width:0; gap:.3rem .65rem;

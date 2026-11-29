@@ -167,7 +167,12 @@ def check(browser, fixture, personal):
         report["return_groups"][1]["store_frequency"] = dict(active_days=2, last_at="2026-11-26T05:59")
     page.emulate_media(reduced_motion="reduce")
     lookup()
-    expect(page.locator(".store-use-days")).to_have_count(0)
+    if personal:
+        expect(page.locator(".worker-identity .store-use-days")).to_have_text("Store use frequency unconfirmed")
+    else:
+        for section in ("#current-holders summary", ".sp-holder-list"):
+            expect(page.locator(section + " .store-use-days")).to_have_text("Store use frequency unconfirmed")
+        expect(page.locator(".holder-unconfirmed .store-use-days")).to_have_count(0)
     expect(page.locator(".sp-trace,.sp-activity-link")).to_have_count(0)
     expect(page.locator(".sp-motion-pending")).to_have_count(0)
     expect(rating.locator(".rating-face").first).to_have_css("animation-name", "none")

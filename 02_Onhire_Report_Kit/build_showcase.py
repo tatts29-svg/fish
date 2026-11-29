@@ -823,7 +823,7 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
         frequencies = by_worker(private_facts, kit.person_name)
         current = {(row["co"], row["who"]) for row in onhire_rows}
         # All dashboard roles can see current holders. The separately authorised
-        # staff projection adds other named visitors only for store and manager users.
+        # staff projection can add other named visitors for managers.
         companies = collections.defaultdict(set)
         for source in ("workers", "hires", "movements", "draws"):
             for row in private_facts.get(source, ()):
