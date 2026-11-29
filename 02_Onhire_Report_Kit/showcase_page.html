@@ -5079,6 +5079,10 @@ function show(id,quiet=false){
   const view=selected?.isConnected&&!selected.hidden?document.getElementById('v-'+id):views[0];
   id=view.id.slice(2);
   if(activeView===view)return;
+  // Store the previous panel's scroll position while its layout is still clean.
+  if(!quiet && location.hash!=='#'+id){
+    try{history.pushState(null,'','#'+id)}catch(e){location.hash=id}
+  }
   // Read the tab strip before replacing a potentially large report panel.
   const button=tabFor.get(id);
   positionTabInk(button,true);
@@ -5090,9 +5094,6 @@ function show(id,quiet=false){
     b.classList.toggle('on',current);b.setAttribute('aria-selected',String(current));b.tabIndex=current?0:-1
   }
   requestAnimationFrame(()=>{if(activeView===view){view.classList.add('go');$$('[data-n]',view).forEach(formatReading)}});
-  if(!quiet){
-    if(location.hash!=='#'+id){try{history.pushState(null,'','#'+id)}catch(e){location.hash=id}}
-  }
 }
 tabs.addEventListener('keydown',e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)||!e.target.matches('.tab'))return;
