@@ -107,6 +107,32 @@ class ReportDelivery(unittest.TestCase):
         self.assertIn(b'</div>${rate}</div></div>', updated)
         self.assertEqual(report_delivery._upgrade_people_ratings(updated), updated)
 
+    def test_mmg_tag_guide_reports_categories_without_claiming_individual_results(self):
+        kit = Path(__file__).resolve().parents[2] / "02_Onhire_Report_Kit"
+        current = (kit / "showcase_page.html").read_bytes()
+        unchanged = b'{"tag_data":"items carry a test tag; all tagged; Tested by Coates"}'
+        snapshot = b'<script type="text/plain" id="report-snapshot">const D=' + unchanged + b'</script>'
+        old = current.replace(b"<!--__REPORT_SNAPSHOT__-->", snapshot)
+        for page in (old, current.replace(b"__SNAPSHOT_VALUE__", unchanged)):
+            with self.subTest(legacy=snapshot not in page):
+                updated = report_delivery._inspection_tag_guide(page)
+                self.assertIn(unchanged, updated)
+                self.assertEqual(report_delivery._inspection_tag_guide(updated), updated)
+                self.assertNotIn(b'>TESTED</text>', updated)
+                self.assertNotIn(b'all tagged ${esc(', updated)
+                self.assertNotIn(b'= tested by Coates,', updated)
+                self.assertNotIn(b' tag \xc2\xb7 tested ', updated)
+                self.assertIn(b'Coates inspection tag guide', updated)
+                self.assertIn(b'quarter colour guide', updated)
+                self.assertIn(b'Check the asset', updated)
+                self.assertIn(b'${fmt(g.n)}', updated)
+                self.assertIn(b'${g.out} out with crews now', updated)
+                self.assertIn(b'Dec to Feb red, Mar to May green, Jun to Aug blue, Sep to Nov yellow', updated)
+        # A dashboard outside MMG still uses its own template, even with identical markup.
+        self.path.write_bytes(old)
+        original = report_delivery.ReportCache().load(self.path)
+        self.assertIn(b'<h3>Tested by Coates</h3>', original.html)
+
     def test_mmg_existing_and_rebuilt_reports_share_authenticated_brand_and_search_header(self):
         job = self.root / "job"
         (job/"kit").mkdir(parents=True)

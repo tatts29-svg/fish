@@ -1,0 +1,26 @@
+<section class="view pb noprint" id="v-registers" data-tab="Registers">
+  <header class="vh ir-header">
+    <div><h2>Equipment registers</h2><p>Find a physical asset, check its inspection history or record a new inspection.</p></div>
+    <div class="ir-actions"><a class="btn ghost" href="/inspections/register.xlsx" download>Download Excel</a><button class="btn" type="button" data-ir="enrol" hidden>Add an asset</button><button class="btn ghost" type="button" data-ir="refresh">Refresh</button></div>
+  </header>
+  <div class="ir-categories" role="group" aria-label="Register category" data-ir="categories"></div>
+  <p data-ir="status" class="ir-status" role="status" aria-live="polite">Loading equipment registers…</p>
+  <div data-ir="content" hidden>
+    <div class="card ir-register">
+      <div class="ir-title"><div><h3 data-ir="title">Electrical test and tag</h3><p data-ir="intro" class="sub"></p></div></div>
+      <div class="ir-filters">
+        <label>Find an asset<input type="search" data-ir="search" placeholder="Asset mark, description or item number" autocomplete="off"></label>
+        <label>Inspection status<select data-ir="filter"></select></label>
+        <label>Equipment scope<select data-ir="scope"></select></label>
+      </div>
+      <div class="ir-listhead"><span data-ir="count" aria-live="polite"></span><span data-ir="snapshot"></span></div>
+      <ul class="ir-list" data-ir="list"></ul>
+      <div class="ir-pages" data-ir="pages" hidden><button class="btn ghost" type="button" data-ir="prev">Previous</button><span data-ir="page"></span><button class="btn ghost" type="button" data-ir="next">Next</button></div>
+    </div>
+    <details class="card ir-stock" data-ir="stock" hidden><summary data-ir="stocktitle">Stock by product</summary><p class="sub" data-ir="stocknote"></p><ul class="ir-list" data-ir="stocklist"></ul></details>
+  </div>
+  <dialog class="ir-dialog" data-ir="dialog" aria-labelledby="ir-dialog-title">
+    <div class="ir-dialog-head"><h3 id="ir-dialog-title"></h3><button type="button" class="btn ghost" data-ir="close" aria-label="Close asset details">Close</button></div>
+    <div data-ir="detail"></div><p class="ir-status" data-ir="feedback" role="status" aria-live="polite"></p>
+  </dialog>
+</section>

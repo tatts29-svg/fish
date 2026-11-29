@@ -1,0 +1,176 @@
+"""Project the MMG inspection equipment list from the current published inventory."""
+from collections import defaultdict
+from functools import lru_cache
+from pathlib import Path
+import re
+
+from mmg_asset_barcodes import is_mmg, physical_reference
+from stocktake_store import published_report, report_version
+from upload_policy import MMG_SCHEDULE
+
+
+class CatalogueError(ValueError):
+    """The MMG inventory is unavailable or belongs to a different job."""
+
+
+def _words(value):
+    return ' '.join(re.findall(r'[A-Z0-9]+', str(value or '').upper()))
+
+
+def _classification(group, subtype, scope, priority='primary'):
+    return {'category': group, 'subtype': subtype, 'scope': scope, 'priority': priority}
+
+
+def classify(description, family='', product='', variant=''):
+    """Identify register candidates by equipment type. Classification is independent of test results."""
+    name = _words(description)
+    family, product, variant = map(_words, (family, product, variant))
+    if not name:
+        return None
+    # Several self-retracting lifelines are catalogued under Slings, Shackles & Clamps.
+    if 'TOOL LANYARD' in name or 'TOOL TETHER' in name or product == 'TOOL LANYARD':
+        return _classification('height', 'Tool tether / dropped-object prevention', 'Tool retention', 'related')
+    if 'HARNESS' in name and not re.search(r'WIRING HARNESS|CABLE HARNESS', name):
+        return _classification('height', 'Fall-arrest harness', 'Personal fall protection')
+    if re.search(r'INERTIA REEL|FALL ARREST|SELF RETRACT|RETRACT(?:ABLE|ING) LANYARD|LANYARD RETRACTABLE', name):
+        return _classification('height', 'Retractable fall arrester', 'Personal fall protection')
+    if 'LANYARD' in name:
+        return _classification('height', 'Personal rope lanyard', 'Personal fall protection')
+    if re.search(r'GOTCHA|HEIGHT RESCUE|RESCUE KIT|RESCUE TRIPOD|DAVIT RESCUE', name):
+        return _classification('height', 'Height rescue kit', 'Rescue equipment')
+    if re.search(r'SAFETY STEP|\b(?:PLATFORM|EXTENSION|STEP) LADDER\b|^LADDER\b', name):
+        return _classification('height', 'Access equipment', 'Access equipment', 'related')
+    if re.search(r'ROOF ANCHOR|FALL PROTECTION ANCHOR|ANCHOR STRAP|HORIZONTAL LIFELINE', name):
+        return _classification('height', 'Anchor or lifeline', 'Fall-protection anchorage')
+    if ('SLING' in name.split() or 'SLINGS' in name.split()) and not re.search(r'SLING BAG|ARM SLING', name):
+        subtype = 'Endless round sling' if 'ENDLESS' in name and ('RND' in name or 'ROUND' in name) else 'Lifting sling'
+        return _classification('lifting', subtype, 'Load lifting')
+    if re.search(r'\b(?:SHACKLE|HOIST|TIRFOR|SNATCH BLOCK|CHAIN (?:BLOCK|PULLER)|LEVER BLOCK|'
+                 r'LIFTING (?:BEAM|CLAMP|EYE|CHAIN|HOOK|JACK)|BEAM (?:CLAMP|TROLLEY)|PLATE CLAMP|SPREADER BEAM)\b', name):
+        return _classification('lifting', 'Lifting and rigging equipment', 'Load lifting')
+
+    def electrical(subtype, scope):
+        return _classification('electrical', subtype, scope, 'primary' if scope == 'Mains' else 'related')
+
+    if 'EXTENSION LEAD' in name:
+        return electrical('Extension leads', 'Mains')
+    if 'DISTRIBUTION BOARD' in name:
+        return electrical('Portable distribution boards', 'Mains')
+    if re.search(r'EARTH LEAKAGE|\bRCD\b', name):
+        return electrical('Earth-leakage protection devices', 'Mains')
+    if name.startswith('WELDER') and ('ELECTRIC' in name or '240V' in variant):
+        return electrical('Electric welding machines', 'Mains')
+    if name.startswith(('WELDING EARTH', 'WELDING HAND PIECE', 'WELDING LEAD')):
+        return electrical('Welding cables, clamps and holders', 'Welding output circuit')
+    if name.startswith(('CABLE HOOK', 'LEAD STAND')):
+        return electrical('Lead support accessories', 'Unpowered accessory')
+    if name.startswith('SCREWDRIVER') and 'INSULATED' in name:
+        return electrical('Insulated hand tools', 'Unpowered hand tool')
+    if re.search(r'\bRADIO BATTER(?:Y|IES)\b', name):
+        return electrical('Radio batteries', 'Battery pack')
+    if name.startswith(('MOTOROLA RADIO', 'TWO WAY RADIO', 'HANDHELD RADIO')):
+        return electrical('Two-way radios', 'Battery-powered electronics')
+    if 'CHARGER' in name:
+        return electrical('Battery chargers', 'Mains' if re.search(r'\b(?:230|240) ?V\b|MAINS', name) else 'Confirm supply on unit')
+    if name.startswith('BATTERY ') or 'BATTERY PACK' in name or re.search(r'\bBATTERY \d+(?: \d+)? ?AH\b', name):
+        return electrical('Power-tool batteries', 'Battery pack')
+    if name.startswith('VERNIER DIGITAL') or 'ELECTRONIC LEVEL' in name or (name.startswith('LEVEL ') and 'ELECTRONIC' in name):
+        return electrical('Electronic measuring instruments', 'Battery-powered electronics')
+    if name.startswith(('HEADLAMP', 'HEAD LAMP')):
+        return electrical('Headlamps', 'Portable lighting')
+    if name.startswith('VACUUM WET DRY'):
+        return electrical('Wet and dry vacuums', 'Confirm supply on unit')
+    if 'LIGHT' in name.split() and ('LED' in name or 'TOWER LIGHT' in name or 'LIGHT' in product or 'LIGHTING' in family):
+        if 'DUEL POWER' in name or 'DUAL POWER' in name:
+            return electrical('Dual-power lighting', 'Check both supply connections')
+        if 'BATTERY' in name or 'CORDLESS' in name or 'CORDLESS' in product:
+            return electrical('Cordless lighting', 'Battery powered')
+        return electrical('Portable lighting', 'Mains' if re.search(r'\b(?:230|240|415) ?V\b', name) else 'Confirm supply on unit')
+    if ('CORDLESS' in name or 'BATTERY' in name or 'CORDLESS EQUIPMENT' in family) and not name.startswith('AIR '):
+        if 'FAN' in name:
+            return electrical('Jobsite fans', 'Cordless family; check unit for alternate input')
+        return electrical('Cordless power tools', 'Battery powered')
+    if re.search(r'\b(?:ELECTRIC|230 ?V|240 ?V|415 ?V)\b', name) or re.search(r'(?:230|240|415)V', variant):
+        return electrical('Ventilation fans' if 'FAN' in name else 'Corded power tools', 'Mains')
+    return None
+
+
+def _supply(name):
+    name = _words(name)
+    for prefix, subtype in (('BATTERY NONRCHG', 'Disposable batteries'), ('CABLE TIE', 'Cable management supplies'),
+                            ('CLEANER CONTACT', 'Electrical contact cleaner'), ('ELECTRODE', 'Arc welding electrodes'),
+                            ('LOCKOUT', 'Isolation accessories'), ('PADLOCK SAFETY LOCKOUT', 'Isolation accessories'),
+                            ('TAPE INS ELEC', 'Electrical insulation tape')):
+        if name.startswith(prefix):
+            return _classification('electrical', subtype, 'Electrical supplies', 'related')
+    return None
+
+
+def project(report):
+    register = report.get('stocktake') or {}
+    if register.get('schedule') != MMG_SCHEDULE or not isinstance(register.get('rows'), list):
+        raise CatalogueError('The published MMG stock inventory is unavailable.')
+    variants = {asset['id']: variant.get('variant', '') for variant in (report.get('utilisation') or {}).get('variants', ())
+                for asset in variant.get('assets', ()) if asset.get('id')}
+    usage = {line['sku']: line for line in (report.get('consumable_usage') or {}).get('rows', ()) if line.get('sku')}
+    claims = defaultdict(set)
+    for row in register['rows']:
+        for field in ('key', 'barcode'):
+            if row.get(field):
+                claims[row[field].casefold()].add((row.get('kind'), row.get('key')))
+
+    markings = report.get('mmg_asset_barcodes') or {}
+    assets, stock_lines = [], []
+    for row in register['rows']:
+        kind, key = row.get('kind'), str(row.get('key') or '').strip()
+        if not key or kind not in ('tool', 'cons'):
+            continue
+        name, owner = row.get('name', ''), row.get('owner', '')
+        group = classify(name, row.get('family'), row.get('product'), variants.get(key)) if kind == 'tool' else _supply(name)
+        if kind == 'cons' and group is None:
+            candidate = classify(name)
+            if candidate and candidate['category'] in ('lifting', 'height'):
+                group = candidate
+        if group is None:
+            continue
+        item = dict(group, description=name, owner=owner, location=row.get('storage_unit') or row.get('tool_store') or '',
+                    source_ref=key)
+        if kind == 'tool':
+            scan = row.get('barcode') or ''
+            if scan.casefold() == key.casefold() or claims[scan.casefold()] != {('tool', key)}:
+                scan = ''
+            physical = key
+            if is_mmg(owner):
+                physical = physical_reference(key, markings.get(key)) or ''
+            elif owner and owner.casefold() != 'coates' and scan and not scan.upper().startswith(('COA~', 'COA-', 'ZINI')):
+                physical = scan
+            if scan.casefold() == physical.casefold():
+                scan = ''
+            assets.append(dict(item, id='rental:' + key.casefold(), physical_ref=physical or '', barcode=scan, source='Rental Stock',
+                               product_code=variants.get(key, ''), stock_status=row.get('status') or ''))
+        else:
+            quantities = usage.get(key, {})
+            stock_lines.append(dict(item, available=quantities.get('available_for_mmg', row.get('expected')),
+                                    issued=quantities.get('issued'), returned=quantities.get('credited'),
+                                    barcode=row.get('barcode') or '', source='Sales Stock'))
+    order = lambda row: (row['description'].casefold(), row['source_ref'].casefold())
+    return {'as_at': (report.get('utilisation') or {}).get('asat') or report.get('asat') or '',
+            'sales_as_at': report.get('sales_asat') or '',
+            'assets': sorted(assets, key=order), 'stock_lines': sorted(stock_lines, key=order)}
+
+
+@lru_cache(maxsize=1)
+def _published_catalogue(path, revision):
+    return project(published_report(path))
+
+
+def catalogue(data_dir):
+    path = Path(data_dir) / 'report.html'
+    try:
+        while True:
+            revision = report_version(path.stat())
+            result = _published_catalogue(path, revision)
+            if revision == report_version(path.stat()):
+                return result
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
+        raise CatalogueError('The published MMG stock inventory is unavailable.') from exc

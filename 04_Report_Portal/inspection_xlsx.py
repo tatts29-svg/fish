@@ -1,0 +1,178 @@
+"""Editable MMG inspection workbook, generated on demand from the authorised register view."""
+from datetime import date
+from io import BytesIO
+import re
+
+from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.worksheet.table import Table, TableStyleInfo
+
+
+CATEGORIES = {'electrical': 'Electrical', 'height': 'Height safety', 'lifting': 'Lifting', 'other': 'Other equipment'}
+_BASE = ('Equipment description', 'Physical asset ID / engraving', 'Scan barcode', 'Serial number', 'Inspection date',
+         'Result', 'Next due', 'Inspector', 'Test tag / certificate no.', 'Location checked', 'Equipment group', 'Owner')
+_EXTRA = {'electrical': ('Supply / equipment scope', 'Test type / readings'),
+          'height': ('Date manufactured', 'Date first used', 'Inspection findings'),
+          'lifting': ('WLL from stock (t)', 'Length from stock (m)', 'Lifting / inspection details'),
+          'other': ('Register category', 'Inspection findings')}
+_SOURCE = ('Manufacturer / model', 'Action / notes', 'Register source / stock status', 'Storage location in export',
+           'SiteIQ item number', 'Product / stock code')
+HEADERS = {k: _BASE + _EXTRA[k] + _SOURCE for k in CATEGORIES}
+_STOCK = ('Category', 'Equipment group', 'Equipment description', 'Product / stock code', 'Stock barcode',
+          'Owner', 'Available stock', 'Quantity issued', 'Quantity returned')
+_LATEST = ('Category', 'Equipment description', 'Physical asset ID / engraving', 'Serial number', 'Inspection date',
+           'Result', 'Next due', 'Inspector', 'Test tag / certificate no.', 'Action / notes', 'SiteIQ item number')
+_DATES = {'Inspection date', 'Next due', 'Date manufactured', 'Date first used'}
+_IDENTIFIERS = {'Scan barcode', 'Physical asset ID / engraving', 'Serial number', 'Test tag / certificate no.', 'SiteIQ item number',
+                'Product / stock code', 'Stock barcode'}
+_INPUT = {'Physical asset ID / engraving', 'Serial number', 'Inspection date', 'Result', 'Next due', 'Inspector',
+          'Test tag / certificate no.', 'Location checked', 'Date manufactured', 'Date first used', 'Inspection findings',
+          'Lifting / inspection details', 'Register category', 'Test type / readings', 'Manufacturer / model', 'Action / notes'}
+_FONT = Font(name='Calibri', color='243542', size=11)
+_INPUT_FONT = Font(name='Calibri', color='155775', size=11)
+_INPUT_FILL = PatternFill('solid', fgColor='E9F5FA')
+_DARK_FILL = PatternFill('solid', fgColor='202D39')
+_HEADING = Font(name='Calibri', bold=True, color='FFFFFF', size=11)
+
+
+def _value(cell, value):
+    if isinstance(value, str):
+        # A serial, tag or user-entered note starting with '=' is still literal text.
+        cell.value = ILLEGAL_CHARACTERS_RE.sub('', value)[:32767]
+        cell.data_type = 's'
+    else:
+        cell.value = value
+
+
+def _sheet(book, title, caption, headers, records, *, editable=False, source=""):
+    sheet = book.create_sheet(title)
+    columns = len(headers)
+    last = get_column_letter(columns)
+    sheet.sheet_view.showGridLines = False
+    sheet.freeze_panes = 'C5'
+    sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=columns)
+    banner = sheet['A1']
+    banner.value = f'MMG Dugald River  /  {title}'
+    banner.fill = _DARK_FILL
+    banner.font = Font(name='Calibri', size=18, color='FFFFFF', bold=True)
+    banner.alignment = Alignment(vertical='center', indent=1)
+    sheet.row_dimensions[1].height = 36
+    sheet.merge_cells(start_row=2, start_column=1, end_row=2, end_column=columns)
+    _value(sheet['A2'], caption)
+    sheet['A2'].alignment = Alignment(wrap_text=True, vertical='center', indent=1)
+    sheet['A2'].fill = PatternFill('solid', fgColor='FBEADE')
+    sheet.row_dimensions[2].height = 29
+    if source:
+        sheet.merge_cells(start_row=3, start_column=1, end_row=3, end_column=columns)
+        _value(sheet['A3'], source)
+        sheet['A3'].font = _FONT
+        sheet.row_dimensions[3].height = 18
+    for column, header in enumerate(headers, 1):
+        cell = sheet.cell(4, column, header)
+        cell.font, cell.fill = _HEADING, _DARK_FILL
+        cell.alignment = Alignment(vertical='center', wrap_text=True)
+        width = max(17, min(34, len(header) + 5))
+        if header in ('Equipment description', 'Action / notes', 'Inspection findings'):
+            width = 48
+        sheet.column_dimensions[get_column_letter(column)].width = width
+    sheet.row_dimensions[4].height = 31
+    for index, record in enumerate(records or [{}], 5):
+        for column, header in enumerate(headers, 1):
+            cell = sheet.cell(index, column)
+            entry = record.get(header)
+            if header in _DATES:
+                if entry:
+                    entry = date.fromisoformat(entry)
+                cell.number_format = 'dd mmm yyyy'
+            elif header in _IDENTIFIERS:
+                if entry is not None:
+                    entry = str(entry)
+                cell.number_format = '@'
+            _value(cell, entry)
+            if editable and header in _INPUT:
+                cell.font, cell.fill = _INPUT_FONT, _INPUT_FILL
+            else:
+                cell.font = _FONT
+            cell.alignment = Alignment(vertical='center', wrap_text=header in ('Equipment description', 'Action / notes'))
+        sheet.row_dimensions[index].height = 29
+    name = 'MMG' + title.replace(' ', '')
+    table = Table(displayName=name, ref=f'A4:{last}{sheet.max_row}')
+    table.tableStyleInfo = TableStyleInfo(name='TableStyleMedium2', showRowStripes=False, showColumnStripes=False)
+    sheet.add_table(table)
+    if editable:
+        results = DataValidation(type='list', formula1='"Pass,Fail,Withdrawn"', allow_blank=True, showErrorMessage=True)
+        results.error = 'Select a recorded inspection result.'
+        sheet.add_data_validation(results)
+        result_col = get_column_letter(headers.index('Result') + 1)
+        results.add(f'{result_col}5:{result_col}1048576')
+    sheet.print_title_rows = '1:4'
+    sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    sheet.page_setup.orientation = 'landscape'
+    sheet.page_setup.paperSize = sheet.PAPERSIZE_A3
+    sheet.page_setup.fitToWidth, sheet.page_setup.fitToHeight = 1, 0
+
+
+def _identity(asset):
+    site = asset.get('source') == 'site' or asset['id'].startswith('site:')
+    status = asset.get('stock_status') or asset.get('source')
+    if site:
+        status = 'Site register'
+    elif asset.get('in_inventory') is False:
+        status = 'Earlier rental inventory'
+    return {'Equipment description': asset['description'], 'Physical asset ID / engraving': asset.get('physical_ref'),
+            'Scan barcode': asset.get('barcode'), 'Serial number': asset.get('serial'), 'Equipment group': asset.get('subtype'), 'Owner': asset.get('owner'),
+            'Register category': asset.get('subtype'), 'Supply / equipment scope': asset.get('scope'),
+            'Register source / stock status': status, 'Storage location in export': asset.get('location'),
+            'SiteIQ item number': None if site else asset.get('source_ref'),
+            'Product / stock code': asset.get('source_ref') if site else asset.get('product_code')}
+
+
+def build(register):
+    book = Workbook()
+    book.remove(book.active)
+    book.properties.title = 'MMG equipment inspection register'
+    book.properties.creator = 'MMG Dugald River tool store'
+    entries = {k: [] for k in CATEGORIES}
+    latest, stock = [], []
+    for asset in register['assets']:
+        row = _identity(asset)
+        entries[asset['category']].append(row)
+        check = asset.get('latest')
+        if check:
+            latest.append({**row, 'Category': CATEGORIES[asset['category']], 'Inspection date': check['inspected_on'],
+                           'Next due': check.get('due_on'), 'Result': check['result'].capitalize(),
+                           'Inspector': check.get('inspector'), 'Test tag / certificate no.': check.get('tag'),
+                           'Action / notes': check.get('notes')})
+    for line in register.get('stock_lines', ()):
+        group = line['category']
+        stock.append({'Category': CATEGORIES[group], 'Equipment group': line['subtype'],
+                      'Equipment description': line['description'], 'Product / stock code': line['source_ref'],
+                      'Stock barcode': line.get('barcode'), 'Owner': line.get('owner'), 'Available stock': line.get('available'),
+                      'Quantity issued': line.get('issued'), 'Quantity returned': line.get('returned')})
+        if group in ('lifting', 'height'):
+            template = {'Equipment description': line['description'], 'Equipment group': line['subtype'],
+                        'Owner': line.get('owner'), 'Register source / stock status': 'Individual tag entry',
+                        'Storage location in export': line.get('location'), 'Product / stock code': line['source_ref']}
+            spec = re.match(r'^SLING,ENDLESS,RND,(\d+(?:\.\d+)?)T,(\d+(?:\.\d+)?)M\b', line['description'], re.I)
+            if spec:
+                template['WLL from stock (t)'], template['Length from stock (m)'] = map(float, spec.groups())
+            entries[group].append(template)
+    source = register.get('catalogue_notice') or ('Rental Stock · ' + str(register['as_at']) + ' AEST' if register.get('as_at') else '')
+    for group, title in CATEGORIES.items():
+        caption = 'Enter new inspection details in the blue cells. Keep the SiteIQ item number on existing rental assets.'
+        if group in ('lifting', 'height'):
+            caption += ' For stock lines, enter each physical tag on its own row.'
+        _sheet(book, title, caption, HEADERS[group], entries[group], editable=True, source=source)
+    _sheet(book, 'Stock quantities', 'Sales Stock' + (' · ' + str(register['sales_as_at']) + ' AEST' if register.get('sales_as_at') else '')
+           + '. Each line identifies a product type.', _STOCK, stock, source=register.get('catalogue_notice') or '')
+    _sheet(book, 'Latest inspections', 'Latest recorded inspection per individual asset. Use the category sheets to enter new results.',
+           _LATEST, latest)
+    destination = BytesIO()
+    try:
+        book.save(destination)
+        return destination.getvalue()
+    finally:
+        book.close()

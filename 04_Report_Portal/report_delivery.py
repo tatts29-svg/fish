@@ -30,6 +30,61 @@ _WORKER_LABELS = (b'<style>.staff-badge-number{display:inline-block;margin-inlin
                   b'color:var(--mu);overflow-wrap:anywhere}</style><script>'
                   + Path(__file__).with_name('staff_worker_labels.js').read_bytes() + b'</script>')
 
+def _inspection_tag_guide(page):
+    """Describe counted Coates equipment and the shutdown-opening colour separately from inspection results."""
+    heading = b'<h3>Tested by Coates</h3><div class="sub" id="tg-sub">'
+    head = page.find(heading, 0, page.find(b'</main>'))
+    if head < 0:
+        return page
+    # The dashboard runtime follows both the text/plain and older inline data snapshots.
+    start = page.rfind(b'\nconst TG=D.tagged.colour,')
+    end = page.find(b'</script>', start)
+    if start < head or end < 0:
+        return page
+    guide = 'Coates inspection tag guide'
+    policy = ('Coates tests its electrical gear and inspects its rigging, lifting and fall-arrest gear. '
+              'The counts below group assets by equipment type. Check the asset’s inspection record for its result.')
+    periods = 'Dec to Feb red, Mar to May green, Jun to Aug blue, Sep to Nov yellow.'
+    legend = '${tgd(1)} = quarter colour guide, ${esc(TG.name.toLowerCase())} (${esc(TG.span)}).'
+    replacements = (
+        ('Tested by Coates · ${TG.name.toLowerCase()} tag, ${TG.span}',
+         'Quarter colour guide · ${TG.name.toLowerCase()} (${TG.span}). Check the asset inspection record for its result.'),
+        ('${esc(TG.name)} tag · tested ${esc(TG.span)}', '${esc(TG.name)} · quarter colour guide (${esc(TG.span)})'),
+        ('} items carry a test tag', '} items in the inspection categories'),
+        ('${tgd(1)} = tested by Coates, ${esc(TG.name.toLowerCase())} tag (${esc(TG.span)}).', legend),
+        ("Coates electrical gear and rigging, lifting and fall-arrest gear is tested by Coates and carries this quarter's tag colour.", policy),
+        ('aria-label="${esc(C.name)} test tag"', 'aria-label="Shutdown-opening quarter colour: ${esc(C.name)}, ${esc(C.span)}"'),
+        ('>TESTED</text>', '>QUARTER</text>'),
+        ('>BY COATES</text>', '>COLOUR</text>'),
+        ('${g.out} out with crews now · all tagged ${esc(C.name.toLowerCase())}', '${g.out} out with crews now'),
+        ('${esc(C.name)} tag</div>', '${esc(C.name)} at shutdown opening</div>'),
+        ("['Tested by Coates','Coates electrical gear, and rigging, lifting and fall-arrest gear, is tested by Coates "
+         + r"and carries the quarter\'s tag colour: " + periods + "']",
+         "['" + guide + "','Quarter colours follow the Coates schedule. " + periods +
+         " Use the asset inspection record for individual results.']"),
+    )
+    runtime = page[start:end].decode('utf-8')
+    for old, new in replacements:
+        runtime = runtime.replace(old, new)
+    new_heading = heading.replace(b'Tested by Coates', guide.encode())
+    return b''.join((page[:head], new_heading, page[head + len(heading):start], runtime.encode(), page[end:]))
+
+
+def _inspection_register_tab(page):
+    """Add the live register before the dashboard discovers its navigation sections."""
+    anchor = b'<section class="view pb" id="v-sds"'
+    if anchor not in page or b'id="v-registers"' in page:
+        return page
+    module = Path(__file__).parent
+    pane = (module / "inspection_register.html").read_bytes()
+    script = (module / "inspection_register.js").read_bytes()
+    style = (module / "inspection_register.css").read_bytes()
+    page = page.replace(anchor, pane + b"<script>" + script + b"</script>" + anchor, 1)
+    page = page.replace(b"</head>", b"<style>" + style + b"</style></head>", 1)
+    return page.replace(b'<div id="tagged">',
+                        b'<a class="ir-tooling-link noprint" href="#registers">View inspection registers</a><div id="tagged">', 1)
+
+
 def _upgrade_handback_view(page):
     """Keep saved MMG registers' handback and name ratings in step with new exports."""
     gear = b'<script data-onhire-gear>'
@@ -299,6 +354,8 @@ class ReportCache:
                             html = _upgrade_stocktake_chart(html)
                             html = _upgrade_people_ratings(html)
                             html = _upgrade_onhire_print_actions(html)
+                            html = _inspection_tag_guide(html)
+                            html = _inspection_register_tab(html)
                             html = _report_masthead(web_report_html(html), logo, receipt)
                             meta = f'<meta name="mmg-report-version" content="{report_version(stat)}">'.encode()
                             html = html.replace(b"</head>", meta + b'<meta name="mmg-onhire-exports" content="enabled"></head>', 1)

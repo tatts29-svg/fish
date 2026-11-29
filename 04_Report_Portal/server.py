@@ -42,6 +42,7 @@ import time
 import urllib.parse
 import zipfile
 import sqlite3
+import inspection_store
 import stocktake_store
 import sds_library
 import swms_store
@@ -751,6 +752,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._qr_admin()
         if path == "/upload/worker-register.xlsx" and is_mmg(JOB_DIR):
             return self._worker_register()
+        if path in ("/inspections/register", "/inspections/history", "/inspections/register.xlsx") and is_mmg(JOB_DIR):
+            return self._inspections(path)
         if path == "/stocktake/entries" and is_mmg(JOB_DIR):
             return self._stocktake_entries()
         if path == "/stocktake/shift-review" and is_mmg(JOB_DIR):
@@ -844,6 +847,9 @@ class Handler(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        if path in ("/inspections/assets", "/inspections/records") and is_mmg(JOB_DIR):
+            return self._inspections(path, write=True)
         if self.path == "/upload/mmg-asset-references" and is_mmg(JOB_DIR):
             return self._import_asset_references()
         if self.path in ("/staff/onhire/report.pdf", "/staff/onhire/print.pdf") and is_mmg(JOB_DIR):
@@ -1151,6 +1157,47 @@ class Handler(BaseHTTPRequestHandler):
         suffix = "on-hire" if print_list else "report"
         filename = f'mmg-{target["scope"]}-{label}-{suffix}.pdf'
         return self._send(200, pdf, "application/pdf", headers=(("Content-Disposition", f'attachment; filename="{filename}"'),))
+
+    def _inspections(self, path, write=False):
+        role = self._role(cookie=write, read_cookie=not write)
+        if not role:
+            return
+        editable = role in inspection_store.EDIT_ROLES
+        try:
+            if not write:
+                asset_id = None
+                if path == "/inspections/history":
+                    params = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                    ids = params.get("asset_id", [])
+                    if len(ids) != 1 or not ids[0] or len(ids[0]) > 300:
+                        raise inspection_store.RegisterError("Choose one asset to view its inspection history.")
+                    asset_id = ids[0]
+                result = inspection_store.view(DATA_DIR, asset_id)
+                if path == "/inspections/register.xlsx":
+                    from inspection_xlsx import build as inspection_workbook
+                    return self._send(200, inspection_workbook(result),
+                                      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                      headers=[("Content-Disposition", 'attachment; filename="MMG_Inspection_Register.xlsx"')])
+                result["can_edit"] = editable and not result.get("catalogue_notice")
+            else:
+                if not editable or self.headers.get("X-Portal") != "1":
+                    raise inspection_store.RegisterError("Use a signed-in store or manager account to record inspections.", 403)
+                if self.headers.get_content_type() != "application/json":
+                    raise inspection_store.RegisterError("Send the register entry as JSON.", 415)
+                body = self._body(16384)
+                if body is None:
+                    return
+                try:
+                    payload = json.loads(body)
+                except (ValueError, UnicodeError):
+                    raise inspection_store.RegisterError("Cannot read this register entry.") from None
+                kind = "asset" if path == "/inspections/assets" else "inspection"
+                result = inspection_store.submit(DATA_DIR, kind, payload)
+            return self._stocktake_json(200, result)
+        except inspection_store.RegisterError as exc:
+            return self._stocktake_json(exc.status, {"error": str(exc)})
+        except (sqlite3.Error, OSError):
+            return self._stocktake_json(503, {"error": "The inspection register is temporarily unavailable. Try again."})
 
     def _stocktake_shift_review(self):
         role = self._role(cookie=True)
