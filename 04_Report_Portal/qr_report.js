@@ -368,6 +368,12 @@
     tbl.tHead.rows[0].lastElementChild.classList.add("screen-only");
     for (const [index,asset] of tool.items.entries()) {
       const row=tbl.tBodies[0].rows[index];
+      const numbers=window.QRHandover.assetNumbers(asset);
+      if (numbers) {
+        const assetCell=row.cells[byHolder ? 1 : 0];
+        assetCell.classList.add("has-mmg-barcode");
+        assetCell.replaceChildren(numbers);
+      }
       const issued=row.cells[byHolder ? 2 : 1];
       if (!asset.date) issued.classList.add("issue-undated");
       const measured=validCount(asset.on_hire_days) && Boolean(asset.hire_age_label);
@@ -379,7 +385,9 @@
         if (ref) {
           ref.classList.add("holder-item-photo");
           const equipment=el("div","equipment-with-photo");
-          equipment.append(ref,el("span","",row.cells[0].textContent));
+          const caption=el("span");
+          caption.append(...Array.from(row.cells[0].childNodes));
+          equipment.append(ref,caption);
           row.cells[0].replaceChildren(equipment);
         }
       }
@@ -388,12 +396,16 @@
       cell.classList.add("screen-only");
       cell.append(window.QRItemQuery.button({scope:personal ? "personal" : "company", subject:r.name,
         company:personal ? r.company : "", assetName:asset.name||tool.name,assetId:asset.item,
+        mmgOwned:asset.mmg_owned,mmgBarcode:asset.mmg_barcode,
         snapshot:r.asat ? when(r.asat)+" AEST" : ""}));
     }
   }
   function gearList(panel,r) {
     const list=el("div","gear-list");
     const groups=r.hires;
+    if (groups.some(group=>group.items.some(asset=>asset.mmg_barcode))) {
+      panel.append(el("p","note","Match the MMG asset reference to the barcode or engraving on the tool."));
+    }
     if (groups.length>6 || groups.reduce((sum,g)=>sum+g.items.length,0)>=12) {
       const heading=panel.querySelector("h2");
       const head=el("div","gear-heading");
@@ -425,7 +437,8 @@
           const tool=groups[i];
           let visible=0;
           entry.querySelectorAll("tbody tr").forEach((tr,j)=>{
-            const terms=([tool.name,tool.items[j].name,tool.items[j].item,tool.items[j].holder].filter(Boolean).join(" ")).toLocaleLowerCase();
+            const asset=tool.items[j];
+            const terms=([tool.name,asset.name,asset.item,asset.mmg_barcode,asset.holder].filter(Boolean).join(" ")).toLocaleLowerCase();
             const match=words.every(word=>terms.includes(word));
             tr.classList.toggle("gear-omit",!match);
             if (match) visible++;
@@ -905,9 +918,15 @@
     panel.id="personal-history";
     if(r.coverage?.transactions_asat) panel.append(el("p","note","Tool transaction export · "+when(r.coverage.transactions_asat)+" AEST. Check the current gear list for the rental stock position."));
     const d=group("View individual hires",r.rental_history.length);
-    table(d,["Tool / asset","Issued (AEST)","Returned (AEST)"],r.rental_history.map(t=>[
-      [t.name,t.item].filter(Boolean).join(" · "),when(t.issued_at)||"Issue date unavailable",when(t.returned_at)||"No return in this export"
+    const tbl=table(d,["Tool / asset","Issued (AEST)","Returned (AEST)"],r.rental_history.map(t=>[
+      t.name || "",when(t.issued_at)||"Issue date unavailable",when(t.returned_at)||"No return in this export"
     ]));
+    r.rental_history.forEach((asset,i)=>{
+      const cell=tbl.tBodies[0].rows[i].cells[0];
+      const numbers=window.QRHandover.assetNumbers(asset);
+      if (numbers) cell.append(numbers);
+      else cell.textContent=[asset.name,asset.item].filter(Boolean).join(" · ");
+    });
     panel.append(d);
   }
   function companyMilestones(parent,r) {

@@ -1,0 +1,12 @@
+#oh-report-dialog{inset:0;margin:auto;width:min(30rem,calc(100% - 1.5rem));max-height:90dvh;overflow:auto;padding:1.15rem;border:1px solid var(--line);border-top:2px solid var(--or);border-radius:14px;background:var(--panel);color:var(--tx);box-shadow:var(--shadow);overflow-wrap:anywhere}
+#oh-report-dialog::backdrop{background:var(--scrim)}
+.oh-report-top,#oh-report-dialog .oh-report-actions{display:flex;align-items:center;gap:.55rem}
+.oh-report-top{justify-content:space-between}
+.oh-report-top h3{margin:0;font-size:1.15rem}
+.oh-report-scope{font-weight:650}
+#oh-report-dialog p{margin:.7rem 0;line-height:1.45}
+#oh-report-dialog [role=status]{color:var(--mu)}
+#oh-report-dialog .oh-report-actions{flex-wrap:wrap}
+#oh-report-dialog .btn{min-height:44px}
+.oh-print-pdf{position:fixed;width:1px;height:1px;right:0;bottom:0;border:0;opacity:0;pointer-events:none}
+@media print{#oh-report-dialog,#oh-report-dialog::backdrop,.oh-print-pdf{display:none}}

@@ -4,6 +4,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import mmg_asset_barcodes
 import openpyxl
 
 import catalogue
@@ -157,7 +158,7 @@ def accepted_opening(round_data, baseline_path, schedule):
         round_data[label] = {"total": n, "checked": n}
 
 
-def build(folder, current_file, schedule, rental, stock, opening_baseline=None):
+def build(folder, current_file, schedule, rental, stock, opening_baseline=None, *, barcode_observations=None):
     folder = Path(folder)
     config = folder / "stocktake.json"
     if config.is_file():
@@ -193,10 +194,10 @@ def build(folder, current_file, schedule, rental, stock, opening_baseline=None):
                 continue
             windows[pulled] = {"asat": pulled, "start": timestamp(ref.get("FROM_DATE/TIME")),
                                "end": timestamp(ref.get("TO_DATE/TIME"))}
-            snapshots.append((pulled, path == current_path, path))
+            snapshots.append((pulled, path == current_path, path, mmg_asset_barcodes.matching_project(ref, "PROJECT")))
         finally:
             wb.close()
-    for pulled, _, path in sorted(snapshots):
+    for pulled, _, path, barcode_site in sorted(snapshots):
         # A newer pull supersedes earlier versions of the same item/time.
         # Preserve distinct evidence inside one pull, including same-minute recounts.
         snapshot = {}
@@ -205,6 +206,12 @@ def build(folder, current_file, schedule, rental, stock, opening_baseline=None):
             kind = {"rental": "tool", "consumable": "cons"}.get(text(rec.get("PRODUCT_CATEGORY")).casefold())
             key = text(rec.get("ITEM_OR_CONSUMABLE") if kind == "tool" else rec.get("SKU_NUMBER"))
             sighted = timestamp(rec.get("LAST_SIGHTED_DATE_TIME"))
+            if barcode_observations is not None and barcode_site:
+                pair = mmg_asset_barcodes.observation(kind or "other", key, rec.get("LATEST_BARCODE"), rec.get("OWNER"))
+                if pair:
+                    barcode_observations.add(pair)
+                    if pair[2].casefold() in (text(rec.get("SKU_NUMBER")).casefold(), text(rec.get("PRODUCT_VARIANT")).casefold()):
+                        barcode_observations.add(("product", "", pair[2], ""))
             if not key or not kind:
                 continue
             if not sighted:

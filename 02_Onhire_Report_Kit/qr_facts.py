@@ -8,6 +8,8 @@ from pathlib import Path
 
 import openpyxl
 
+from mmg_asset_barcodes import is_mmg
+
 
 def text(value):
     return str(value).strip() if value is not None else ''
@@ -85,7 +87,7 @@ def event_key(transaction, item):
     return hashlib.sha256(json.dumps([transaction, item], separators=(',', ':')).encode()).hexdigest()
 
 
-def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_date, parse_time, tool_names, cons_name, prior_path, approved_name, owner_name, *, return_instruction=None, movement_archive=None, stock_issue_archive=None, shift_roster=None, shift_opening_date=None):
+def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_date, parse_time, tool_names, cons_name, prior_path, approved_name, owner_name, *, return_instruction=None, movement_archive=None, stock_issue_archive=None, shift_roster=None, shift_opening_date=None, mmg_barcodes=None, barcode_observations=None):
     schedule = ref.get('schedule')
     if not schedule or sales_ref.get('schedule') != schedule or transactions and tx_ref.get('schedule') != schedule:
         raise ValueError('QR report exports must all identify the same project schedule.')
@@ -169,8 +171,10 @@ def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_
     if stock_issue_archive and stock_issue_archive.get('as_at'):
         facts["stock_issue_archive"] = stock_issue_archive
     prior = json.loads(Path(prior_path).read_text(encoding='utf-8')) if prior_path else None
+    if barcode_observations is not None:
+        facts['mmg_asset_barcode_observations'] = barcode_observations
     reconcile(facts, prior, conflicts)
-    apply_asset_labels(facts, asset_owners, transaction_owners, approved_name)
+    apply_asset_labels(facts, asset_owners, transaction_owners, approved_name, mmg_barcodes)
     workers = {(r['hirer'], r['employer'], r['hirer_id'])
                for rows in (facts['hires'], facts['movements'], facts['draws']) for r in rows if r['hirer']}
     facts['workers'] = [dict(hirer=n, employer=c, hirer_id=i) for n, c, i in sorted(workers)]
@@ -183,7 +187,7 @@ def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_
     return facts
 
 
-def apply_asset_labels(facts, asset_owners, transaction_owners, approved_name):
+def apply_asset_labels(facts, asset_owners, transaction_owners, approved_name, mmg_barcodes=None):
     """Resolve ownership using the exact asset/description or the historical record itself."""
     for row in facts['hires'] + facts['movements']:
         # Older private snapshots stored the SiteIQ display name only. For a
@@ -197,3 +201,6 @@ def apply_asset_labels(facts, asset_owners, transaction_owners, approved_name):
             owner = next(iter(owners)) if len(owners) == 1 else ''
             row['source_owner'] = owner
         row['name'] = approved_name(source, owner)
+        row.pop('mmg_barcode', None)
+        if is_mmg(owner) and mmg_barcodes and row['item'] in mmg_barcodes:
+            row['mmg_barcode'] = mmg_barcodes[row['item']]

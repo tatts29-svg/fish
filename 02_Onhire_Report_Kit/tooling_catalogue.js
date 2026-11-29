@@ -34,10 +34,11 @@ window.MMGToolingCatalogue = (() => {
   function mount(host, data, openAssets, setAnnualScope) {
     const model = data.utilisation, evidence = model?.insights, catalogue = data.stock_categories?.tooling;
     if (!catalogue || !evidence?.variants || !Array.isArray(model.variants)) return false;
+    const codes=a=>[a.id,equipmentBarcode(a.id,a.barcode,a.owner)];
     const variants = model.variants.map(g => ({
       group:g, record:evidence.variants[g.history_key],
       search:fold([g.name,g.variant,g.category,...(g.aliases || [])].join(' ')),
-      assetSearch:(g.assets || []).map(a=>({owner:a.owner||'Owner unrecorded',terms:fold([a.id,a.barcode].join(' '))}))
+      assetSearch:(g.assets || []).map(a=>({id:a.id,owner:a.owner||'Owner unrecorded',terms:fold(codes(a).join(' '))}))
     })).filter(v => v.record);
     variants.sort((a,b) => order.compare(familyName(a.group),familyName(b.group)) ||
       order.compare(a.group.name,b.group.name) || order.compare(a.group.variant,b.group.variant) ||
@@ -112,12 +113,14 @@ window.MMGToolingCatalogue = (() => {
     }
     function paint() {
       const words=fold(query.value).trim().split(/\s+/).filter(Boolean);
+      const exact=words.length ? matchingAssetKeys(query.value) : null;
       const selected=[];
       for(const variant of variants){
         const stock=owner.value ? variant.record.owners?.[owner.value] : variant.record.total;
         if(!stock || (family.value && familyName(variant.group)!==family.value) ||
-           !words.every(word=>variant.search.includes(word) || variant.assetSearch.some(a=>
-             (!owner.value||a.owner===owner.value)&&a.terms.includes(word))))continue;
+           !(exact?variant.assetSearch.some(a=>(!owner.value||a.owner===owner.value) && exact.has(a.id)):
+             words.every(word=>variant.search.includes(word) || variant.assetSearch.some(a=>
+             (!owner.value||a.owner===owner.value)&&a.terms.includes(word)))))continue;
         if(status.value && !(status.value==='none' ? stock.available===0 : stock[status.value]>0))continue;
         const peaks=variant.group.demand_peak;
         const peak=owner.value?peaks?.owners?.[owner.value]:peaks?.all;
@@ -163,9 +166,9 @@ window.MMGToolingCatalogue = (() => {
       if(button.hasAttribute('data-assets')){
         const group=variants.find(v=>v.group.history_key===button.dataset.assets)?.group;
         const exact=query.value.trim().toLowerCase();
-        const asset=exact && group?.assets.find(a=>(!owner.value||a.owner===owner.value) &&
-          [a.id,a.barcode].some(code=>String(code||'').toLowerCase()===exact));
-        openAssets(owner.value,button.dataset.assets,button,asset?.id);
+        const matching=exact && group ? group.assets.filter(a=>(!owner.value||a.owner===owner.value) &&
+          codes(a).some(code=>String(code||'').toLowerCase()===exact)) : [];
+        openAssets(owner.value,button.dataset.assets,button,matching.length===1?matching[0].id:undefined);
       }else if(button.hasAttribute('data-page')){
         page+=Number(button.dataset.page);paint();results.focus();
       }else if(button.hasAttribute('data-reset')){

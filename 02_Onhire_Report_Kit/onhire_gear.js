@@ -15,12 +15,16 @@ window.MMGOnHireGear = (() => {
   }
 
   function assetPiece(row) {
-    const id = String(row.item || 'Unrecorded');
+    const mmg = isMmgAsset(row.item,row.own);
+    const id = mmg ? mmgAssetBarcodes.get(row.item) || 'Not recorded' : row.item || 'Unrecorded';
+    const prefix = mmg ? 'MMG asset reference' : 'Asset';
+    const identifier = mmg && mmgAssetBarcodes.has(row.item)
+      ? '<strong class="oh-gear-id">'+esc(id)+'</strong>' : '<span class="oh-gear-id">'+esc(id)+'</span>';
     const known = Number.isInteger(row.on_hire_days) && row.on_hire_days >= 0 &&
       ['recent','extended','long'].includes(row.hire_age_band);
     const band = known ? row.hire_age_band : 'unknown';
     const label = known ? row.hire_age_label + ' on hire' : 'Age unavailable';
-    return `<span class="oh-gear-piece"><span class="oh-asset-prefix">Asset</span> <span class="oh-gear-id">${esc(id)}</span>
+    return `<span class="oh-gear-piece"><span class="oh-asset-prefix">${prefix}</span> ${identifier}
       <span class="oh-hire-age" data-age-band="${band}">${esc(label)}</span></span>`;
   }
 
@@ -88,13 +92,28 @@ window.MMGOnHireGear = (() => {
       detail:'<p class="oh-shift-detail" id="'+id+'" hidden>'+esc(detail)+'</p>'};
   }
 
+  const reportIcons = {
+    print:'M5 5V2h6v3M4 12H2V6h12v6h-2M4 9h8v5H4zM11.5 7h.01',
+    email:'M1.5 3.5h13v9h-13zM2 4l6 4.6L14 4',
+    save:'M8 1.5v9M4.5 7L8 10.5 11.5 7M2.5 12.5v2h11v-2'
+  };
+  function reportActions(company,worker) {
+    if(!company || worker==='' || !location.protocol.startsWith('http') || !window.MMGOnhireReportActions?.open)return '';
+    const subject=worker?worker+' · '+company+' · worker report':company+' · company report';
+    const buttons=Object.entries(reportIcons).map(([action,path])=>{
+      const label=action[0].toUpperCase()+action.slice(1);
+      return `<button type="button" data-report-action="${action}" aria-label="${esc(label+' '+subject)}"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${path}"/></svg>${label}</button>`;
+    }).join('');
+    return `<div class="oh-report-actions noprint" role="group" aria-label="${esc(subject)}">${buttons}</div>`;
+  }
+
   function holder([name, rows], record, evidence, id) {
     const variants = [...groupRows(rows, r => JSON.stringify([r.dk, r.desc, r.own])).values()];
     variants.sort((a, b) => String(a[0].desc || '').localeCompare(String(b[0].desc || '')));
     const shift = shiftBadge(evidence, id);
     return `<section class="oh-gear-holder" data-holder="${esc(name)}">
       <h4><span class="oh-holder-identity"><span>${esc(name || 'Holder unrecorded')}</span>${shift.badge}</span><small>${plural(rows.length,'asset')} still out</small></h4>
-      ${shift.detail}${returnRecord(record)}<ul class="oh-products">${variants.map(product).join('')}</ul></section>`;
+      ${reportActions(rows[0].co,name)}${shift.detail}${returnRecord(record)}<ul class="oh-products">${variants.map(product).join('')}</ul></section>`;
   }
 
   function render(container, rows, records, shiftRecords) {
@@ -108,7 +127,7 @@ window.MMGOnHireGear = (() => {
       const workers = groupRows(holdings, r => r.who && r.who !== '—' ? r.who : '');
       return `<section class="oh-gear-company" data-company="${esc(company)}">
         <h3><span>${esc(company || 'Company unrecorded')}</span><small>${plural(holdings.length,'asset')} still out</small></h3>
-        <div class="oh-gear-crew">${[...workers.entries()].sort(compareGroupNames).map(entry => {
+        ${reportActions(company)}<div class="oh-gear-crew">${[...workers.entries()].sort(compareGroupNames).map(entry => {
           const key = JSON.stringify([company,entry[0]]);
           return holder(entry, records.get(key), shiftRecords.get(key), 'oh-shift-' + (++index));
         }).join('')}</div></section>`;
@@ -157,6 +176,12 @@ window.MMGOnHireGear = (() => {
     gear.id = 'oh-gear';
     gear.setAttribute('aria-label', 'Current gear by company and worker');
     records.append(analysis, gear);
+    if(D.onhire.some(row=>isMmgAsset(row.item,row.own))){
+      const hint=document.createElement('p');
+      hint.className='sub';
+      hint.textContent='Match the MMG asset reference to the barcode or engraving on the tool.';
+      gear.before(hint);
+    }
     view.classList.add('gear-first');
     const periods = new Map();
     for (const company of D.return_followup?.companies || []) {
@@ -166,6 +191,20 @@ window.MMGOnHireGear = (() => {
     }
     const shiftRecords = new Map((D.hirers || []).map(h => [JSON.stringify([h.co,h.name]), h.shift_evidence]));
     gear.addEventListener('click', event => {
+      const button=event.target.closest('button[data-report-action]');
+      if(button){
+        if(!document.documentElement.hasAttribute('data-staff-onhire-reports'))return;
+        const company=button.closest('[data-company]').dataset.company;
+        const worker=button.closest('[data-holder]')?.dataset.holder;
+        const request={scope:worker?'worker':'company',company,action:button.dataset.reportAction,trigger:button};
+        if(worker){
+          request.worker=worker;
+          // A filter only changes the cards on screen. The report covers the worker’s full holdings.
+          request.items=[...new Set(D.onhire.filter(r=>r.co===company && r.who===worker).map(r=>r.item).filter(Boolean))];
+        }
+        window.MMGOnhireReportActions.open(request);
+        return;
+      }
       const badge = event.target.closest('.oh-shift-badge');
       if (!badge) return;
       const detail = document.getElementById(badge.getAttribute('aria-controls'));

@@ -95,6 +95,26 @@ test("offer both named recipients and default to the verified Queensland shift o
   }
 });
 
+test("a verified MMG asset reference leads the item query while retaining the SiteIQ reference", () => {
+  const {body,row}=fixture();
+  const trigger=row({assetName:"Motorola radio",assetId:"ZINI-QA-901",mmgBarcode:"QA8801/092"});
+  trigger.fire("click");
+  const mail=new URL(body.find("a").href);
+  assert.equal(mail.searchParams.get("subject"),"MMG Dugald River | Item query | QA8801/092");
+  assert.match(mail.searchParams.get("body"),/MMG asset reference: QA8801\/092\r\nSiteIQ item: ZINI-QA-901/);
+  assert.match(trigger.attrs["aria-label"],/MMG asset reference QA8801\/092/);
+});
+
+test("a confirmed MMG asset without a physical reference uses its item name in the subject", () => {
+  const {body,row}=fixture();
+  const trigger=row({assetName:"Motorola radio",assetId:"ZINI-QA-901",mmgOwned:true});
+  trigger.fire("click");
+  const mail=new URL(body.find("a").href);
+  assert.equal(mail.searchParams.get("subject"),"MMG Dugald River | Item query | Motorola radio");
+  assert.match(mail.searchParams.get("body"),/MMG asset reference: not recorded\r\nSiteIQ item: ZINI-QA-901/);
+  assert.match(trigger.attrs["aria-label"],/SiteIQ item ZINI-QA-901/);
+});
+
 test("company drafts, cancellation, print, stale rows and subject changes are isolated", () => {
   const {body, api, row, window}=fixture();
   const old=row({});

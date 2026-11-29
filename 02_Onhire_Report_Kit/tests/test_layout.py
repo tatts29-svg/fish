@@ -172,11 +172,12 @@ class BrowserLayoutTests(unittest.TestCase):
             browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
             try:
                 page = browser.new_page()
-                page.set_content('<input id="q"><div id="box"><button class="gsi">Socket</button></div>'
+                page.set_content('<input id="q" value="socket"><div id="box"><button class="gsi">Socket</button></div>'
                                  '<aside hidden><button id="close">Close</button></aside>')
                 page.add_script_tag(content="""
                     const q=document.querySelector('#q'), box=document.querySelector('#box');
                     const $$=(s,root)=>[...root.querySelectorAll(s)];
+                    const exactAssets=new Map(), mmgDugaldRiver=true;
                     const drawer=document.querySelector('aside'), closeButton=drawer.querySelector('button');
                     let sel=-1;
                     box.onclick=()=>{drawer.hidden=false; closeButton.focus()};

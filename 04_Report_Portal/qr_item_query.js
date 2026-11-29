@@ -53,13 +53,14 @@
       "",
       "Item: " + item.assetName
     ];
-    if (item.assetId) lines.push("Asset number: " + item.assetId);
+    if (item.mmgOwned) lines.push("MMG asset reference: " + (item.mmgBarcode || "not recorded"));
+    if (item.assetId) lines.push((item.mmgOwned ? "SiteIQ item: " : "Asset number: ") + item.assetId);
     if (item.scope === "personal") lines.push("Worker: " + item.subject);
     const company = item.scope === "company" ? item.subject : item.company;
     if (company) lines.push("Company: " + company);
     if (item.snapshot) lines.push("Rental stock snapshot: " + item.snapshot);
     lines.push("", "My query: ");
-    const subject = "MMG Dugald River | Item query | " + (item.assetId || item.assetName);
+    const subject = "MMG Dugald River | Item query | " + ((item.mmgOwned ? item.mmgBarcode : item.assetId) || item.assetName);
     return "mailto:" + addresses.join(",") + "?subject=" + encodeURIComponent(subject) +
       "&body=" + encodeURIComponent(lines.join("\r\n"));
   }
@@ -85,7 +86,8 @@
     const info = element("div");
     info.className = "item-query-record";
     info.append(element("strong", item.assetName));
-    if (item.assetId) info.append(element("span", "Asset " + item.assetId));
+    if (item.mmgOwned) info.append(element("span", "MMG asset reference " + (item.mmgBarcode || "not recorded")));
+    if (item.assetId) info.append(element("span", (item.mmgOwned ? "SiteIQ item " : "Asset ") + item.assetId));
     info.append(element("span", item.scope === "personal" && item.company
       ? item.subject + " · " + item.company : item.subject));
     if (item.snapshot) info.append(element("span", "Rental stock snapshot · " + item.snapshot));
@@ -128,18 +130,20 @@
     close.focus();
   }
 
-  function button({scope, subject, company, assetId, assetName, snapshot}) {
+  function button({scope, subject, company, assetId, mmgBarcode, mmgOwned, assetName, snapshot}) {
     const node = element("button", "Query this item");
     node.type = "button";
     node.className = "item-query-button screen-only";
-    const item = {scope, subject:text(subject), company:text(company), assetId:text(assetId),
+    const item = {scope, subject:text(subject), company:text(company), assetId:text(assetId), mmgBarcode:text(mmgBarcode),
       assetName:text(assetName), snapshot:text(snapshot)};
+    item.mmgOwned = mmgOwned === true || Boolean(item.mmgBarcode);
     if ((scope !== "personal" && scope !== "company") || !item.subject || !item.assetName) {
       node.hidden = true;
       return node;
     }
     node.setAttribute("aria-haspopup", "dialog");
-    node.setAttribute("aria-label", "Query this item: " + item.assetName + (item.assetId ? ", asset " + item.assetId : ""));
+    const identifier = item.mmgBarcode ? ", MMG asset reference " + item.mmgBarcode : item.assetId ? (item.mmgOwned ? ", SiteIQ item " : ", asset ") + item.assetId : "";
+    node.setAttribute("aria-label", "Query this item: " + item.assetName + identifier);
     items.set(node, item);
     node.addEventListener("click", show);
     return node;

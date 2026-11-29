@@ -12,6 +12,7 @@ from pathlib import Path
 # The standalone report builder and the portal use the same shift and coverage rules.
 sys.path.append(os.environ.get('KIT_CODE') or str(Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit'))
 from rental_return_patterns import summarise as return_patterns, valid_due_date
+from mmg_asset_barcodes import is_mmg
 from onhire_record import AGE_FIELDS, age_fields, display_name_order, unconfirmed_name
 
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
@@ -75,6 +76,10 @@ def _company_employers(snapshot):
     return names
 
 
+def _company_id(schedule, name):
+    return hashlib.sha256((schedule + '\0' + name).encode()).hexdigest()[:32]
+
+
 def _directory(data, archives):
     # The current job's employer spellings and approved display labels take
     # precedence. A renamed display label for the same raw entity is not a new
@@ -91,7 +96,7 @@ def _directory(data, archives):
                 known.update(unknown)
     directory = {}
     for name in sorted(employers, key=display_name_order):
-        key = hashlib.sha256((data['schedule'] + '\0' + name).encode()).hexdigest()[:32]
+        key = _company_id(data['schedule'], name)
         if key in directory:
             raise ValueError('Company directory is unavailable.')
         directory[key] = (name, employers[name])
@@ -104,10 +109,19 @@ def companies(data_dir):
     return {'companies': [{'id': key, 'name': name} for key, (name, _) in directory.items()]}
 
 
+def _asset_id(row):
+    fields = {'item': row['item']}
+    if is_mmg(row.get('source_owner')) or row.get('mmg_owned') is True:
+        fields['mmg_owned'] = True
+        if row.get('mmg_barcode'):
+            fields['mmg_barcode'] = row['mmg_barcode']
+    return fields
+
+
 def _hires(records, rental_as_at, assigned=None):
     by_type = defaultdict(list)
     for r in records:
-        item = {k: r[k] for k in ('item', 'date', 'time')}
+        item = dict(_asset_id(r), date=r['date'], time=r['time'])
         item.update(age_fields(r['date'], r.get('issue_clock', r['time']), rental_as_at))
         if assigned is not None:
             item['holder'] = assigned.get(r['item'], (None, None))[0]
@@ -152,7 +166,7 @@ def _return_groups(hires, assigned, shifts):
             holder, profile = assigned.get(item['item'], (None, None))
             if profile is not None:
                 names.setdefault(profile, holder)
-            rows[profile].append(dict(name=tool['name'], **{k: item[k] for k in ('item', 'date', 'time', *AGE_FIELDS)}))
+            rows[profile].append(dict(_asset_id(item), name=tool['name'], **{k: item[k] for k in ('date', 'time', *AGE_FIELDS)}))
     labels = Counter(name.casefold() for name in names.values())
     indexes = Counter()
     groups = []
@@ -200,7 +214,7 @@ def company(data_dir, company_id):
     hires = _hires(records['hires'], data.get('rental_pulled_at') or data['asat'], assigned)
     return_groups = _return_groups(hires, assigned, _crew_shifts(data, records, profiles, assigned))
     instruction = _return_instruction(data)
-    checklist_groups = [dict(holder=g['holder'], items=[{k:v for k,v in item.items() if k not in AGE_FIELDS}
+    checklist_groups = [dict(holder=g['holder'], items=[{k: item[k] for k in ('name', 'item', 'date', 'time')}
                                                        for item in g['items']]) for g in return_groups]
     revision = hashlib.sha256(json.dumps([name, data['asat'], checklist_groups, instruction], ensure_ascii=False,
                                          separators=(',', ':')).encode()).hexdigest()
@@ -390,7 +404,7 @@ def _metrics(data, records):
         if inside_start or inside_end:
             if inside_start and valid_due_date(r.get('due'), r['start']):
                 due_recorded += 1
-            rentals.append(dict(name=r['name'], item=r['item'], issued_at=start, returned_at=end))
+            rentals.append(dict(_asset_id(r), name=r['name'], issued_at=start, returned_at=end))
     patterns = return_patterns(data, records['movements'], with_due=True)
     due = patterns.pop('by_due')
     rating_eligible = patterns['shift']['eligible']
@@ -628,7 +642,7 @@ def _oldest_holding(hires, movements, asat):
         if len(candidates) != 1:
             return None
         row = candidates[0]
-        return dict(item=row['item'], name=row['name'], issued_at=earliest,
+        return dict(_asset_id(row), name=row['name'], issued_at=earliest,
                     elapsed_minutes=None, tied_count=1)
     minute = min(r['time'][:5] for r in candidates)
     candidates = [r for r in candidates if r['time'][:5] == minute]
@@ -654,7 +668,7 @@ def _oldest_holding(hires, movements, asat):
     first = min(t for t, _ in resolved)
     tied = [r for t, r in resolved if t == first]
     row = min(tied, key=lambda r: r['item'])
-    return dict(item=row['item'], name=row['name'], issued_at=earliest + 'T' + first,
+    return dict(_asset_id(row), name=row['name'], issued_at=earliest + 'T' + first,
                 elapsed_minutes=int((snapshot - stamp).total_seconds() // 60), tied_count=len(tied))
 
 
@@ -706,12 +720,16 @@ def linked_history(archives, who, roster):
         yield data, rows
 
 
-def _history(data_dir, who, roster, current):
+def _history(data_dir, who, roster, current, employers=None):
     if not who.get('person_id') or not who.get('history'):
         return []
     archives = {archive['schedule']: archive for archive in _archives(data_dir, current)}
-    history = [_story(data, rows, _metrics(data, rows), current=False)
-               for data, rows in linked_history(archives, who, roster)]
+    history = []
+    for data, rows in linked_history(archives, who, roster):
+        if employers is not None:
+            rows = {key: [r for r in values if r.get('employer') in employers] for key, values in rows.items()}
+        if any(rows.values()):
+            history.append(_story(data, rows, _metrics(data, rows), current=False))
     return sorted(history, key=lambda s: (s['last_date'], s['coverage']['rental_asat']), reverse=True)
 
 
@@ -727,11 +745,15 @@ def personal(data_dir, exact_barcode):
     records = _scope(data, who, pairs)
     if records is None:
         return None
+    return _personal_report(data_dir, data, who, registry, records, pairs)
+
+
+def _personal_report(data_dir, data, who, registry, records, pairs, employers=None):
     hires = _hires(records['hires'], data.get('rental_pulled_at') or data['asat'])
     metrics = _metrics(data, records)
     metrics['consumable_summary']['benchmark'] = _benchmark(data, records, pairs)
     first = _story(data, records, metrics, current=True)
-    history = _history(data_dir, who, registry, data)
+    history = _history(data_dir, who, registry, data, employers)
     store = _store_activity(data, records)
     handover = dict(latest_return=_latest_return(data, metrics), last_activity_date=(store['last_at'] or '')[:10] or None)
     roster_rows = (row for row in data.get('workers', ()) if _matches(row, who, pairs) and row.get('shift_evidence'))
@@ -740,3 +762,73 @@ def personal(data_dir, exact_barcode):
                 hire_count=sum(g['count'] for g in hires), coverage=first['coverage'], return_instruction=_return_instruction(data),
                 history=history, story=[first, *history], shift_comparison=_shift_comparison(first, history),
                 handover=handover, store_activity=store, **metrics)
+
+class AmbiguousOnHireHolder(ValueError):
+    """The current holdings do not identify a single worker at this company."""
+
+
+def staff_onhire(data_dir, selection):
+    """Resolve a staff selection against the current rental register, independently of badge entry."""
+    from build_onhire_workbook import person_name
+
+    data = _facts(data_dir)
+    name = selection['company']
+    current = [row for row in data['hires'] if row['company'] == name]
+    if not current or unconfirmed_name(name):
+        return None
+    if selection['scope'] == 'company':
+        company_id = _company_id(data['schedule'], name)
+        result = company(data_dir, company_id)
+        return result if result and result['hire_count'] else None
+
+    worker = selection['worker']
+    held = [r for r in current if person_name(r['hirer']) == worker]
+    if not held or {r['item'] for r in held} != set(selection['items']):
+        return None
+    company_rows = {k: [r for r in data[k] if r['company'] == name] for k in SOURCES}
+    profiles = _record_profiles(company_rows)
+    if unconfirmed_name(worker):
+        return None
+    ambiguous = f"More than one worker record matches this name. Open the {name} company report for the current gear list."
+    holders = {_named_profile(r, profiles) for r in held}
+    native_ids = {str(r.get('hirer_id') or '') for r in held}
+    native_id = next(iter(native_ids)) if len(native_ids) == 1 and '' not in native_ids else None
+    if len(holders) != 1 or (not native_id and any(len(profiles[0][_normal_holder(r)]) > 1 for r in held)):
+        raise AmbiguousOnHireHolder(ambiguous)
+    holder = holders.pop()
+    if holder is None:
+        return None
+    held_pairs = {(r['hirer'], r['employer']) for r in held}
+    held_names = {_normal_holder(r) for r in held}
+    try:
+        roster = _json(Path(data_dir) / 'qr-identities.json')
+    except FileNotFoundError:
+        roster = {}
+    registry = roster.get('people', []) if roster.get('schedule') == data['schedule'] else []
+    candidates = [p for p in registry if any(_normal_holder({'hirer': n, 'employer': e}) in held_names
+                                             for n, e in _pairs(p))]
+    if len(candidates) > 1:
+        if not native_id:
+            raise AmbiguousOnHireHolder(ambiguous)
+        # The exact SiteIQ ID on every held asset is sufficient to distinguish
+        # current work. Ambiguous name-only history and badge aliases stay out.
+        who = dict(name=worker, company=name, hirer=held[0]['hirer'], hirer_id=native_id)
+        records = {k: [r for r in rows if str(r.get('hirer_id') or '') == native_id
+                       and _named_profile(r, profiles) == holder] for k, rows in company_rows.items()}
+    elif candidates:
+        who = candidates[0]
+        pairs = matched_pairs(data, who, registry)
+        if not pairs or not held_pairs <= pairs:
+            raise AmbiguousOnHireHolder(f"The worker record could not be verified. Open the {name} company report for the current gear list.")
+        records = {k: [r for r in rows if _matches(r, who, pairs)] for k, rows in company_rows.items()}
+    else:
+        # A worker without a portal badge can still have a confirmed, distinct SiteIQ holder.
+        who = dict(name=worker, company=name, hirer=held[0]['hirer'])
+        records = {k: [r for r in rows if _named_profile(r, profiles) == holder] for k, rows in company_rows.items()}
+    if {r['item'] for r in records['hires']} != {r['item'] for r in held}:
+        return None
+    pairs = {(r['hirer'], r['employer']) for rows in records.values() for r in rows}
+    employers = {e for _, e in pairs}
+    result = _personal_report(data_dir, data, who, registry, records, pairs, employers)
+    result.update(name=worker, company=name)
+    return result

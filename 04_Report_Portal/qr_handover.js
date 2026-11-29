@@ -83,13 +83,23 @@
     return figure;
   }
 
+  function assetNumbers(asset) {
+    if (!asset.mmg_owned && !asset.mmg_barcode) return null;
+    const numbers = node("span","mmg-asset-numbers");
+    numbers.append(node("strong","","MMG asset reference " + (asset.mmg_barcode || "not recorded")));
+    if (asset.item) numbers.append(node("small","","SiteIQ item " + asset.item));
+    return numbers;
+  }
+
   function assetCard(r, asset, returned) {
     const card = node("div","handover-asset");
     const pic = artwork(r, asset);
     if (pic) card.append(pic);
     const body = node("div","handover-asset-copy");
     body.append(node("strong","",asset.name || "Equipment"));
-    if (asset.item) body.append(node("span","handover-asset-id","Asset " + asset.item));
+    const numbers = assetNumbers(asset);
+    if (numbers) body.append(numbers);
+    else if (asset.item) body.append(node("span","handover-asset-id","Asset " + asset.item));
     if (asset.issued_at) body.append(node("span","","Issued " + stamp(asset.issued_at)));
     if (returned && asset.returned_at) body.append(node("span","","Returned " + stamp(asset.returned_at)));
     if (!returned && r.kind === "company" && asset.holder) body.append(node("span","","Held by " + asset.holder));
@@ -212,5 +222,5 @@
     if (asat) section.append(node("p","note","Rental stock snapshot · " + stamp(asat)));
   }
 
-  window.QRHandover = Object.freeze({receipt, shift, oldest, artwork, closePhoto});
+  window.QRHandover = Object.freeze({receipt, shift, oldest, artwork, closePhoto, assetNumbers});
 })();

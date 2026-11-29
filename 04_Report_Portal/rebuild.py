@@ -260,13 +260,17 @@ def build(job, out):
     cmd = [sys.executable, os.path.join(KIT_CODE, "build_showcase.py"), os.path.join(job, "kit"), os.path.join(out, "report.html"),
            "--onhire-out", os.path.join(out, "onhire")]
     for flag, rel in sorted(spec.get("paths", {}).items()):
-        cmd += ["--" + flag, os.path.join(job, rel)]
+        if flag != "asset-reference-seed":
+            cmd += ["--" + flag, os.path.join(job, rel)]
     for flag, value in sorted(spec.get("options", {}).items()):
-        cmd += ["--" + flag, str(value)]
+        if flag != "asset-reference-seed":
+            cmd += ["--" + flag, str(value)]
     if is_mmg(job):
         cmd.extend(["--qr-report-data", str(Path(out) / "qr-report-data.json"),
                     "--return-history-dir", str(Path(out).parent)])
-        for flag, filename in (("hire-interval-history", "hire-interval-history.json"),
+        from mmg_asset_barcodes import PRIVATE_SEED
+        for flag, filename in (("asset-reference-seed", PRIVATE_SEED),
+                               ("hire-interval-history", "hire-interval-history.json"),
                                ("consumable-usage-history", "consumable_usage_history.json"),
                                ("rental-snapshot-history", "historical_rental_stock.json")):
             saved_history = Path(out).parent / filename

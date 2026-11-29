@@ -817,6 +817,10 @@ class Handler(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
+        if self.path == "/upload/mmg-asset-references" and is_mmg(JOB_DIR):
+            return self._import_asset_references()
+        if self.path == "/staff/onhire/report.pdf" and is_mmg(JOB_DIR):
+            return self._staff_onhire_pdf()
         if self.path.split("?", 1)[0] == "/upload/consumables-closeout" and is_mmg(JOB_DIR):
             return self._consumables_closeout(write=True)
         if self.path.startswith("/qr/") and is_mmg(JOB_DIR):
@@ -1038,6 +1042,86 @@ class Handler(BaseHTTPRequestHandler):
             return reply(exc.status, {"error": str(exc)})
         except sqlite3.Error:
             return reply(503, {"error": "SWMS records are unavailable. Try again."})
+
+    def _import_asset_references(self):
+        def reply(code, payload):
+            return self._send(code, json.dumps(payload).encode(), "application/json")
+
+        role = self._role(cookie=True)
+        if not role:
+            return
+        if role != "manager" or not _manager_same_origin(self.headers):
+            return reply(403, {"error": "Import requires a signed-in manager on the MMG portal."})
+        if self.headers.get_content_type() != "application/json":
+            return reply(415, {"error": "Expected a JSON asset reference register."})
+        try:
+            size = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            size = 0
+        if not 0 < size <= 2 * 1024 * 1024:
+            return reply(400, {"error": "Invalid asset reference register size."})
+        try:
+            payload = json.loads(self.rfile.read(size))
+        except (ValueError, UnicodeError, RecursionError):
+            return reply(400, {"error": "Invalid JSON register."})
+        from mmg_asset_barcodes import merge_seed
+        if not _build_lock.acquire(blocking=False):
+            return reply(409, {"error": "The report is updating. Try again after the rebuild."})
+        try:
+            summary = merge_seed(DATA_DIR, payload)
+        except ValueError as exc:
+            return reply(400, {"error": str(exc)})
+        except OSError:
+            return reply(503, {"error": "The register could not be saved."})
+        finally:
+            _build_lock.release()
+        return reply(200, summary)
+
+    def _staff_onhire_pdf(self):
+        def error(code, message):
+            return self._send(code, json.dumps({"error": message}).encode(), "application/json")
+
+        role = self._role(cookie=True)
+        if not role:
+            return
+        if role not in ("manager", "store"):
+            return error(403, "Sign in with a store or manager account to export this report.")
+        if not _manager_same_origin(self.headers):
+            return error(403, "Open the report from the signed-in portal.")
+        if self.headers.get_content_type() != "application/json":
+            return error(415, "Select a company or worker from On hire.")
+        try:
+            size = int(self.headers.get("Content-Length", ""))
+            if not 0 < size <= 131072:
+                raise ValueError
+            target = json.loads(self.rfile.read(size))
+            if not isinstance(target, dict) or target.get("scope") not in ("company", "worker"):
+                raise ValueError
+            fields = {"scope", "company"} if target["scope"] == "company" else {"scope", "company", "worker", "items"}
+            if set(target) != fields or any(not isinstance(target[k], str) or not 0 < len(target[k]) <= 256
+                                             for k in fields - {"items"}):
+                raise ValueError
+            if "items" in fields:
+                items = target["items"]
+                if not isinstance(items, list) or not 0 < len(items) <= 3000 or any(
+                    not isinstance(i, str) or not 0 < len(i) <= 256 for i in items) or len(items) != len(set(items)):
+                    raise ValueError
+        except (ValueError, UnicodeError, RecursionError):
+            return error(400, "Select one current company or worker from On hire.")
+        import qr_reports
+        from qr_report_pdf import render_pdf
+        try:
+            report = qr_reports.staff_onhire(DATA_DIR, target)
+            if report is None:
+                return error(409, "This selection could not be confirmed. Refresh On hire and check the company and holder.")
+            pdf = render_pdf(report, job_dir=JOB_DIR)
+        except qr_reports.AmbiguousOnHireHolder as exc:
+            return error(409, str(exc))
+        except (ValueError, OSError):
+            return error(503, "The selected report is temporarily unavailable.")
+        label = re.sub(r"[^A-Za-z0-9]+", "-", report["name"]).strip("-")[:70] or "on-hire"
+        filename = "mmg-{}-{}-report.pdf".format(target["scope"], label)
+        return self._send(200, pdf, "application/pdf", headers=(("Content-Disposition", f'attachment; filename="{filename}"'),))
 
     def _stocktake_shift_review(self):
         role = self._role(cookie=True)

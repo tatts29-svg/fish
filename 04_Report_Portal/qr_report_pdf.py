@@ -325,10 +325,20 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     def heading(label):
         flow.extend([CondPageBreak(82), para(label, 13, bold, spaceBefore=14, spaceAfter=5)])
 
+    def asset_reference(asset, fallback=""):
+        item = text(asset.get("item")) or fallback
+        barcode = text(asset.get("mmg_barcode"))
+        if not barcode and not asset.get("mmg_owned"):
+            return item
+        numbers = [para("MMG asset reference", 7.5), para(barcode or "Not recorded", 9.2, bold)]
+        if asset.get("item"):
+            numbers.append(para("SiteIQ item " + item, 7.5, colour=MUTED))
+        return numbers
+
     def table(headers, rows, weights, *, group_label=None):
         widths = [w * CONTENT for w in weights]
         data = [[para(h.upper(), 7.8, bold, white) for h in headers]]
-        data.extend([para(cell, 8.8) for cell in row] for row in rows)
+        data.extend([cell if isinstance(cell, list) else para(cell, 8.8) for cell in row] for row in rows)
         if group_label:
             data.insert(0, [para(group_label, 11, bold, white)] + [""] * (len(headers) - 1))
         header = 1 if group_label else 0
@@ -345,6 +355,11 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             grid.setStyle(TableStyle([("SPAN", (0, 0), (-1, 0))]))
         flow.append(grid)
 
+    def asset_reference_hint(groups):
+        if any(item.get("mmg_barcode") for group in groups for item in group["items"]):
+            flow.append(para("Match the MMG asset reference to the barcode or engraving on the tool.",
+                             9, spaceAfter=5))
+
     def holder_tables(groups):
         for group in groups:
             holder = group["holder"] or "Individual holder unconfirmed"
@@ -353,7 +368,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                 day = asset.get("date")
                 clock = asset.get("time")
                 issued = (when(day) + " · " + (clock or "Time not recorded")) if day else "Issue date unavailable"
-                rows.append((asset["name"], asset["item"] or "Asset ID unavailable", issued,
+                rows.append((asset["name"], asset_reference(asset, "Asset ID unavailable"), issued,
                              asset.get("hire_age_label") or "Age unavailable"))
             flow.append(Spacer(1, 8))
             label = holder + f"  ·  {len(rows)} " + ("asset" if len(rows) == 1 else "assets")
@@ -371,6 +386,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             if not final_shifts:
                 flow.append(para("Return unneeded equipment at shift end. Return all gear before leaving site.",
                                  9, spaceAfter=8))
+            asset_reference_hint(groups)
             holder_tables(groups)
         else:
             heading("Return balance")
@@ -569,7 +585,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             issued = when(item["date"]) if item.get("date") else "Date not recorded"
             issued += " · " + (text(item.get("time")) or "Time not recorded")
             row = [group["name"], number(group["count"]) if i == 0 else "",
-                   text(item.get("item")) or "Asset ID not recorded"]
+                   asset_reference(item, "Asset ID not recorded")]
             if show_holders:
                 row.append(text(item.get("holder")) or "Unconfirmed")
             assets.append([*row, issued, item.get("hire_age_label") or "Age unavailable"])
@@ -583,6 +599,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         label = f"{number(types)} equipment " + ("type" if types == 1 else "types")
         flow.append(para("Company holding these assets: " + name + ("  ·  " + label if rental_asat else ""), 9.4, bold, spaceAfter=5))
     if assets:
+        asset_reference_hint(groups)
         if company_report and report.get("return_groups"):
             holder_tables(report["return_groups"])
         elif show_holders:
@@ -657,8 +674,12 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         oldest = handover.get("oldest")
         if oldest and oldest.get("issued_at"):
             heading("Longest-held equipment")
-            flow.append(para(text(oldest.get("name")) + "  ·  " + (text(oldest.get("item")) or "Asset ID not recorded"),
-                             9.4, bold))
+            if oldest.get("mmg_owned") or oldest.get("mmg_barcode"):
+                flow.append(para(text(oldest.get("name")), 9.4, bold))
+                flow.extend(asset_reference(oldest))
+            else:
+                flow.append(para(text(oldest.get("name")) + "  ·  " + (text(oldest.get("item")) or "Asset ID not recorded"),
+                                 9.4, bold))
             if oldest.get("holder"):
                 flow.append(para("Current holder · " + text(oldest["holder"]), 9))
             detail = "Issued " + when(oldest["issued_at"])
@@ -686,8 +707,12 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
             flow.append(para(f"{number(count)} {description}{stamp}", 10, bold, spaceAfter=3))
             if not company_report:
                 for item in (receipt.get("items") or [])[:3]:
-                    flow.append(para("  ·  ".join(filter(None, (text(item.get("name")), text(item.get("item"))))),
-                                     8.8, colour=MUTED))
+                    if item.get("mmg_owned") or item.get("mmg_barcode"):
+                        flow.append(para(item.get("name"), 8.8, bold))
+                        flow.extend(asset_reference(item))
+                    else:
+                        flow.append(para("  ·  ".join(filter(None, (text(item.get("name")), text(item.get("item"))))),
+                                         8.8, colour=MUTED))
                 if count > 3:
                     flow.append(para(f"{number(count - 3)} more in Rental transactions.", 8.6, colour=MUTED))
     current_timing = report.get("return_patterns") or (now or {}).get("return_patterns")
@@ -800,7 +825,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         if report.get("rental_history"):
             heading("Rental transactions")
             table(("Equipment", "Asset ID", "Issued (AEST)", "Returned (AEST)"),
-                  [(r["name"], r["item"], when(r["issued_at"]) if r.get("issued_at") else "Issue date not recorded",
+                  [(r["name"], asset_reference(r), when(r["issued_at"]) if r.get("issued_at") else "Issue date not recorded",
                     when(r["returned_at"]) if r.get("returned_at") else "Return not recorded")
                    for r in report["rental_history"]], (.29, .27, .22, .22))
         if not previous:

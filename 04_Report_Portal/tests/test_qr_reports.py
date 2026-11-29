@@ -65,6 +65,71 @@ class ScopedReports(unittest.TestCase):
             for key in ("schedule_register", "STAFF-PROFORMA", "STAFF-STOCK-SOURCE"):
                 self.assertNotIn(key, packed)
 
+    def test_mmg_asset_labels_follow_personal_and_company_scope(self):
+        company_id = qr.companies(self.dir)['companies'][0]['id']
+        original_revision = qr.company(self.dir, company_id)['return_list_revision']
+        labels = ['QA8801/091', 'QA8801/092', 'QA8801/093']
+        for row, label in zip(self.facts['hires'], labels):
+            row.update(mmg_barcode=label, source_owner='MMG')
+        self.facts['movements'][4].update(mmg_barcode='QA8802/094', source_owner='MMG')
+        self.facts['movements'][0]['source_owner'] = 'MMG AUSTRALIA LIMITED'
+        self.facts['mmg_asset_barcode_observations'] = [['tool', 'STAFF-ONLY', 'SD9999/999', 'MMG']]
+        self.save()
+        company = qr.company(self.dir, company_id)
+        self.assertEqual(company['return_list_revision'], original_revision)
+        worker = qr.personal(self.dir, self.person['barcode'])
+        for report in (company, worker):
+            packed = json.dumps(report)
+            self.assertNotIn(labels[1], packed)
+            self.assertNotIn('SD9999/999', packed)
+            self.assertEqual(report['handover']['latest_return']['items'][0]['mmg_barcode'], 'QA8802/094')
+            self.assertEqual(report['hires'][0]['items'][0]['item'], 'A-1')
+        fallback = next(row for row in worker['rental_history'] if row['item'] == 'A-0')
+        self.assertTrue(fallback['mmg_owned'])
+        self.assertNotIn('mmg_barcode', fallback)
+        self.assertEqual(company['handover']['oldest']['mmg_barcode'], labels[0])
+        self.assertNotIn(labels[2], json.dumps(worker))
+        self.assertEqual({row['mmg_barcode'] for group in company['return_groups'] for row in group['items']},
+                         {labels[0], labels[2]})
+        self.assertIsNone(qr.personal(self.dir, labels[0]))
+
+    def test_staff_report_uses_company_and_full_current_worker_selection(self):
+        company = qr.staff_onhire(self.dir, {'scope':'company', 'company':'A Ltd'})
+        target = {'scope':'worker', 'company':'A Ltd', 'worker':'Alex Smith', 'items':['A-1']}
+        worker = qr.staff_onhire(self.dir, target)
+        self.assertEqual(company['hire_count'], 2)
+        self.assertEqual(worker['hire_count'], 1)
+        self.assertEqual(worker['returns']['issues'], 5)
+        self.assertEqual(worker['company'], 'A Ltd')
+        for secret in ('B-CONFIDENTIAL','B-MOVEMENT','B-CONSUMABLE','OTHER-PRIVATE','00-aA','stable-A'):
+            self.assertNotIn(secret, json.dumps(worker))
+        self.facts['hires'].append(dict(self.a, item='A-2', name='Drill', date='2026-11-26', time='07:00'))
+        self.save()
+        self.assertIsNone(qr.staff_onhire(self.dir, target))
+        self.assertIsNone(qr.staff_onhire(self.dir, dict(target, company='B Ltd')))
+        self.assertIsNone(qr.staff_onhire(self.dir, dict(target, worker='Other Worker')))
+        self.assertEqual(qr.staff_onhire(self.dir, dict(target, items=['A-2','A-1']))['hire_count'], 2)
+        # A confirmed SiteIQ holder can use the staff export before they receive a badge.
+        unlinked = qr.staff_onhire(self.dir, dict(target, worker='Other Worker', items=['OTHER-PRIVATE']))
+        self.assertEqual(unlinked['name'], 'Other Worker')
+
+    def test_staff_report_declines_ambiguous_or_unrecorded_holders(self):
+        target = {'scope':'worker', 'company':'A Ltd', 'worker':'Alex Smith', 'items':['A-1']}
+        self.roster['people'].append(dict(self.person, barcode='other-badge',person_id='different-person'))
+        self.save()
+        with self.assertRaisesRegex(qr.AmbiguousOnHireHolder, "A Ltd company report"):
+            qr.staff_onhire(self.dir, target)
+        self.roster['people'] = []
+        self.facts['hires'][0]['hirer_id'] = 'first'
+        self.facts['movements'][0]['hirer_id'] = 'second'
+        self.save()
+        scoped = qr.staff_onhire(self.dir, target)
+        self.assertEqual(scoped['hire_count'], 1)
+        self.assertEqual(scoped['returns']['issues'], 0)
+        self.facts['hires'][0]['hirer'] = '(unconfirmed)'
+        self.save()
+        self.assertIsNone(qr.staff_onhire(self.dir, dict(target, worker='(Unconfirmed)')))
+
     def test_per_asset_age_uses_full_recorded_clock_and_local_pull_in_both_scopes(self):
         d = self.facts
         d['asat']='2026-11-28T05:30'

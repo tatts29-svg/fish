@@ -31,6 +31,7 @@ import historical_cards
 import historical_stock_readings
 from mmg_schedule_history import schedule_register
 import shut_costs  # noqa: E402
+import mmg_asset_barcodes
 import qr_facts
 import rental_return_patterns
 from onhire_record import age_fields, display_name_order
@@ -68,6 +69,8 @@ def _ref_time(kit, path):
             a, b = [x.strip() for x in str(v).split(" - ")]
             out["period"] = (dt.datetime.strptime(a, "%d/%m/%Y %H:%M:%S"),
                              dt.datetime.strptime(b, "%d/%m/%Y %H:%M:%S"))
+        if k == "PROJECT":
+            out["project"] = str(v or "").strip()
         if k == "PROJECT SCHEDULE":
             out["schedule"] = str(v).strip()
         if k in {"INVOICED_CUSTOMER", "CONTRACTOR", "HIRER", "TOOL_STORE"} and str(v or "").strip().casefold() not in ("", "all"):
@@ -439,7 +442,7 @@ def _replenishment(stock, targets):
     return below, to_max, minimum_lines, maximum_lines
 
 
-def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=None, ops=None, keepers=("", ""), pictures=None, people=None, opening_baseline=None, qr_report_data=None, qr_report_prior=None, approved_names=None, usage_history=None, interval_history=(), return_history_dir=None, rental_snapshot_history=None):
+def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=None, ops=None, keepers=("", ""), pictures=None, people=None, opening_baseline=None, qr_report_data=None, qr_report_prior=None, approved_names=None, usage_history=None, interval_history=(), return_history_dir=None, rental_snapshot_history=None, asset_reference_seed=None):
     s = kit.the_site(folder)
     kit._NAMES["aliases"] = kit.read_aliases(folder)
     kit._NAMES["owners"] = kit.read_aliases(folder, "OWNER_ALIASES.txt")
@@ -651,6 +654,9 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
     operations = _ops(kit, ops)
     mmg_staff = (ref.get("schedule") == shut_costs.MMG_SCHEDULE and s.customer.strip().casefold() == "mmg"
                  and "dugald river" in s.location.casefold())
+    barcode_site = mmg_staff and mmg_asset_barcodes.matching_project(ref, "project")
+    stocktake_barcodes = set() if barcode_site else None
+    barcode_observations = None
     if mmg_staff and interval_history:
         operations, sh = historical_cards.reconciled_inputs(operations, sh, interval_history)
     best = {}
@@ -709,7 +715,8 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                                          history=sh, interval_history=interval_history, include_insights=mmg_staff,
                                          shutdown_start=dt.datetime.combine(counter_start, dt.time(5))
                                          if ref.get("schedule") == shut_costs.MMG_SCHEDULE else None),
-        "stocktake": stocktake.build(folder, find("STOCKTAKE"), ref.get("schedule", ""), rental, stock, opening_baseline),
+        "stocktake": stocktake.build(folder, find("STOCKTAKE"), ref.get("schedule", ""), rental, stock, opening_baseline,
+                                     barcode_observations=stocktake_barcodes),
         "people": people_rows, "ptyp": ptyp,
         "ops": operations,
         "pics": None,   # filled last, once every picture in use is known
@@ -734,12 +741,21 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
             data["rental_snapshot_history"] = historical_stock_readings.report_snapshot_history(rental_snapshot_history)
         prior_movements = {}
         prior_assets = None
+        prior_barcodes = []
         if qr_report_prior:
             with open(qr_report_prior, encoding="utf-8") as archive:
                 previous = json.load(archive)
             if previous.get("project") == "MMG Dugald River Mine" and previous.get("schedule") == ref["schedule"]:
                 prior_movements = previous.get("shift_movement_archive")
                 prior_assets = previous.get("stock_issue_archive")
+                prior_barcodes = previous.get("mmg_asset_barcode_observations", [])
+        if barcode_site:
+            transaction_rows = ()
+            if p_trans and tref.get("schedule") == ref["schedule"] and mmg_asset_barcodes.matching_project(tref, "project"):
+                transaction_rows = qr_facts.rental_transactions(p_trans)
+            data["mmg_asset_barcodes"], barcode_observations = mmg_asset_barcodes.build(
+                raw_rental, rental, sales, transaction_rows, stocktake_barcodes, prior_barcodes,
+                history=mmg_asset_barcodes.load_seed(asset_reference_seed) if asset_reference_seed else ())
         movement_archive, reason = shift_movements.snapshot(p_trans, tref, ref["schedule"], prior_movements)
         planning = data.get("stocktake") or {}
         arrival = planning.get("arrival") or counter_start.isoformat()
@@ -775,7 +791,8 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                        lambda name, owner: _approved_asset_name(name, owner, approved_names),
                        lambda owner: _asset_owner(kit, owner),
                        return_instruction=data["return_instruction"], movement_archive=movement_archive,
-                       stock_issue_archive=stock_issue_archive,
+                       stock_issue_archive=stock_issue_archive, mmg_barcodes=data.get("mmg_asset_barcodes"),
+                       barcode_observations=barcode_observations,
                        shift_roster=shift_roster, shift_opening_date=(data.get("stocktake") or {}).get("arrival"))
         data["holder_return_patterns"] = rental_return_patterns.holder_summaries(private_facts, kit.person_name)
         from worker_shifts import unconfirmed
@@ -802,6 +819,7 @@ def write_onhire(data, folder):
     """The on-hire report as an Excel file and a printable page. No costs."""
     import openpyxl
     from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
     os.makedirs(folder, exist_ok=True)
     rows = sorted(data["onhire"], key=lambda r: (display_name_order(r["co"]), display_name_order(r["who"]),
                                                  r["desc"].casefold(), str(r["item"])))
@@ -830,7 +848,12 @@ def write_onhire(data, folder):
         except (ValueError, TypeError, KeyError):
             return age_fields(None, None, None)
         return age_fields(issued, _time(row.get("time")), pull)
-    cols = ["Company", "Person", "Item number", "Description", "Owner", "Date of hire", "Time of hire", "Days on hire", "Test tag"]
+    barcodes = data.get("mmg_asset_barcodes") or {}
+    def mmg_barcode(row):
+        return barcodes.get(row["item"]) if row["own"] == "MMG" else None
+    show_sd = "mmg_asset_barcodes" in data and any(row["own"] == "MMG" for row in rows)
+    id_columns = ["MMG asset reference", "SiteIQ item number"] if show_sd else ["Item number"]
+    cols = ["Company", "Person", *id_columns, "Description", "Owner", "Date of hire", "Time of hire", "Days on hire", "Test tag"]
     for c in range(1, len(cols) + 1):
         ws.cell(1, c).fill = slate
         ws.cell(2, c).fill = orange
@@ -849,13 +872,15 @@ def write_onhire(data, folder):
     for i, r in enumerate(rows, 6):
         age = asset_age(r)
         age_value = age["on_hire_days"] if age["on_hire_days"] is not None else age["hire_age_label"]
-        for j, v in enumerate((r["co"], r["who"], r["item"], r["desc"], r["own"], r["date"], r["time"], age_value, tagword(r)), 1):
+        ids = (mmg_barcode(r), r["item"]) if show_sd else (r["item"],)
+        for j, v in enumerate((r["co"], r["who"], *ids, r["desc"], r["own"], r["date"], r["time"], age_value, tagword(r)), 1):
             ws.cell(i, j, v).font = F()
-        ws.cell(i, 8).number_format = '[=0]"Under 1 day";[=1]0" day";0" days";@'
-    for col, w in zip("ABCDEFGHI", (22, 24, 24, 48, 12, 14, 13, 18, 20)):
-        ws.column_dimensions[col].width = w
+        ws.cell(i, cols.index("Days on hire") + 1).number_format = '[=0]"Under 1 day";[=1]0" day";0" days";@'
+    id_widths = (23, 24) if show_sd else (24,)
+    for col, width in enumerate((22, 24, *id_widths, 48, 12, 14, 13, 18, 20), 1):
+        ws.column_dimensions[get_column_letter(col)].width = width
     ws.freeze_panes = "A6"
-    ws.auto_filter.ref = "A5:I{}".format(max(6, 5 + len(rows)))
+    ws.auto_filter.ref = "A5:{}{}".format(get_column_letter(len(cols)), max(6, 5 + len(rows)))
     w2 = wb.create_sheet("By company")
     for c in range(1, 4):
         w2.cell(1, c).fill = slate
@@ -882,10 +907,19 @@ def write_onhire(data, folder):
     wb.properties.description = "Designed and built by Andrew Fisher. (c) 2026 Andrew Fisher. All rights reserved."
     wb.save(os.path.join(folder, "onhire.xlsx"))
     esc = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;")
+    def printed_asset(row):
+        barcode = mmg_barcode(row)
+        if barcode:
+            return f"<strong>MMG asset reference {esc(barcode)}</strong><br><small>SiteIQ item {esc(row['item'])}</small>"
+        if show_sd and row["own"] == "MMG":
+            return f"MMG asset reference not recorded<br><small>SiteIQ item {esc(row['item'])}</small>"
+        return esc(row["item"])
     body = f"<p><b>{esc(final_hours)}</b></p>" if final_hours else ""
+    if show_sd:
+        body += "<p>Match the MMG asset reference to the barcode or engraving on the tool.</p>"
     for co, rs in by.items():
-        body += "<h2>{} <span>{} on hire</span></h2><table><tr><th>Person</th><th>Description</th><th>Item number</th><th>Owner</th><th>Date of hire</th><th>Time</th><th>Days on hire</th><th>Test tag</th></tr>".format(esc(co), len(rs))
-        body += "".join("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(esc(r["who"]), esc(r["desc"]), esc(r["item"]), esc(r["own"]), r["date"], r["time"], esc(asset_age(r)["hire_age_label"]), esc(tagword(r))) for r in rs) + "</table>"
+        body += "<h2>{} <span>{} on hire</span></h2><table><tr><th>Person</th><th>Description</th><th>{}</th><th>Owner</th><th>Date of hire</th><th>Time</th><th>Days on hire</th><th>Test tag</th></tr>".format(esc(co), len(rs), "Asset ID" if show_sd else "Item number")
+        body += "".join("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(esc(r["who"]), esc(r["desc"]), printed_asset(r), esc(r["own"]), r["date"], r["time"], esc(asset_age(r)["hire_age_label"]), esc(tagword(r))) for r in rs) + "</table>"
     page = ("<!doctype html><html lang=\"en-AU\"><meta charset=\"utf-8\"><title>On-hire report</title><style>"
             "@page{size:A4;margin:14mm}body{font-family:Inter,Arial,sans-serif;color:#1B2028;font-size:10.5px}"
             ".top{background:#2A313C;color:#fff;padding:14px 18px;border-bottom:4px solid #F26222}.top b{color:#F26222;letter-spacing:.18em}"
@@ -950,6 +984,7 @@ def render(data, fonts, logo=None, client="MMG"):
         "rental_snapshot_history": client == "MMG" and (data.get("rental_snapshot_history") or {}).get("periods"),
         "return_followup": data.get("return_followup"),
         "onhire_gear": client == "MMG",
+        "onhire_report_actions": client == "MMG",
     }
     for feature, enabled in feature_assets.items():
         if enabled:
@@ -1179,6 +1214,7 @@ def main(argv=None):
     ap.add_argument("--variant-history", help="dated rental fleet and on-hire totals by variant")
     ap.add_argument("--logo", help="client logo PNG with a transparent background")
     ap.add_argument("--return-history-dir", help="private MMG archive and roster folder for staff return comparisons")
+    ap.add_argument("--asset-reference-seed", help="private verified MMG asset reference register")
     ap.add_argument("--qr-report-prior", help="previous private QR report snapshot for this job")
     ap.add_argument("--qr-report-data", help="write the private data snapshot used by scoped QR reports")
     ap.add_argument("--stocktake-opening-baseline", help="private register snapshot for the approved MMG opening stocktake")
@@ -1187,7 +1223,7 @@ def main(argv=None):
     kit = _kit()
     approved_names = _read_tool_names(a.tool_names) if a.tool_names else None
     data = build_data(kit, a.kit_folder, a.reference, a.minmax, a.history, a.shuts, a.ops, (a.day_keeper, a.night_keeper), a.pictures, a.people, a.stocktake_opening_baseline, a.qr_report_data, a.qr_report_prior, approved_names, a.consumable_usage_history,
-                      utilisation.load_interval_history(a.hire_interval_history) if a.hire_interval_history else (), a.return_history_dir, a.rental_snapshot_history)
+                      utilisation.load_interval_history(a.hire_interval_history) if a.hire_interval_history else (), a.return_history_dir, a.rental_snapshot_history, a.asset_reference_seed)
     data["variant_history"] = []
     if a.variant_history:
         with open(a.variant_history, encoding="utf-8") as f:
