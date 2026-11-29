@@ -68,6 +68,17 @@ def check(browser, fixture, personal):
     rating = page.locator("#name-rating")
     expect(rating.locator(".rating-face")).to_have_count(5)
     expect(rating).to_contain_text("3 of 5" if personal else "4.5 / 5")
+    for width in (320, 1440, 3840, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        strip = rating.locator("svg").bounding_box()
+        assert strip["width"] >= (160 if width < 768 else 200), strip
+        assert strip["x"] >= 0 and strip["x"] + strip["width"] <= width, strip
+    if personal:
+        expect(rating.locator(".rated")).to_have_count(0)
+    else:
+        expect(rating.locator(".rated")).to_have_count(5)
+        expect(rating.locator(".rated").first).to_have_css("animation-name", "rating-star-arrive")
+        expect(rating.locator(".rated").last).to_have_css("animation-iteration-count", "1")
     expect(page.locator(".sp-handback summary")).to_contain_text("Day Mon 18:00 · Mon night ends Tue 06:00")
     handback = page.locator(".sp-handback")
     handback.locator("summary").click()
@@ -103,7 +114,8 @@ def check(browser, fixture, personal):
     page.emulate_media(reduced_motion="reduce")
     lookup()
     expect(page.locator(".sp-trace,.sp-activity-link")).to_have_count(0)
-    expect(page.locator(".sp-star-reveal,.sp-motion-pending")).to_have_count(0)
+    expect(page.locator(".sp-motion-pending")).to_have_count(0)
+    expect(rating.locator(".rating-face").first).to_have_css("animation-name", "none")
     if personal:
         confirmed = page.locator(".sp-confirmed")
         expect(confirmed).to_contain_text("1 Dec 06:00 AEST")

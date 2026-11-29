@@ -416,8 +416,6 @@
         text.textContent=tools && count(n) && n<5 ? n+" of 5 completed hires towards a rating" : "Same-shift rating awaiting timed returns";
       }
     }
-    rating?.querySelectorAll(".rating-face").forEach((face,i)=>face.style.setProperty("--sp-star-step",i));
-    revealWhenVisible(rating,"sp-star-reveal");
     const feature=personal ? workerFeature(report) : crewFeature(report);
     if (feature) {
       const gearLabel = count(report.hire_count) && report.hire_count > 1 ? "View all "+assets(report.hire_count) : "View asset details";

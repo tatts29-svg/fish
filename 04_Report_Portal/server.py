@@ -845,8 +845,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/upload/mmg-asset-references" and is_mmg(JOB_DIR):
             return self._import_asset_references()
-        if self.path == "/staff/onhire/report.pdf" and is_mmg(JOB_DIR):
-            return self._staff_onhire_pdf()
+        if self.path in ("/staff/onhire/report.pdf", "/staff/onhire/print.pdf") and is_mmg(JOB_DIR):
+            return self._staff_onhire_pdf(print_list=self.path == "/staff/onhire/print.pdf")
         if self.path.split("?", 1)[0] == "/upload/consumables-closeout" and is_mmg(JOB_DIR):
             return self._consumables_closeout(write=True)
         if self.path.startswith("/qr/") and is_mmg(JOB_DIR):
@@ -1103,7 +1103,7 @@ class Handler(BaseHTTPRequestHandler):
             _build_lock.release()
         return reply(200, summary)
 
-    def _staff_onhire_pdf(self):
+    def _staff_onhire_pdf(self, *, print_list):
         def error(code, message):
             return self._send(code, json.dumps({"error": message}).encode(), "application/json")
 
@@ -1138,7 +1138,7 @@ class Handler(BaseHTTPRequestHandler):
         from qr_report_pdf import render_pdf
         try:
             with published_files(DATA_DIR):
-                report = qr_reports.staff_onhire(DATA_DIR, target, holdings_only=role == "client")
+                report = qr_reports.staff_onhire(DATA_DIR, target, holdings_only=role == "client", print_list=print_list)
             if report is None:
                 return error(409, "This selection could not be confirmed. Refresh On hire and check the company and holder.")
             pdf = render_pdf(report, job_dir=JOB_DIR)
@@ -1147,7 +1147,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, OSError):
             return error(503, "The selected report is temporarily unavailable.")
         label = re.sub(r"[^A-Za-z0-9]+", "-", report["name"]).strip("-")[:70] or "on-hire"
-        filename = "mmg-{}-{}-report.pdf".format(target["scope"], label)
+        suffix = "on-hire" if print_list else "report"
+        filename = f'mmg-{target["scope"]}-{label}-{suffix}.pdf'
         return self._send(200, pdf, "application/pdf", headers=(("Content-Disposition", f'attachment; filename="{filename}"'),))
 
     def _stocktake_shift_review(self):

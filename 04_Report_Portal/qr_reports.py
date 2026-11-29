@@ -798,8 +798,8 @@ def _onhire_list(data, selection, records, profiles):
                 return_groups=_return_groups(hires, assigned, shifts), return_instruction=_return_instruction(data))
 
 
-def staff_onhire(data_dir, selection, *, holdings_only=False):
-    """Resolve a staff selection against the current rental register, independently of badge entry."""
+def staff_onhire(data_dir, selection, *, holdings_only=False, print_list=False):
+    """Resolve the selected holdings. Client scope also suppresses private badge numbers."""
     from build_onhire_workbook import person_name
 
     data = _facts(data_dir)
@@ -808,7 +808,7 @@ def staff_onhire(data_dir, selection, *, holdings_only=False):
     if not current or unconfirmed_name(name):
         return None
     if selection['scope'] == 'company':
-        if holdings_only:
+        if holdings_only or print_list:
             records = {key: [r for r in data[key] if r['company'] == name] for key in SOURCES}
             return _onhire_list(data, selection, records, _record_profiles(records))
         company_id = _company_id(data['schedule'], name)
@@ -876,14 +876,19 @@ def staff_onhire(data_dir, selection, *, holdings_only=False):
         records = {k: [r for r in rows if _named_profile(r, profiles) == holder] for k, rows in company_rows.items()}
     if {r['item'] for r in records['hires']} != {r['item'] for r in held}:
         return None
-    if holdings_only:
-        return _onhire_list(data, selection, records, profiles)
-    pairs = {(r['hirer'], r['employer']) for rows in records.values() for r in rows}
-    employers = {e for _, e in pairs}
-    result = _personal_report(data_dir, data, who, registry, records, pairs, employers)
-    result.update(name=worker, company=name)
+    if holdings_only or print_list:
+        result = _onhire_list(data, selection, records, profiles)
+        if holdings_only:
+            return result
+    else:
+        pairs = {(r['hirer'], r['employer']) for rows in records.values() for r in rows}
+        employers = {e for _, e in pairs}
+        result = _personal_report(data_dir, data, who, registry, records, pairs, employers)
+        result.update(name=worker, company=name)
     from qr_staff_returns import worker_numbers
     number = worker_numbers(data_dir, company=name, worker=worker).get((name, worker))
     if number:
         result['assigned_number'] = number
+        if print_list:
+            result['include_assigned_number'] = True
     return result

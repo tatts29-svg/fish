@@ -114,7 +114,7 @@
     dialog.setAttribute("aria-labelledby","oh-report-heading");
     const top = element("div");
     top.className = "oh-report-top";
-    const heading = element("h3",verb + " " + (scope === "company" ? "company" : "worker") + " report");
+    const heading = element("h3",verb + " " + scope + (action === "print" ? " on-hire report" : " report"));
     heading.id = "oh-report-heading";
     top.append(heading);
     const close = control(top,"Close","close",() => dispose(true));
@@ -147,7 +147,8 @@
       try {
         // A connection may fail while receiving the response body as well as before its headers.
         retryable = true;
-        const response = await fetch("/staff/onhire/report.pdf",{
+        const endpoint = action === "print" ? "/staff/onhire/print.pdf" : "/staff/onhire/report.pdf";
+        const response = await fetch(endpoint,{
           method:"POST",headers:{"Content-Type":"application/json","X-Portal":"1"},
           credentials:"same-origin",cache:"no-store",signal:session.request.signal,body
         });

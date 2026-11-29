@@ -39,7 +39,7 @@ document.addEventListener("click",e=>{if(e.target.closest('a[href^="mailto:"]'))
 </script>""")
         if path in ("/actions.js", "/actions.css"):
             return request.fulfill(path=KIT / ("onhire_report_actions." + path.rsplit(".", 1)[1]))
-        assert path == "/staff/onhire/report.pdf", path
+        assert path in ("/staff/onhire/report.pdf", "/staff/onhire/print.pdf"), path
         assert request.request.method == "POST"
         assert request.request.headers["x-portal"] == "1"
         requests.append(request.request.post_data_json)
@@ -66,7 +66,8 @@ document.addEventListener("click",e=>{if(e.target.closest('a[href^="mailto:"]'))
         page.evaluate("(action)=>options.action=action", action)
         trigger.click()
 
-    choose("save")
+    with page.expect_request("**/staff/onhire/report.pdf"):
+        choose("save")
     with page.expect_download() as saved:
         dialog.locator("[data-report-save]").click()
     assert saved.value.suggested_filename == "alex-smith-on-hire.pdf"
@@ -76,7 +77,8 @@ document.addEventListener("click",e=>{if(e.target.closest('a[href^="mailto:"]'))
     expect(trigger).to_be_focused()
 
     page.evaluate("""Object.defineProperty(navigator,"canShare",{configurable:true,value:()=>false})""")
-    choose("email")
+    with page.expect_request("**/staff/onhire/report.pdf"):
+        choose("email")
     expect(dialog.get_by_role("status")).to_contain_text("attach the saved file")
     expect(dialog.locator("[data-report-share]")).to_have_count(0)
     assert dialog.locator("[data-report-mail]").get_attribute("href").startswith("mailto:?subject=Alex%20Smith")
@@ -131,7 +133,8 @@ document.addEventListener("click",e=>{if(e.target.closest('a[href^="mailto:"]'))
     dialog.locator("[data-report-close]").click()
     outcome = "ok"
     page.evaluate('options.scope="company"')
-    choose("print")
+    with page.expect_request("**/staff/onhire/print.pdf"):
+        choose("print")
     expect(dialog.locator("[data-report-open]")).to_be_visible()
     assert requests[-1] == {"scope": "company", "company": "A Ltd"}
     assert dialog.locator("[data-report-open]").get_attribute("href").startswith("blob:")
@@ -139,6 +142,12 @@ document.addEventListener("click",e=>{if(e.target.closest('a[href^="mailto:"]'))
     pending[0].abort()
     dialog.locator("[data-report-close]").click()
     expect(page.locator(".oh-print-pdf")).to_have_count(0)
+    page.evaluate('options.scope="worker"')
+    with page.expect_request("**/staff/onhire/print.pdf"):
+        choose("print")
+    expect(dialog.locator("[data-report-open]")).to_be_visible()
+    assert requests[-1] == {"scope": "worker", "company": "A Ltd", "worker": "Alex Smith", "items": ["A-1"]}
+    dialog.locator("[data-report-close]").click()
     assert not errors, errors
     context.close()
 

@@ -34,9 +34,9 @@ class StaffOnhireExport(PortalHTTPCase):
             self.assertEqual(self.request('GET', self.endpoint, 'testmanager')[0], 404)
             project.assert_not_called()
             self.assertEqual(self.post(user='client')[0], 200)
-            project.assert_called_once_with(str(self.root), self.target, holdings_only=True)
+            project.assert_called_once_with(str(self.root), self.target, holdings_only=True, print_list=False)
             self.assertEqual(self.post(user='store')[0], 200)
-            project.assert_called_with(str(self.root), self.target, holdings_only=False)
+            project.assert_called_with(str(self.root), self.target, holdings_only=False, print_list=False)
             code, headers, data = self.post()
             self.assertEqual((code, headers['Content-Type'], data), (200, 'application/pdf', b'%PDF-scoped'))
             self.assertEqual(headers['Content-Disposition'], 'attachment; filename="mmg-worker-Alex-Smith-QLD-report.pdf"')
@@ -96,6 +96,36 @@ class StaffOnhireExport(PortalHTTPCase):
         self.assertEqual(code, 200)
         self.assertTrue(json.loads(status)['onhire_exports'])
         self.assertFalse(json.loads(status).get('qr_reports_staff', False))
+
+    def test_all_roles_print_only_current_gear_for_the_selected_subject(self):
+        self.endpoint = '/staff/onhire/print.pdf'
+        sample = test_qr_reports.ScopedReports()
+        sample.setUp()
+        self.addCleanup(sample.doCleanups)
+        sample.facts['hires'][0].update(item='ZINI-TEST-801', mmg_barcode='SD-801', source_owner='MMG')
+        sample.save()
+        for filename in ('qr-identities.json', 'qr-report-data.json'):
+            (self.root / filename).write_bytes((sample.dir / filename).read_bytes())
+        worker = dict(self.target, items=['ZINI-TEST-801'])
+        company = {'scope':'company', 'company':'A Ltd'}
+        self.assertEqual(self.post(user=None, body=company)[0], 401)
+        with patch.object(qr_reports, '_personal_report', side_effect=AssertionError('generated worker history')), \
+             patch.object(qr_reports, 'company', side_effect=AssertionError('generated company history')):
+            for role in ('testmanager', 'store', 'client'):
+                for target in (company, worker):
+                    with self.subTest(role=role, subject=target['scope']):
+                        status, headers, content = self.post(user=role, body=target)
+                        self.assertEqual(status, 200)
+                        self.assertIn('-on-hire.pdf', headers['Content-Disposition'])
+                        pages = PdfReader(io.BytesIO(content)).pages
+                        self.assertEqual(len(pages), 1)
+                        text = pages[0].extract_text()
+                        self.assertIn('SD-801', text)
+                        for excluded in ('ZINI-TEST-801', 'B-CONFIDENTIAL', 'Gloves', 'Store activity'):
+                            self.assertNotIn(excluded, text)
+                        self.assertEqual('OTHER-PRIVATE' in text, target == company)
+                        self.assertEqual('00-aA' in text, target == worker and role != 'client')
+                self.assertEqual(self.post(user=role, body=dict(worker, items=['OTHER-PRIVATE']))[0], 409)
 
     def test_manager_only_private_asset_reference_import_is_idempotent_and_has_no_public_download(self):
         import server

@@ -51,13 +51,9 @@
   }
   html.qr-story-preview #report #name-rating {
     display: inline-grid; justify-items: start; align-content: center; gap: .12rem;
-    min-height: 44px; max-width: 13rem; padding: .12rem 0; text-align: start;
+    min-height: 44px; padding: .12rem 0; text-align: start;
   }
-  html.qr-story-preview #report #name-rating .rating-stars {
-    width: clamp(5.25rem,6.2vw,7.4rem); height: auto; margin: 0;
-  }
-  html.qr-story-preview #report .rating-stars .rating-face>path:first-child { stroke: #f78343; stroke-width: 1.35px; vector-effect: non-scaling-stroke; }
-  html.qr-story-preview #report .rating-stars rect { fill: #f26222; }
+  html.qr-story-preview #report .rating-stage .rating-face>path:first-child { stroke: #f78343; stroke-width: 1.35px; vector-effect: non-scaling-stroke; }
   html.qr-story-preview #report #name-rating .rating-status {
     display: block; color: var(--sp-silver); font-size: .72rem; line-height: 1.25;
     text-align: start; text-wrap: pretty;
@@ -190,7 +186,6 @@
   html.qr-story-preview #report .hero-copy { padding: .94rem 1.02rem .8rem; }
   html.qr-story-preview #report .report-identity-row { margin-block: .31rem .5rem; gap: .22rem .72rem; }
   html.qr-story-preview #report .report-identity-row h1 { font-size: clamp(1.8rem,7vw,2.65rem); }
-  html.qr-story-preview #report #name-rating { max-width: 10rem; }
   html.qr-story-preview #report .sp-feature { border-inline-start: 0; border-top: 1px solid #ffffff1b; padding: .7rem 1.02rem; }
   html.qr-story-preview #report .sp-gear { grid-template-columns: auto minmax(0,1fr); justify-content: stretch; gap: 0 .85rem; }
   html.qr-story-preview #report .sp-gear .sp-product { width: clamp(6.2rem,30vw,8.8rem); }
@@ -203,13 +198,6 @@
   html.qr-story-preview #report .sp-holder { padding-block: .4rem .5rem; }
 }
 @media screen and (max-width: 490px) {
-  html.qr-story-preview #report .report-identity-row {
-    display: grid; grid-template-columns: minmax(0,1fr) minmax(5.6rem,32%); align-items: center;
-  }
-  html.qr-story-preview #report #name-rating { justify-self: end; width: max-content; max-width: 100%; }
-  html.qr-story-preview #report #name-rating .rating-stars { max-width: 100%; width: 5.65rem; }
-  html.qr-story-preview #report .report-identity-row h1:only-child { grid-column: 1/-1; }
-  html.qr-story-preview #report #person-shift:not(:empty) { grid-column: 1/-1; }
   html.qr-story-preview #report .direction-tools { gap: .2rem; }
   html.qr-story-preview #report .direction-tools .actions { gap: .2rem; }
   html.qr-story-preview #report .direction-tools button { font-size: .74rem; padding: .35rem .43rem; gap: .22rem; }
@@ -341,16 +329,7 @@
   html.qr-story-preview #report .sp-proof-copy:has(.sp-activity-link) { flex: 0 1 36rem; column-gap: clamp(1rem,2vw,2.5rem); }
 }
 @media screen and (prefers-reduced-motion:no-preference) {
-  @keyframes qr-story-star-seat {
-    from { opacity: .38; transform: translateY(3px) scale(.89) }
-    to { opacity: 1; transform: translateY(0) scale(1) }
-  }
   @keyframes qr-story-marker { from { opacity: 0 } to { opacity: 1 } }
-  html.qr-story-preview #report #name-rating.sp-star-reveal .rating-face {
-    transform-box: fill-box; transform-origin: center;
-    animation: qr-story-star-seat .25s ease-out both;
-    animation-delay: calc(var(--sp-star-step,0) * 42ms);
-  }
   html.qr-story-preview #report .sp-trace.sp-animating .sp-point {
     animation: qr-story-marker .12s ease-out both;
     animation-delay: calc(var(--sp-point-position,1) * .78s);
@@ -371,10 +350,6 @@
     stroke-dasharray: 1; stroke-dashoffset: 1;
   }
   html.qr-story-preview #report .sp-trace.sp-motion-pending .sp-point { opacity: 0; }
-}
-@media screen and (max-width:490px) {
-  html.qr-story-preview #report .report-identity-row:has(#person-shift:not(:empty)) #name-rating { grid-column: 2; grid-row: 1/3; }
-  html.qr-story-preview #report .report-identity-row #person-shift:not(:empty) { grid-column: 1; grid-row: 2; }
 }
 @media screen {
   /* Keep the part photograph, the physical mark, and its issue time together. */

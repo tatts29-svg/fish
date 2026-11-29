@@ -48,21 +48,37 @@ window.MMGOnHireGear = (() => {
       <div class="oh-product-ids">${items.map(item => assetPiece(item, review)).join('')}</div></li>`;
   }
 
-  function returnRecord(period) {
+  function hasObservations(pair) {
+    return Number.isInteger(pair?.eligible) && pair.eligible > 0 && Number.isInteger(pair.same)
+      && pair.same >= 0 && pair.same <= pair.eligible;
+  }
+
+  function sameShiftScore(period) {
+    const pair = period?.shift;
+    if (!hasObservations(pair) || pair.eligible < 5) return null;
+    return 1 + Math.floor((16*pair.same+pair.eligible)/(2*pair.eligible))/2;
+  }
+
+  function nameRating(score) {
+    if (score === null) return '';
+    const label = 'Same-shift return rating this shutdown: ' + fmt(score) + ' out of 5';
+    return `<span class="oh-name-rating" role="img" aria-label="${label}" title="${label}">
+      <span aria-hidden="true">${stars(score)}</span><b aria-hidden="true">${fmt(score)} / 5</b></span>`;
+  }
+
+  function returnRecord(period, score) {
     if (!period) return '';
     const pair = period.shift;
-    const score = pair.eligible >= 5 ? 1 + Math.floor((16*pair.same+pair.eligible)/(2*pair.eligible))/2 : null;
     function outcome(pair, when) {
       if (pair.eligible === 2 && pair.same === 2) return 'Both completed hires came back '+when+'.';
       if (pair.eligible === 1 && pair.same === 1) return 'The one completed hire came back '+when+'.';
       return fmt(pair.same)+' of '+plural(pair.eligible,'completed hire')+' came back '+when+'.';
     }
-    const sameShift = pair.eligible ? outcome(pair,'during the shift they were issued') : 'Same-shift returns need issue and return times.';
-    const sameDate = period.calendar_day?.eligible ? outcome(period.calendar_day,'on the same calendar day they were issued') : 'Daily returns need issue and return dates.';
-    const byDue = period.by_due?.eligible ? outcome(period.by_due,'by the agreed due date')
+    const sameShift = hasObservations(pair) ? outcome(pair,'during the shift they were issued') : 'Same-shift returns need issue and return times.';
+    const sameDate = hasObservations(period.calendar_day) ? outcome(period.calendar_day,'on the same calendar day they were issued') : 'Daily returns need issue and return dates.';
+    const byDue = hasObservations(period.by_due) ? outcome(period.by_due,'by the agreed due date')
       : 'On-time returns: no completed hire has a recorded due date in this period.';
-    const label = score === null ? 'Return record' :
-      `<span class="oh-earned-stars" aria-hidden="true">${stars(score)}</span><b>${fmt(score)} / 5</b><span>Same-shift return rating</span>`;
+    const label = score === null ? 'Return record' : 'Same-shift return rating details';
     return `<details class="oh-gear-record"><summary>${label}</summary><div><strong>Returns this shutdown</strong>
       <p>${sameShift}</p><p>${sameDate}</p><p>${byDue}</p>
       ${score === null ? '<p>Stars appear after five completed hires with issue and return times.</p>' : ''}</div></details>`;
@@ -144,9 +160,10 @@ window.MMGOnHireGear = (() => {
     variants.sort((a, b) => String(a[0].desc || '').localeCompare(String(b[0].desc || '')));
     const shift = shiftBadge(evidence, id);
     const count = earlierCount(rows, review);
+    const score = sameShiftScore(record);
     return `<section class="oh-gear-holder" data-holder="${esc(name)}"${count ? ' data-earlier-count="'+count+'"' : ''}>
-      <h4><span class="oh-holder-identity"><span>${esc(name || 'Holder unrecorded')}</span>${shift.badge}</span>${countLine(rows,count,review)}</h4>
-      ${reportActions(rows[0].co,name)}${shift.detail}${returnRecord(record)}<ul class="oh-products">${variants.map(group => product(group,review)).join('')}</ul></section>`;
+      <h4><span class="oh-holder-identity"><span>${esc(name || 'Holder unrecorded')}</span>${nameRating(score)}${shift.badge}</span>${countLine(rows,count,review)}</h4>
+      ${reportActions(rows[0].co,name)}${shift.detail}${returnRecord(record,score)}<ul class="oh-products">${variants.map(group => product(group,review)).join('')}</ul></section>`;
   }
 
   function render(container, rows, records, shiftRecords, state) {
@@ -162,7 +179,7 @@ window.MMGOnHireGear = (() => {
       const workers = groupRows(holdings, r => r.who && r.who !== '—' ? r.who : '');
       const count = earlierCount(holdings, review);
       return `<section class="oh-gear-company" data-company="${esc(company)}"${count ? ' data-earlier-count="'+count+'"' : ''}>
-        <h3><span>${esc(company || 'Company unrecorded')}</span>${countLine(holdings,count,review)}</h3>
+        <h3><span class="oh-company-identity"><span>${esc(company || 'Company unrecorded')}</span>${nameRating(sameShiftScore(records.get(JSON.stringify([company]))))}</span>${countLine(holdings,count,review)}</h3>
         ${reportActions(company)}<div class="oh-gear-crew">${[...workers.entries()].sort(compareGroupNames).map(entry => {
           const key = JSON.stringify([company,entry[0]]);
           return holder(entry, records.get(key), shiftRecords.get(key), 'oh-shift-' + (++index), review);
@@ -221,6 +238,7 @@ window.MMGOnHireGear = (() => {
     view.classList.add('gear-first');
     const periods = new Map();
     for (const company of D.return_followup?.companies || []) {
+      periods.set(JSON.stringify([company.company]), company.current);
       for (const worker of company.holders) {
         if (worker.current) periods.set(JSON.stringify([company.company,worker.holder]), worker.current);
       }

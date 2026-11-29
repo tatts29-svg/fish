@@ -27,7 +27,6 @@
   let scanTimer = 0;
   let scanGeneration = 0;
   let dialogGeneration = 0;
-  let printClosed = [];
   let decoderRequest;
   let sectionLinks=[], pinnedSection=null;
   let sectionFrame=0;
@@ -141,13 +140,13 @@
     clearTimeout(idleTimer);
     expiresAt = 0;
     printing = false;
-    printClosed = [];
     if (idleDialog.open) idleDialog.close();
     sectionLinks=[]; pinnedSection=null;
     if (transaction) transaction.abort();
     transaction = null;
     selection = ""; pdfRequests.clear(); pdfFiles.clear(); snapshot = null;
-    document.body.classList.remove("print-returns");
+    document.body.classList.remove("printing-onhire");
+    $("onhire-print")?.remove();
     dialogGeneration++;
     if (dialog.open) dialog.close();
     $("send-status").textContent = "";
@@ -568,12 +567,29 @@
       list.append(group);
     }
   }
+  function holderGroups(r) {
+    // Older report projections may predate holder grouping.
+    let holders=r.return_groups;
+    if (!Array.isArray(holders)) {
+      const groups=new Map();
+      for (const tool of r.hires) for (const item of tool.items) {
+        const key=item.holder || "";
+        if (!groups.has(key)) groups.set(key,{holder:key,items:[]});
+        groups.get(key).items.push({...item,name:tool.name});
+      }
+      const names=new Intl.Collator("en-AU",{sensitivity:"base",numeric:true});
+      holders=[...groups.values()].sort((a,b)=>
+        Number(!a.holder)-Number(!b.holder) || names.compare(a.holder,b.holder));
+    }
+    return holders.map(g=>({name:g.holder || "Individual holder unconfirmed",unconfirmed:!g.holder,
+      count:g.items.length,items:g.items,shiftEvidence:g.shift_evidence}));
+  }
   function hires(parent,r) {
     const panel=section(parent,"On hire to your crew",null,true);
     panel.id="current-gear";panel.tabIndex=-1;
     const controls=el("div","return-list-actions screen-only");
     for (const [id,title,action] of [
-      ["print-returns","Print list",()=>{document.body.classList.add("print-returns");window.print();}],
+      ["print-returns","Print list",()=>window.print()],
       ["save-returns","Save list to phone",()=>saveFile("returns")],
       ["email-returns","Email list",()=>sendDialog(true,"returns")]
     ]) {
@@ -587,20 +603,7 @@
         "The current balance needs a dated rental stock export."));
       return;
     }
-    // Older report projections may predate holder grouping.
-    if (!Array.isArray(r.return_groups)) {
-      const groups=new Map();
-      for (const tool of r.hires) for (const item of tool.items) {
-        const key=item.holder || "";
-        if (!groups.has(key)) groups.set(key,{holder:key,items:[]});
-        groups.get(key).items.push({...item,name:tool.name});
-      }
-      const names=new Intl.Collator("en-AU",{sensitivity:"base",numeric:true});
-      r={...r,return_groups:[...groups.values()].sort((a,b)=>
-        Number(!a.holder)-Number(!b.holder) || names.compare(a.holder,b.holder))};
-    }
-    const groups=r.return_groups.map(g=>({name:g.holder || "Individual holder unconfirmed",unconfirmed:!g.holder,
-      count:g.items.length,items:g.items,shiftEvidence:g.shift_evidence}));
+    const groups=holderGroups(r);
     const list=gearList(panel,{...r,hires:groups});
     list.id="current-holders";
     if (groups.length>1) {
@@ -680,9 +683,10 @@
     for(let i=0;i<5;i++){
       const amount=Math.max(0,Math.min(1,value-i));
       const anchor=svgNode("g",{transform:"translate("+(i*56+2)+" 3)"});
-      const face=svgNode("g",{class:"rating-face"});
+      const face=svgNode("g",{class:amount>0 ? "rating-face rated" : "rating-face"});
       face.append(svgNode("path",{d:path,fill:"none",stroke:"var(--on-3)","stroke-width":"1.35","stroke-linejoin":"round"}));
       if(amount>0){
+        if(prefix==="identity") face.style.setProperty("--star-order",i);
         const cut=svgNode("g",{"clip-path":"url(#"+prefix+"-star-cut)"});
         // The symmetric star spans x=2.9..45.1. A half rating ends at the centre point.
         const w=2.9+(45.1-2.9)*amount;
@@ -1146,6 +1150,7 @@
     const score=personal ? r.returns?.score : r.return_rating?.score;
     const earned=tools && earnedRating(personal ? r.returns : r.return_rating);
     const rating=$("name-rating");
+    rating.classList.toggle("rating-arrival",earned && !background);
     if (earned) {
       rating.append(stars(score,"identity"),el("span","rating-status",fmt(score)+" / 5 · Same-shift return rating"));
     } else if (tools && validCount(eligible) && eligible<5) {
@@ -1427,26 +1432,68 @@
     }
   }
   form.addEventListener("submit",lookup);
-  $("print").addEventListener("click",() => {
-    document.body.classList.remove("print-returns");
-    window.print();
-  });
+  function onHirePrintout(r) {
+    const sheet=el("section");
+    sheet.id="onhire-print";
+    const header=el("header");
+    header.append(el("p","print-brand","COATES  /  MMG Dugald River"),
+      el("h1","",r.name), el("h2","",personal ? "Worker on-hire report" : "Company on-hire report"));
+    const identityLine=personal ? [r.company, r.assigned_number && "Badge no. "+r.assigned_number].filter(Boolean) : [];
+    header.append(el("p","", [...identityLine, rentalSnapshot(r)].join(" · ")));
+    sheet.append(header);
+
+    const groups=personal ? r.hires : holderGroups(r);
+    const total=groups.reduce((sum,g)=>sum+g.items.length,0);
+    if (total) {
+      sheet.append(el("p","print-count",units(total,"asset")+" still to return"));
+      const table=el("table");
+      const head=table.createTHead().insertRow();
+      const labels=["Equipment","Asset reference","Issued (AEST)"];
+      if (!personal) labels.unshift("Worker");
+      for (const label of labels) head.append(el("th","",label));
+      const body=table.createTBody();
+      const handback=window.MMGFinalHandback;
+      const state=r.return_instruction && handback?.state(r.return_instruction,r.coverage?.rental_asat || r.asat,Date.now());
+      for (const group of groups) {
+        for (const asset of group.items) {
+          const row=body.insertRow();
+          if (!personal) row.insertCell().textContent=group.name;
+          row.insertCell().textContent=personal ? group.name : asset.name || "Equipment";
+          row.insertCell().textContent=asset.mmg_owned || asset.mmg_barcode
+            ? asset.mmg_barcode || "MMG reference not recorded" : asset.item || "Number unavailable";
+          const issued=row.insertCell();
+          issued.textContent=issueStamp(asset);
+          if (state && handback.classify(state,asset.date,asset.time)==="earlier") {
+            issued.append(el("small","",state.stale ? "Check still out" : "Check return first"));
+          }
+        }
+      }
+      sheet.append(table);
+    } else {
+      const clear=r.hire_count===0 && (r.asat || r.coverage?.rental_asat);
+      sheet.append(el("p","print-count",clear ? "No outstanding equipment at this snapshot." :
+        "Return balance unavailable. Check with the tool store."));
+    }
+    const plan=finalReturnPlan(r,true);
+    if (total && plan) sheet.append(el("p","print-deadline",[plan.heading,...plan.shifts,plan.departure].join(" · ")));
+    sheet.append(el("footer","","Report design © 2026 Andrew Fisher. All rights reserved."));
+    return sheet;
+  }
+  $("print").addEventListener("click",() => window.print());
   window.addEventListener("beforeprint",() => {
     syncDeadline();
-    updateHandback();
     window.QRHandover?.closePhoto?.();
     if (!snapshot || printing) return;
     if (idleDialog.open) idleDialog.close();
+    document.body.append(onHirePrintout(snapshot));
+    document.body.classList.add("printing-onhire");
     printing = true;
     clearTimeout(idleTimer);
-    printClosed=Array.from($("report").querySelectorAll("details:not([open])"));
-    printClosed.forEach(d => {d.open=true;});
   });
   window.addEventListener("afterprint",() => {
-    document.body.classList.remove("print-returns");
+    document.body.classList.remove("printing-onhire");
+    $("onhire-print")?.remove();
     if (!printing) return;
-    printClosed.forEach(d => {d.open=false;});
-    printClosed = [];
     printing = false;
     renewDeadline();
   });

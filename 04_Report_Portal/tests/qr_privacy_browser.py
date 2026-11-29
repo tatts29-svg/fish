@@ -3,12 +3,14 @@
 Exercises the real scoped report UI with synthetic SiteIQ data and a controlled
 browser clock. No credentials, production report, or external services are used.
 """
+from io import BytesIO
 import os
 from pathlib import Path
 import shutil
 import sys
 from urllib.parse import parse_qs, urlsplit
 
+from pypdf import PdfReader
 from playwright.sync_api import expect, sync_playwright
 
 APP = Path(__file__).resolve().parents[1]
@@ -121,6 +123,7 @@ def exercise(browser, scope, fixture):
             assert not page.locator("#assigned-number").count()
     def cleansed():
         expect(page.locator("#report")).to_be_hidden()
+        expect(page.locator("#onhire-print")).to_have_count(0)
         expect(field).to_have_value("")
         if scope == "personal":
             expect(page.locator("#assigned-number")).to_be_hidden()
@@ -204,8 +207,36 @@ def exercise(browser, scope, fixture):
     expect(page.locator("#message")).to_contain_text("5 minutes")
     # A submitted print remains available while the native print UI is active.
     open_report()
+    # The operating system's print command must print all current assets, even if
+    # the holder list is filtered or the story is open. An oversized story catches
+    # accidental pagination of unrelated content.
+    page.locator("#story-drawer").evaluate("""drawer => {
+        drawer.open = true;
+        const note = document.createElement('p');
+        note.textContent = 'HISTORICAL-SENTINEL '.repeat(12000);
+        drawer.append(note);
+    }""")
+    page.locator("#current-gear .gear-entry").first.evaluate("entry => entry.classList.add('gear-omit')")
+    doc = PdfReader(BytesIO(page.pdf(prefer_css_page_size=True, display_header_footer=False)))
+    assert len(doc.pages) == 1
+    text = " ".join(doc.pages[0].extract_text().split())
+    assert report["name"] in text and "on-hire report" in text.lower(), text
+    assert "HISTORICAL-SENTINEL" not in text and "Shutdown story" not in text
+    for tool in report["hires"]:
+        for asset in tool["items"]:
+            ref = (asset.get("mmg_barcode") or "MMG reference not recorded"
+                   if asset.get("mmg_owned") or asset.get("mmg_barcode") else asset["item"])
+            assert ref in text, ref
+            assert tool["name"] in text, tool["name"]
+    assert page.locator("#story-drawer").evaluate("el => el.open")
+    expect(page.locator("#onhire-print")).to_have_count(0)
+    # Both labelled Print buttons invoke the same native print lifecycle.
+    page.evaluate("window.print=()=>dispatchEvent(new Event('beforeprint'))")
+    for selector in (["#print", "#print-returns"] if scope == "company" else ["#print"]):
+        page.locator(selector).click()
+        expect(page.locator("#onhire-print tbody tr")).to_have_count(sum(len(g["items"]) for g in report["hires"]))
+        page.evaluate("window.dispatchEvent(new Event('afterprint'))")
     page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
-    expect(page.locator("#current-gear .return-site-instructions p").last).to_be_visible()
     page.clock.fast_forward(315_000)
     expect(page.locator("#report-heading")).to_have_text(report["name"])
     page.evaluate("window.dispatchEvent(new Event('afterprint'))")

@@ -144,10 +144,8 @@
   #report .hero-copy>.eyebrow { display:none; }
 }
 @media screen and (max-width:400px) {
-  #report .report-head .report-identity-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,40%); gap:.45rem; }
+  #report .report-head .report-identity-row { gap:.35rem .65rem; }
   #report .report-identity-row h1 { font-size:clamp(1.35rem,6vw,1.5rem); }
-  #report .name-rating .rating-status { font-size:.7rem; line-height:1.2; text-align:end; }
-  #report .name-rating .rating-stars { width:4.6rem; }
   #report .gear-list .holding-heading-with-photo h3 { display:block; }
   #report .holding-heading-with-photo h3 .badge { margin-inline-start:.3rem; }
   body[data-scope="company"] #report .holding-assets tbody tr { grid-template-areas:"equipment equipment" "asset query" "issued query"; }

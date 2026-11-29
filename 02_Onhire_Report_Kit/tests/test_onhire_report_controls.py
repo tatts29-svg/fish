@@ -62,10 +62,10 @@ class OnHireReportControls(unittest.TestCase):
                 return req.fulfill(content_type='text/html', body=html)
             if url.path == '/upload/status':
                 return req.fulfill(json=status) if status is not None else req.fulfill(status=503)
-            if url.path == '/staff/onhire/report.pdf':
+            if url.path in ('/staff/onhire/report.pdf', '/staff/onhire/print.pdf'):
                 self.assertEqual(req.request.method, 'POST')
                 self.assertEqual(req.request.headers.get('x-portal'), '1')
-                requests.append(req.request.post_data_json)
+                requests.append((url.path, req.request.post_data_json))
                 # Stop at the scope boundary before any print, email, or download handler runs.
                 return req.fulfill(status=409, json={'error': 'Fixture stopped delivery.'})
             return req.fulfill(status=404)
@@ -97,7 +97,8 @@ class OnHireReportControls(unittest.TestCase):
             dialog = button.page.locator('#oh-report-dialog')
             expect(dialog.get_by_role('alert')).to_have_text('Fixture stopped delivery.')
             self.assertEqual(len(requests), 1)
-            result = requests.pop()
+            path, result = requests.pop()
+            self.assertEqual(path, '/staff/onhire/print.pdf' if action == 'print' else '/staff/onhire/report.pdf')
             if 'items' in result:
                 result['items'].sort()
             self.assertEqual(result, target)

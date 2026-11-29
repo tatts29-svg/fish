@@ -122,6 +122,9 @@ class ScopedPdfTests(unittest.TestCase):
         self.assertIn(b"Badge no. 00123-0456", self.output(r))
         for restricted in (dict(r, kind="company"), dict(r, holdings_only=True, return_groups=[])):
             self.assertNotIn(b"00123-0456", self.output(restricted))
+        verified = dict(r, holdings_only=True, include_assigned_number=True, return_groups=[])
+        self.assertIn(b"Badge no. 00123-0456", self.output(verified))
+        self.assertNotIn(b"00123-0456", self.output(dict(verified, kind="company")))
 
     def test_final_shift_deadline_in_worker_crew_and_return_list_documents(self):
         policy = dict(day_shift_date="2026-11-30", night_shift_date="2026-11-30",
@@ -199,7 +202,7 @@ class ScopedPdfTests(unittest.TestCase):
             dict(holder=None, items=[dict(name="Charger", item="CH-101", date="", time="")])]
         r['work_notes'] = [dict(title="Separate company milestone", date="2026-11-26", description="Other scope")]
         with patch.object(rl_config, "pageCompression", 0):
-            data = render_pdf(r, returns_only=True)
+            data = render_pdf(r, returns_only=True).replace(b") Tj T* (", b" ")
             for value in (b"END-OF-SHIFT RETURN LIST", b"First holder", b"DR-209", b"CH-101", b"06:40",
                           b"Individual holder unconfirmed", b"Issue date unavailable"):
                 self.assertIn(value, data)
@@ -209,6 +212,26 @@ class ScopedPdfTests(unittest.TestCase):
             self.assertIn(b"needs a dated rental stock export", render_pdf(r, returns_only=True))
             with self.assertRaises(ValueError):
                 render_pdf({**r,"kind":"person"}, returns_only=True)
+
+    def test_compact_company_print_repeats_column_headings_and_includes_each_of_29_assets(self):
+        report = projection(29)
+        report.update(holdings_only=True, return_rating={"score":4, "rating_eligible":5, "same_shift":4},
+                      coverage={"period_start":"2026-11-24", "period_end":"2026-11-28"},
+                      story=[{"private":"PRIVATE HISTORY"}])
+        report["return_groups"] = [dict(holder=f"Example Worker {index:02d}", items=[dict(
+            name="Battery - Cordless - 18V - 8Ah - Milwaukee", date="2026-11-26", time="11:29",
+            hire_age_label="2 days", item=f"ZINI-PRIVATE-{index}", mmg_owned=True, mmg_barcode=f"SD-123/{index:03d}"
+        )]) for index in range(29)]
+        pdf = self.output(report)
+        pages = len(re.findall(rb"/Type /Page\b", pdf))
+        self.assertLessEqual(pages, 2)
+        self.assertEqual(pdf.count(b"(ISSUED "), pages)
+        self.assertIn(b"29 assets still to return", pdf)
+        for index in range(29):
+            self.assertEqual(pdf.count(f"(Example Worker {index:02d})".encode()), 1)
+            self.assertEqual(pdf.count(f"(SD-123/{index:03d})".encode()), 1)
+        for excluded in (b"PRIVATE HISTORY", b"ZINI-PRIVATE", b"SAME-SHIFT RETURN RATING"):
+            self.assertNotIn(excluded, pdf)
 
     def test_time_on_hire_follows_each_asset_in_all_three_a4_outputs(self):
         for kind, list_only in (("company", True), ("company", False), ("person", False)):

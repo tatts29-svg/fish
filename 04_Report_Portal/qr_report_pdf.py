@@ -246,6 +246,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
         raise ValueError("A selected company or person is required.")
     company_report = kind == "company"
     holdings_only = report.get("holdings_only") is True
+    compact_list = returns_only or holdings_only
     if returns_only and not company_report:
         raise ValueError("A company is required for a crew return list.")
     wash = PALE
@@ -328,7 +329,8 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
     ret = report.get("returns") or {}
     rating = report.get("return_rating") if company_report else ret
     identity = [para(name, 23, bold, spaceAfter=3)]
-    if not company_report and not holdings_only and report.get("assigned_number"):
+    if (not company_report and report.get("assigned_number")
+            and (not holdings_only or report.get("include_assigned_number") is True)):
         number_label = escape(report["assigned_number"]).replace(" ", "&#160;")
         identity[0] = Paragraph(
             f'{escape(name)}  <font name="{normal}" size="10" color="{MUTED.hexval()}">Badge no. {number_label}</font>',
@@ -341,7 +343,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
     same_shift = (rating or {}).get("same_shift")
     score = (rating or {}).get("score")
     paired = type(eligible) is int and type(same_shift) is int and 0 <= same_shift <= eligible
-    if not returns_only and tools_covered and paired and eligible >= 5 and score is not None and 1 <= score <= 5:
+    if not compact_list and tools_covered and paired and eligible >= 5 and score is not None and 1 <= score <= 5:
         label = "CREW SAME-SHIFT RETURN RATING" if company_report else "SAME-SHIFT RETURN RATING"
         badge = ReturnStars(score, label, f"{number(score)} / 5", bold)
         banner = Table([[identity, badge]], colWidths=[CONTENT - 155, 155], splitInRow=1, hAlign="LEFT")
@@ -400,14 +402,16 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
         if group_label:
             data.insert(0, [para(group_label, 11, bold, white)] + [""] * (len(headers) - 1))
         header = 1 if group_label else 0
+        vertical_padding = 3 if compact_list else 5
+        side_padding = 5 if compact_list else 7
         grid = LongTable(data, colWidths=widths, repeatRows=header + 1, splitInRow=1, hAlign="LEFT")
         grid.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, header), SLATE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("ROWBACKGROUNDS", (0, header + 1), (-1, -1), [white, PALE]),
             ("LINEBELOW", (0, header), (-1, header), 1.6, ORANGE),
             ("LINEBELOW", (0, 1), (-1, -1), .35, RULE),
-            ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-            ("LEFTPADDING", (0, 0), (-1, -1), 7), ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), vertical_padding), ("BOTTOMPADDING", (0, 0), (-1, -1), vertical_padding),
+            ("LEFTPADDING", (0, 0), (-1, -1), side_padding), ("RIGHTPADDING", (0, 0), (-1, -1), side_padding),
         ]))
         if group_label:
             grid.setStyle(TableStyle([("SPAN", (0, 0), (-1, 0))]))
@@ -428,11 +432,15 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
 
     def issue_cell(asset, issued):
         if _earlier_issue(asset, window):
-            label = "Earlier issue · confirm still out" if window[2] else "Earlier issue"
+            label = "Earlier issue · confirm still out" if window[2] and not compact_list else "Earlier issue"
             return [para(issued, 8.8), para(label, 8, bold, ORANGE_INK)]
         return issued
 
     def holder_tables(groups):
+        # One continuous table leaves room for the equipment itself. Repeat
+        # each holder on their rows so a detached continuation page is usable.
+        multiple_holders = compact_list and company_report and len(groups) > 1
+        combined_rows = []
         for group in groups:
             holder = group["holder"] or "Individual holder unconfirmed"
             rows = []
@@ -442,14 +450,28 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
                 issued = (when(day) + " · " + (clock or "Time not recorded")) if day else "Issue date unavailable"
                 rows.append((asset["name"], asset_reference(asset, "Asset ID unavailable"), issue_cell(asset, issued),
                              asset.get("hire_age_label") or "Age unavailable"))
-            flow.append(Spacer(1, 8))
-            label = holder + f"  ·  {len(rows)} " + ("asset" if len(rows) == 1 else "assets")
-            if group.get("holder") and group.get("shift_evidence"):
-                label += "  ·  " + worker_shift_label(group["shift_evidence"])
+            quantity = f"{len(rows)} " + ("asset" if len(rows) == 1 else "assets")
+            label = holder + "  ·  " + quantity
+            shift = worker_shift_label(group.get("shift_evidence")) if group.get("holder") else ""
+            if multiple_holders:
+                for i, row in enumerate(rows):
+                    worker_cell = [para(holder, 8.8, bold)]
+                    if i == 0:
+                        worker_cell.append(para(quantity + (" · " + shift if shift else ""), 7.6, colour=MUTED))
+                    combined_rows.append((worker_cell, *row))
+                continue
+            if shift:
+                label += "  ·  " + shift
+            if compact_list and not company_report:
+                label = shift if shift and not report.get("shift_evidence") else None
+            flow.append(Spacer(1, 4 if compact_list else 8))
             table(("Equipment", "Asset number", "Issued (AEST)", "Time on hire"),
                   rows, (.36, .23, .25, .16), group_label=label)
+        if combined_rows:
+            table(("Worker", "Equipment", "Asset number", "Issued (AEST)", "Time on hire"),
+                  combined_rows, (.18, .295, .185, .205, .135))
 
-    if returns_only or holdings_only:
+    if compact_list:
         flow.extend(final_notes)
         groups = report["return_groups"]
         total = sum(len(group["items"]) for group in groups)
@@ -462,7 +484,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
             holder_tables(groups)
         else:
             heading("Return balance")
-            flow.append(para("No equipment is listed against this company at the dated stock snapshot."
+            flow.append(para(f"No equipment is listed against this {'company' if company_report else 'worker'} at the dated stock snapshot."
                              if rental_asat else "The current balance needs a dated rental stock export."))
         flow.append(para("For a correction, give the asset number and snapshot time to the tool store.",
                          colour=MUTED, spaceBefore=10))
