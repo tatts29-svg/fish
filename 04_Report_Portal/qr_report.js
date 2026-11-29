@@ -1284,8 +1284,11 @@
         pendingRevision="";updateBar.hidden=true;failures=0;return;
       }
       pendingRevision=state.revision;
-      updateBar.hidden=false;
-      if (blocked() || (!explicit && !safeToReplace())) return;
+      if (blocked() || (!explicit && !safeToReplace())) {
+        updateBar.hidden=false;
+        return;
+      }
+      updateBar.hidden=true;
       const [path,options]=endpoint(false);
       const response=await fetch(path,{...options,signal:controller.signal});
       const data=await json(response);
@@ -1298,12 +1301,17 @@
         endLookup("The selected report has changed. Open it again to continue.");return;
       }
       failures=0;
-      if (!blocked() && (explicit || safeToReplace())) applyUpdate(data,response,explicit);
+      if (blocked() || (!explicit && !safeToReplace())) {
+        updateBar.hidden=false;
+      } else {
+        applyUpdate(data,response,explicit);
+      }
     } catch(err) {
       if (mine!==transaction || err.name==="AbortError") return;
       if ([401,403,404,412].includes(err.status)) {
         endLookup("The selected report is no longer available in this session. Please open it again.");return;
       }
+      if (pendingRevision) updateBar.hidden=false;
       failures=Math.min(failures+1,2);
       if (explicit) status("The update is temporarily unavailable. Your current report is still open.",true);
     } finally {

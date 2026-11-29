@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from test_swms import PortalHTTPCase
 import qr_access
 import qr_reports
+import report_delivery
 import qr_roster
 import server
 
@@ -131,6 +132,30 @@ class QrViews(PortalHTTPCase):
         status, _, data = self.request("GET", url, headers={"Cookie":company, **expected})
         self.assertEqual(status, 412)
         self.assertNotIn(b"A Ltd",data)
+
+    def test_large_scoped_payload_negotiates_browser_and_fallback_encodings(self):
+        cookie = self.activate("company")
+        path = "/qr/company/report?company=public-id"
+        report = {"name":"Example", "hires":[], "asat":"", "history":["Private example"]*400}
+        with patch.object(qr_reports, "company", return_value=report):
+            def read(accept):
+                return self.request("GET", path, headers={"Cookie": cookie, "Accept-Encoding": accept})
+            _, headers, raw = read("identity")
+            self.assertNotIn("Content-Encoding", headers)
+            for accept in ("gzip", "br;q=0,gzip", "br;q=.5,gzip;q=1"):
+                status, headers, content = read(accept)
+                self.assertEqual((status, headers.get("Content-Encoding")), (200,"gzip"))
+                self.assertEqual(gzip.decompress(content), raw)
+            if report_delivery.brotli is not None:
+                status, headers, content = read("gzip, deflate, br, zstd")
+                self.assertEqual((status, headers.get("Content-Encoding")), (200, "br"))
+                self.assertEqual(headers["Cache-Control"],"no-store")
+                self.assertIn("Accept-Encoding",headers["Vary"])
+                self.assertEqual(report_delivery.brotli.decompress(content), raw)
+            with patch.object(report_delivery,"brotli",None):
+                self.assertEqual(gzip.decompress(read("br,gzip")[2]), raw)
+                self.assertEqual(read("br")[2], raw)
+            self.assertEqual(self.request("GET",path,headers={"Accept-Encoding":"br,gzip"})[0],403)
 
     def test_worker_lookup_during_failed_multi_file_publish_reads_rolled_back_selection(self):
         import rebuild

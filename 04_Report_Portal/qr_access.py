@@ -19,7 +19,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 
 from mobile_brand import ICON_LINKS
-from report_delivery import accepts_gzip, publication_revision
+from report_delivery import accepts_gzip, encode_report_json, publication_revision
 from publication_lock import published_files
 from qr_brand import ACCESS_SURFACE_CSS, PORTAL_MASTHEAD_CSS, portal_masthead, public_mmg_logo
 import qr_product_art
@@ -240,9 +240,9 @@ def serve(request, data_dir, job_dir):
             body = json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
             if code == 200 and len(body) >= 4096:
                 headers = [*headers, ("Vary", "Accept-Encoding")]
-                if accepts_gzip(request.headers.get("Accept-Encoding", "")):
-                    body = gzip.compress(body, compresslevel=3, mtime=0)
-                    headers.append(("Content-Encoding", "gzip"))
+                coding, body = encode_report_json(body, request.headers.get("Accept-Encoding", ""))
+                if coding:
+                    headers.append(("Content-Encoding", coding))
         return request._send(code, body, content_type, headers=headers)
 
     def error(code, message):

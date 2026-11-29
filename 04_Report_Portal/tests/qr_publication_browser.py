@@ -24,6 +24,8 @@ def check(browser, fixture, scope, preview):
     page = context.new_page()
     page.clock.install()
     errors = []
+    hold = []
+    delayed = False
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     def route(r):
@@ -53,8 +55,12 @@ def check(browser, fixture, scope, preview):
             if state["reject"]:
                 return r.fulfill(status=412,json={"error":"Selection changed"})
             state["requests"] += 1
-            return r.fulfill(json={**report,"asat":f"2026-11-28T09:{state['version']:02}"},
-                             headers={"X-QR-Subject":"signed-subject","X-QR-Publication":str(state["version"])})
+            response = dict(json={**report,"asat":f"2026-11-28T09:{state['version']:02}"},
+                            headers={"X-QR-Subject":"signed-subject","X-QR-Publication":str(state["version"])})
+            if delayed:
+                hold.append((r, response))
+                return
+            return r.fulfill(**response)
         if leaf.endswith((".js",".css")) and (APP/leaf).exists():
             return r.fulfill(path=APP/leaf)
         return r.fulfill(status=404)
@@ -100,8 +106,17 @@ def check(browser, fixture, scope, preview):
     assert state["pdfs"] == 2
     page.locator("#close-dialog").click()
     # At the report header the new publication can appear automatically.
-    page.locator("#report-heading").evaluate("h=>{h.focus();scrollTo(0,0)}")
-    publish()
+    page.locator("#report-heading").evaluate("h=>{h.blur();document.activeElement.blur();scrollTo(0,0)}")
+    delayed = True
+    with page.expect_request(lambda req: urlsplit(req.url).path == f"/qr/{scope}/report"):
+        publish()
+    page.wait_for_timeout(100)
+    assert len(hold) == 1
+    expect(page.locator("#report-update")).to_be_hidden()
+    assert_version(2)
+    r, response = hold.pop()
+    delayed = False
+    r.fulfill(**response)
     assert_version(3)
 
     if not personal:

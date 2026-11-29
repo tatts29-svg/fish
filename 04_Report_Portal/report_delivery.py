@@ -127,14 +127,8 @@ class WebReport:
         self._encodings = {}
 
     def wire_body(self, header):
-        weights = _coding_weights(header)
-        gzip_weight = weights.get("gzip", weights.get("*", 0))
-        br_weight = weights.get("br", 0) if brotli is not None else 0
-        if br_weight > 0 and br_weight >= gzip_weight:
-            coding = "br"
-        elif gzip_weight > 0:
-            coding = "gzip"
-        else:
+        coding = preferred_encoding(header)
+        if coding is None:
             return None, self.html
         # QR reports need only the pictures. Compression runs once per negotiated
         # encoding and published report, even when several staff arrive together.
@@ -196,6 +190,26 @@ def _coding_weights(header):
         except ValueError:
             continue
     return weights
+
+
+def preferred_encoding(header):
+    weights = _coding_weights(header)
+    gzip_weight = weights.get("gzip", weights.get("*", 0))
+    br_weight = weights.get("br", 0) if brotli is not None else 0
+    if br_weight > 0 and br_weight >= gzip_weight:
+        return "br"
+    if gzip_weight > 0:
+        return "gzip"
+    return None
+
+
+def encode_report_json(body, accept_encoding):
+    coding = preferred_encoding(accept_encoding)
+    if coding == "br":
+        return coding, brotli.compress(body, quality=5)
+    if coding == "gzip":
+        return coding, gzip.compress(body, compresslevel=7, mtime=0)
+    return None, body
 
 
 def accepts_gzip(header):
