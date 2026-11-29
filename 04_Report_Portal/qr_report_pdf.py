@@ -280,6 +280,11 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     ret = report.get("returns") or {}
     rating = report.get("return_rating") if company_report else ret
     identity = [para(name, 23, bold, spaceAfter=3)]
+    if not company_report and not holdings_only and report.get("assigned_number"):
+        number_label = escape(report["assigned_number"]).replace(" ", "&#160;")
+        identity[0] = Paragraph(
+            f'{escape(name)}  <font name="{normal}" size="10" color="{MUTED.hexval()}">Badge no. {number_label}</font>',
+            identity[0].style)
     if not company_report and report.get("company"):
         identity.append(para(report["company"], 10, colour=MUTED))
     if not company_report and report.get("shift_evidence"):

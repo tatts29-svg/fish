@@ -115,6 +115,13 @@ class ScopedPdfTests(unittest.TestCase):
         self.assertIn(b"28 Nov 2026 05:39 AEST", pdf)
         self.assertNotIn(b"ITEM-0000", pdf)
 
+    def test_assigned_number_is_printed_only_on_the_full_personal_report(self):
+        r = {**projection(0), "kind": "person", "assigned_number": "00123-0456",
+             "consumable_summary": {}, "consumables": [], "activity": [], "history": []}
+        self.assertIn(b"Badge no. 00123-0456", self.output(r))
+        for restricted in (dict(r, kind="company"), dict(r, holdings_only=True, return_groups=[])):
+            self.assertNotIn(b"00123-0456", self.output(restricted))
+
     def test_final_shift_deadline_in_worker_crew_and_return_list_documents(self):
         policy = dict(day_shift_date="2026-11-30", night_shift_date="2026-11-30",
                       night_finish_date="2026-12-01", day_store_finish="18:00", night_store_finish="06:00",

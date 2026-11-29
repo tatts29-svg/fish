@@ -1,0 +1,81 @@
+import json
+from unittest.mock import patch
+
+import test_qr_reports
+from test_swms import PortalHTTPCase
+from report_delivery import publication_revision
+
+
+class StaffWorkerNumbers(PortalHTTPCase):
+    endpoint = '/staff/onhire/worker-numbers'
+
+    def setUp(self):
+        super().setUp()
+        self.sample = test_qr_reports.ScopedReports()
+        self.sample.setUp()
+        self.addCleanup(self.sample.doCleanups)
+        self.sample.dir = self.root
+        self.sample.person['barcode'] = '003'
+        self.sample.save()
+        (self.root / 'report.html').write_text('<html><head></head><body></body></html>')
+
+    def numbers(self, role='store'):
+        status, headers, body = self.request('GET', self.endpoint, role)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers['Cache-Control'], 'no-store')
+        payload = json.loads(body)
+        self.assertEqual(payload['revision'], publication_revision(self.root))
+        return payload['workers']
+
+    def test_staff_see_exact_number_only_for_unique_current_holder(self):
+        self.assertEqual(self.request('GET', self.endpoint)[0], 401)
+        self.assertEqual(self.request('GET', self.endpoint, 'client')[0], 403)
+        self.assertEqual(self.request('GET', self.endpoint, 'testmanager')[0], 200)
+        original = self.sample.person
+        other = dict(original, name='Absent Worker', hirer='Absent Worker', person_id='other', barcode='S-004')
+        self.sample.roster['people'].append(other)
+        self.sample.save()
+        self.assertEqual(self.numbers(), [{'company':'A Ltd', 'worker':'Alex Smith', 'number':'003', 'person_record':False}])
+        for role in ('client','store','testmanager'):
+            body = self.request('GET', '/', role)[2]
+            self.assertIn(b'staff/onhire/worker-numbers', body)
+            self.assertNotIn(b'"003"', body)
+            self.assertNotIn(b'>003<', body)
+        self.sample.roster['disabled_pairs'] = [['alex smith', 'a ltd']]
+        self.sample.save()
+        self.assertEqual(self.numbers(), [])
+        self.sample.roster['disabled_pairs'] = []
+        self.sample.roster['blocked_barcodes'] = ['003']
+        self.sample.save()
+        self.assertEqual(self.numbers(), [])
+        self.sample.roster['blocked_barcodes'] = []
+        other['barcode'] = '003'
+        self.sample.save()
+        self.assertEqual(self.numbers(), [])
+
+    def test_manager_also_sees_verified_people_with_only_recorded_activity(self):
+        person = dict(self.sample.person, hirer='Prior Holder', name='Prior Holder', person_id='stable-P', barcode='090')
+        absent = dict(person, hirer='Absent', name='Absent', person_id='stable-N', barcode='099')
+        self.sample.roster['people'].extend([person, absent])
+        fact = dict(self.sample.a, hirer='Prior Holder')
+        self.sample.facts['workers'].append(fact)
+        self.sample.facts['draws'].append(dict(self.sample.facts['draws'][0], **fact))
+        self.sample.save()
+        self.assertEqual([r['number'] for r in self.numbers()], ['003'])
+        self.assertEqual({(r['number'], r['person_record']) for r in self.numbers('testmanager')},
+                         {('003', False), ('090', True)})
+
+    def test_confirmed_alias_and_conflicting_register_evidence(self):
+        self.sample.person['barcodes'] = ['21993-100001']
+        self.sample.save()
+        with patch('worker_register.holder_claims', return_value={('', '21993-100001', True)}):
+            self.assertEqual(self.numbers()[0]['number'], '21993-100001')
+        with patch('worker_register.holder_claims', return_value={('profile-1','003',True),('profile-2','003',True)}):
+            self.assertEqual(self.numbers(), [])
+        with patch('worker_register.holder_claims', return_value={('', 'retired', True)}):
+            self.assertEqual(self.numbers(), [])
+
+    def test_display_collisions_do_not_leak_one_holders_number(self):
+        self.sample.facts['hires'].append(dict(self.sample.facts['hires'][0], hirer='Alex-Smith', item='A-2'))
+        self.sample.save()
+        self.assertEqual(self.numbers(), [])

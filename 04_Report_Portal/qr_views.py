@@ -54,6 +54,9 @@ def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
     balance = '''<div class="direction-primary">
 <strong id="hero-count" class="direction-count"></strong><span id="hero-label" class="direction-note"></span></div>'''
     audience = "worker" if personal else "company"
+    heading = '<h1 id="report-heading" tabindex="-1"></h1>'
+    if personal:
+        heading = f'<div class="worker-identity">{heading}<span id="assigned-number" hidden></span></div>'
     preview_layout = f' class="qr-story-preview" data-story-scope="{audience}"' if story_preview else ""
     preview_assets = ('<link rel="stylesheet" href="qr_story_preview.css">'
                       '<script defer src="qr_story_playback.js"></script>'
@@ -90,7 +93,7 @@ def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
 <div id="report-update" class="screen-only" hidden role="status">Updated figures are available. <button id="apply-report-update" type="button">Update report</button></div>
 <article id="report" hidden><header class="ch report-head"><div class="hero-copy">
 <p class="eyebrow">{'Your time at MMG Dugald River' if personal else 'Company record · MMG Dugald River'}</p>
-<div class="report-identity-row"><h1 id="report-heading" tabindex="-1"></h1><a id="name-rating" class="name-rating" href="#return-rating"></a><span id="person-shift"></span></div>
+<div class="report-identity-row">{heading}<a id="name-rating" class="name-rating" href="#return-rating"></a><span id="person-shift"></span></div>
 {balance}<p class="lede" id="report-subtitle"></p></div>
 </header>
 <div class="report-tools direction-tools"><nav class="actions" aria-label="Report actions">

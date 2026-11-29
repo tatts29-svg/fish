@@ -7,6 +7,7 @@ import os
 import re
 from datetime import datetime
 from functools import cached_property
+from pathlib import Path
 from html import escape
 from threading import Lock
 
@@ -21,6 +22,13 @@ from stocktake_store import QUEENSLAND, report_version
 from portal_design import upgrade_saved_dashboard
 from mobile_brand import web_report_html
 from qr_brand import PORTAL_MASTHEAD_CSS, portal_masthead, public_mmg_logo
+
+# This web-only enhancement contains presentation code. The signed-in staff
+# request retrieves the current authorised values separately from cached HTML.
+_WORKER_LABELS = (b'<style>.staff-badge-number{display:inline-block;margin-inline-start:.35em;'
+                  b'font:600 .78rem/1.4 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;'
+                  b'color:var(--mu);overflow-wrap:anywhere}</style><script>'
+                  + Path(__file__).with_name('staff_worker_labels.js').read_bytes() + b'</script>')
 
 # Only replace quoted image literals. Embedded typefaces, CSS and inline SVG stay intact.
 _IMAGE = re.compile(rb'"data:image/(webp|jpeg|png);base64,([A-Za-z0-9+/]+=*)"')
@@ -176,6 +184,7 @@ class ReportCache:
                             html = _report_masthead(web_report_html(upgrade_saved_dashboard(html)), logo, receipt)
                             meta = f'<meta name="mmg-report-version" content="{report_version(stat)}">'.encode()
                             html = html.replace(b"</head>", meta + b'<meta name="mmg-onhire-exports" content="enabled"></head>', 1)
+                            html = html.replace(b"</body>", _WORKER_LABELS + b"</body>", 1)
                         self.report = WebReport(html)
                         self.version = version
                     return self.report

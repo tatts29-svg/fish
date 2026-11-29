@@ -803,6 +803,21 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/upload/status":
                 return self._send(200, json.dumps(_status(role)).encode(), "application/json")
             return self._send(200, _upload_page(role), "text/html; charset=utf-8")
+        if path == "/staff/onhire/worker-numbers" and is_mmg(JOB_DIR):
+            role = self._role(cookie=True)
+            if not role:
+                return
+            if role not in ("manager", "store"):
+                return self._send(403, b"Staff sign-in required.", "text/plain")
+            from qr_staff_returns import staff_number_rows
+            try:
+                with published_files(DATA_DIR):
+                    rows = staff_number_rows(DATA_DIR, include_activity=role == "manager")
+                    revision = publication_revision(DATA_DIR)
+            except (OSError, ValueError):
+                return self._send(503, b"Worker numbers are temporarily unavailable.", "text/plain")
+            payload = {"revision": revision, "workers": rows}
+            return self._send(200, json.dumps(payload).encode(), "application/json")
         if path == "/report-revision" and is_mmg(JOB_DIR):
             if not self._role(read_cookie=True):
                 return

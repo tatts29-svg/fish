@@ -1047,6 +1047,10 @@
     window.QRItemQuery?.reset();
     window.QRHandover?.closePhoto?.();
     $("report-heading").textContent="";
+    if (personal) {
+      $("assigned-number").textContent = "";
+      $("assigned-number").hidden = true;
+    }
     $("name-rating").replaceChildren();
     $("story-drawer").open=false;
     $("story-body").replaceChildren();
@@ -1060,6 +1064,10 @@
     const body=$("story-body");
     const chapter=(r.story||[]).find(c=>c.current);
     $("report-heading").textContent=r.name;
+    if (personal && r.assigned_number) {
+      $("assigned-number").textContent = "Badge no. " + r.assigned_number;
+      $("assigned-number").hidden = false;
+    }
     if(personal) $("person-shift").append(shiftBadge(r.shift_evidence,r.name));
     const who=personal && r.company ? r.company+" · " : "";
     $("report-subtitle").textContent=who+rentalSnapshot(r);

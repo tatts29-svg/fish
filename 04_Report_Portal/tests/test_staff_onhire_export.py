@@ -1,6 +1,8 @@
+import io
 import json
 from unittest.mock import patch
 
+from pypdf import PdfReader
 from reportlab import rl_config
 import test_qr_reports
 
@@ -60,7 +62,11 @@ class StaffOnhireExport(PortalHTTPCase):
             self.assertIn(b'A-1', response[2])
             self.assertNotIn(b'B-CONFIDENTIAL', response[2])
             self.assertNotIn(b'B-CONSUMABLE', response[2])
-            self.assertNotIn(b'00-aA', response[2])
+        def extracted(response):
+            return ' '.join(page.extract_text() for page in PdfReader(io.BytesIO(response[2])).pages)
+
+        self.assertIn('00-aA', extracted(person))
+        self.assertNotIn('00-aA', extracted(company))
         self.assertIn(b'OTHER-PRIVATE', company[2])
         self.assertNotIn(b'OTHER-PRIVATE', person[2])
 

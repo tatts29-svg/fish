@@ -4,10 +4,100 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from qr_identity import IdentityIndex, _badges
-from qr_reports import _archives, _directory, _json, linked_history
+from qr_identity import IdentityIndex, _badges, _key as identity_key
+from qr_reports import (_archives, _directory, _facts, _identity, _json, _named_profile, _pairs,
+                        _record_profiles, linked_history)
 from rental_return_patterns import period_summary
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
+
+
+def primary_number(data_dir, person, eligible_pairs):
+    """The printed badge of one verified subject, preserving leading zeroes and punctuation."""
+    from worker_register import holder_claims
+
+    roster = _json(Path(data_dir) / 'qr-identities.json')
+    if roster.get('schedule') != MMG_SCHEDULE:
+        return None
+    keys = {identity_key(pair) for pair in _pairs(person) | set(eligible_pairs)}
+    if keys & {identity_key(pair) for pair in roster.get('disabled_pairs', [])}:
+        return None
+    try:
+        claims = holder_claims(data_dir, keys)
+    except (OSError, ValueError):
+        # The optional badge label must not prevent a worker reading their gear list.
+        return None
+    ids = {native for native, _, _ in claims if native}
+    if person.get('hirer_id'):
+        ids.add(person['hirer_id'])
+    if len(ids) > 1 or (len(claims) > 1 and any(not native for native, _, _ in claims)):
+        return None
+    printed = {number for _, number, assigned in claims if assigned and number}
+    if len(printed) > 1:
+        return None
+    number = next(iter(printed), person.get('barcode'))
+    if not isinstance(number, str) or not number.strip() or not number.isprintable():
+        return None
+    # A superseded number in an older register must never override a correction
+    # or claim another worker's badge. Only the currently bound subject may use it.
+    identity = _identity(data_dir, number)
+    return number if identity and identity[0] == person else None
+
+
+def worker_numbers(data_dir, *, company=None, worker=None, include_activity=False):
+    """Assigned numbers for verified holders, optionally including this shutdown’s recorded activity."""
+    from build_onhire_workbook import person_name
+
+    current = _facts(data_dir)
+    try:
+        roster = _json(Path(data_dir) / 'qr-identities.json')
+    except FileNotFoundError:
+        return {}
+    people = roster.get('people')
+    if (roster.get('schedule') != current['schedule'] or not isinstance(people, list)
+            or any(not isinstance(p, dict) for p in people)):
+        return {}
+    holdings = defaultdict(set)
+    unresolved = set()
+    profiles = _record_profiles(current)
+    sources = ('hires', 'movements', 'draws') if include_activity else ('hires',)
+    for source in sources:
+        for row in current[source]:
+            key = row['company'], person_name(row['hirer'])
+            if (company is None or key[0] == company) and (worker is None or key[1] == worker):
+                holdings[key].add((row['hirer'], row['employer']))
+                if _named_profile(row, profiles) is None:
+                    unresolved.add(key)
+    if not holdings:
+        return {}
+    index = IdentityIndex(current, people)
+    pair_owners = defaultdict(set)
+    for i, person in enumerate(people):
+        for pair in index.match(person) or ():
+            pair_owners[pair].add(i)
+    result = {}
+    for key, pairs in holdings.items():
+        owners = {i for pair in pairs for i in pair_owners[pair]}
+        if key in unresolved or len(owners) != 1 or any(not pair_owners[pair] for pair in pairs):
+            continue
+        person = people[owners.pop()]
+        number = primary_number(data_dir, person, pairs)
+        if number is not None:
+            result[key] = number
+    return result
+
+
+def staff_number_rows(data_dir, *, include_activity):
+    from build_onhire_workbook import person_name
+
+    numbers = worker_numbers(data_dir, include_activity=include_activity)
+    # The legacy People tab groups on the name alone. Omit its label where
+    # several employers share that name, even if only one has a known badge.
+    employers = defaultdict(set)
+    for row in _facts(data_dir).get('workers', ()):
+        employers[person_name(row['hirer']).casefold()].add(identity_key((row['hirer'], row['employer']))[1])
+    return [dict(company=company, worker=worker, number=number,
+                 person_record=len(employers[worker.casefold()]) == 1)
+            for (company, worker), number in numbers.items()]
 
 
 def historical_projection(data_dir, current, holders):

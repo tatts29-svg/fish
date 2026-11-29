@@ -115,7 +115,8 @@ class ScopedReports(unittest.TestCase):
         self.assertEqual(worker['hire_count'], 1)
         self.assertEqual(worker['returns']['issues'], 5)
         self.assertEqual(worker['company'], 'A Ltd')
-        for secret in ('B-CONFIDENTIAL','B-MOVEMENT','B-CONSUMABLE','OTHER-PRIVATE','00-aA','stable-A'):
+        self.assertEqual(worker['assigned_number'], self.person['barcode'])
+        for secret in ('B-CONFIDENTIAL','B-MOVEMENT','B-CONSUMABLE','OTHER-PRIVATE','stable-A'):
             self.assertNotIn(secret, json.dumps(worker))
         self.facts['hires'].append(dict(self.a, item='A-2', name='Drill', date='2026-11-26', time='07:00'))
         self.save()
@@ -334,7 +335,8 @@ class ScopedReports(unittest.TestCase):
 
     def test_exact_person_only_and_score_discloses_denominator(self):
         a=qr.personal(self.dir,'00-aA'); raw=json.dumps(a)
-        for secret in ('B-CONFIDENTIAL','B-MOVEMENT','B-CONSUMABLE','OTHER-PRIVATE','Other Worker','00-aA','stable-A'):
+        self.assertEqual(a['assigned_number'], '00-aA')
+        for secret in ('B-CONFIDENTIAL','B-MOVEMENT','B-CONSUMABLE','OTHER-PRIVATE','Other Worker','stable-A'):
             self.assertNotIn(secret,raw)
         self.assertEqual(a['hire_count'],1)
         self.assertEqual((a['returns']['eligible'],a['returns']['same_day'],a['returns']['score']),(5,4,4.0))
@@ -346,6 +348,28 @@ class ScopedReports(unittest.TestCase):
         self.assertEqual(a['history'],[])
         for bad in ('00-AA','00-aA ','aA',' B LTD','Alex Smith','A-1',12,None):
             self.assertIsNone(qr.personal(self.dir,bad))
+
+    def test_alias_opens_own_printed_number_only(self):
+        self.person.update(barcode='00123-0456', barcodes=['alias-for-scan'])
+        self.roster['people'].append(dict(self.person, name='Other Worker', hirer='Other Worker',
+                                          barcode='private-other-badge', barcodes=[], person_id='other'))
+        self.save()
+        for entry in (self.person['barcode'], 'alias-for-scan'):
+            worker = qr.personal(self.dir, entry)
+            self.assertEqual(worker['assigned_number'], '00123-0456')
+            self.assertNotIn('private-other-badge', json.dumps(worker))
+            self.assertNotIn('alias-for-scan', json.dumps(worker))
+        directory = qr.companies(self.dir)
+        company = qr.company(self.dir, directory['companies'][0]['id'])
+        for forbidden in ('00123-0456', 'alias-for-scan', 'private-other-badge', 'assigned_number'):
+            self.assertNotIn(forbidden, json.dumps([directory, company]))
+
+    def test_existing_personal_gear_remains_available_if_register_is_unreadable(self):
+        from worker_register import FILE
+        (self.dir / FILE).write_bytes(b'incomplete workbook')
+        report = qr.personal(self.dir, self.person['barcode'])
+        self.assertEqual(report['hire_count'], 1)
+        self.assertNotIn('assigned_number', report)
 
     def test_open_short_and_impossible_records_do_not_create_a_return_score(self):
         records=self.facts['movements']; records[0]['end']='';records[1]['end']='2026-11-20';records[2]['start']='2026-11-20'

@@ -113,9 +113,16 @@ def exercise(browser, scope, fixture):
         choose()
         page.locator("#lookup-form button[type=submit]").click()
         expect(page.locator("#report-heading")).to_have_text(report["name"])
+        if scope == "personal":
+            expect(page.locator("#assigned-number")).to_have_text("Badge no. " + badge)
+        else:
+            assert not page.locator("#assigned-number").count()
     def cleansed():
         expect(page.locator("#report")).to_be_hidden()
         expect(field).to_have_value("")
+        if scope == "personal":
+            expect(page.locator("#assigned-number")).to_be_hidden()
+            expect(page.locator("#assigned-number")).to_be_empty()
         for selector in ("#report-heading","#hero-count","#story-body","#report-body","#section-nav","#report-subtitle","#send-status","#name-rating","#direction-instrument","#direction-strap","#person-shift","#worker-shift-evidence"):
             assert not page.locator(selector).inner_html(), selector
         assert not page.locator("dialog[open]").count() and not urlsplit(page.url).fragment

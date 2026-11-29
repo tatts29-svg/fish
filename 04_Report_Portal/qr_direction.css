@@ -1,4 +1,22 @@
 /* Dated, scoped report header and handover instruments. */
+.worker-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .65rem;
+  min-width: 0;
+  max-width: 100%;
+}
+#assigned-number {
+  max-width: 100%;
+  font-size: .85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  color: var(--on-2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 @media screen {
   .report-head:has(.direction-summary) {
     display: grid;
@@ -396,6 +414,7 @@
   .direction-rising,.direction-pop,.direction-pill-bubble { display:none!important; }
 }
 @media print {
+  #assigned-number {color:inherit;font-size:9pt}
   .direction-instrument,.direction-pill {display:none!important}
   .report-identity-row {display:flex;align-items:center;flex-wrap:wrap;gap:2mm 5mm}
   .name-rating {display:inline-flex;flex-direction:column;align-items:flex-start;color:var(--ink-2);text-decoration:none;font-size:7pt}

@@ -754,6 +754,10 @@ def personal(data_dir, exact_barcode, *, bind_subject=None):
     if records is None:
         return None
     result = _personal_report(data_dir, data, who, registry, records, pairs)
+    from qr_staff_returns import primary_number
+    assigned_number = primary_number(data_dir, who, pairs)
+    if assigned_number:
+        result['assigned_number'] = assigned_number
     if bind_subject:
         native_ids = sorted({str(row['hirer_id']) for row in data.get('workers', [])
                              if (row['hirer'], row['employer']) in pairs and row.get('hirer_id')})
@@ -878,4 +882,8 @@ def staff_onhire(data_dir, selection, *, holdings_only=False):
     employers = {e for _, e in pairs}
     result = _personal_report(data_dir, data, who, registry, records, pairs, employers)
     result.update(name=worker, company=name)
+    from qr_staff_returns import worker_numbers
+    number = worker_numbers(data_dir, company=name, worker=worker).get((name, worker))
+    if number:
+        result['assigned_number'] = number
     return result
