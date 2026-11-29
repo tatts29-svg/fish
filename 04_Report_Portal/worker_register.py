@@ -1,5 +1,7 @@
 """Private manager download of the MMG worker register, independent of badge access."""
 import contextlib
+from collections import defaultdict
+from functools import lru_cache
 import datetime as dt
 import io
 import hashlib
@@ -12,6 +14,7 @@ from xml.etree import ElementTree as ET
 import zipfile
 
 from qr_roster import _open, _headers, _field
+from qr_identity import _key as identity_key
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
 
 FILE = 'manager-worker-register.xlsx'
@@ -40,7 +43,7 @@ def _reject_active_content(body):
                 raise ValueError('The register must contain values only. Remove workbook formulas.')
 
 
-def _validate(body):
+def _validate(body, *, profiles=None):
     try:
         with contextlib.closing(_open(body)) as book:
             _reject_active_content(body)
@@ -80,6 +83,11 @@ def _validate(body):
                 badge = row[fields['assigned barcode']]
                 if badge.value is not None and badge.data_type not in ('s', 'inlineStr'):
                     raise ValueError('Store assigned barcodes as text to preserve their printed digits.')
+                if profiles is not None:
+                    key = identity_key((_field(row[fields['worker']]), _field(row[fields['company']])))
+                    native = _field(row[fields['siteiq profile id']]) if 'siteiq profile id' in fields else ''
+                    assigned = 'status' in fields and _field(row[fields['status']]).casefold() == 'assigned'
+                    profiles[key].add((native, _field(badge), assigned))
                 count += 1
             if not count:
                 raise ValueError('The Worker register contains no worker rows.')
@@ -88,6 +96,24 @@ def _validate(body):
         raise
     except Exception as exc:
         raise ValueError('Choose a readable, plain Excel worker register.') from exc
+
+
+@lru_cache(maxsize=4)
+def _profiles(path, revision):
+    index = defaultdict(set)
+    _validate(path.read_bytes(), profiles=index)
+    return index
+
+
+def holder_claims(data_dir, pairs):
+    """Read only the selected holder's claims from the installed, project-validated register."""
+    path = Path(data_dir) / FILE
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return set()
+    cached = _profiles(path, (stat.st_ino, stat.st_mtime_ns, stat.st_size))
+    return {claim for key in pairs for claim in cached.get(key, ())}
 
 
 def updated(data_dir):

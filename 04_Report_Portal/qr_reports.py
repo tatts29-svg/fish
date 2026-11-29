@@ -16,7 +16,7 @@ from mmg_asset_barcodes import is_mmg
 from onhire_record import AGE_FIELDS, age_fields, display_name_order, unconfirmed_name
 
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
-from qr_identity import matched_pairs
+from qr_identity import matched_pairs, _key as identity_key
 from qr_store_activity import summarise as summarise_store_activity
 from worker_shifts import last_issue_evidence
 
@@ -807,22 +807,37 @@ def staff_onhire(data_dir, selection):
     registry = roster.get('people', []) if roster.get('schedule') == data['schedule'] else []
     candidates = [p for p in registry if any(_normal_holder({'hirer': n, 'employer': e}) in held_names
                                              for n, e in _pairs(p))]
-    if len(candidates) > 1:
+    from worker_register import holder_claims
+    keys = {identity_key(pair) for pair in held_pairs}
+    disabled = {identity_key(pair) for pair in roster.get('disabled_pairs', [])} if roster.get('schedule') == data['schedule'] else set()
+    claims = holder_claims(data_dir, keys)
+    registered_ids = {native for native, _, _ in claims if native}
+    if native_id and registered_ids and native_id not in registered_ids:
+        raise AmbiguousOnHireHolder(f"The SiteIQ profile does not match the worker register. Open the {name} company report for the current gear list.")
+    distinct_profiles = len(claims) > 1 and (len(registered_ids) != 1 or any(not native for native, _, _ in claims))
+    requires_native = bool(claims) and not candidates and not any(assigned for _, _, assigned in claims)
+    if distinct_profiles or len(candidates) > 1 or keys & disabled or requires_native:
+        # Conflicting badge records can be absent from the active directory.
+        # Only an explicit native ID on every held item can separate their work.
+        if requires_native and not distinct_profiles and (not native_id or native_id not in registered_ids):
+            raise AmbiguousOnHireHolder(f"The current gear could not be linked to a verified SiteIQ profile. Open the {name} company report for the current gear list.")
         if not native_id:
             raise AmbiguousOnHireHolder(ambiguous)
-        # The exact SiteIQ ID on every held asset is sufficient to distinguish
-        # current work. Ambiguous name-only history and badge aliases stay out.
         who = dict(name=worker, company=name, hirer=held[0]['hirer'], hirer_id=native_id)
         records = {k: [r for r in rows if str(r.get('hirer_id') or '') == native_id
                        and _named_profile(r, profiles) == holder] for k, rows in company_rows.items()}
     elif candidates:
         who = candidates[0]
+        if not native_id and not any(_identity(data_dir, badge) is not None for badge in (who.get('barcode'), *who.get('barcodes', []))):
+            raise AmbiguousOnHireHolder(f"The worker record could not be verified. Open the {name} company report for the current gear list.")
         pairs = matched_pairs(data, who, registry)
         if not pairs or not held_pairs <= pairs:
             raise AmbiguousOnHireHolder(f"The worker record could not be verified. Open the {name} company report for the current gear list.")
         records = {k: [r for r in rows if _matches(r, who, pairs)] for k, rows in company_rows.items()}
     else:
-        # A worker without a portal badge can still have a confirmed, distinct SiteIQ holder.
+        # A staff report can use a verified register identity before badge login is enabled.
+        if not native_id and not any(assigned and (native or badge) for native, badge, assigned in claims):
+            raise AmbiguousOnHireHolder(f"The worker record could not be verified. Open the {name} company report for the current gear list.")
         who = dict(name=worker, company=name, hirer=held[0]['hirer'])
         records = {k: [r for r in rows if _named_profile(r, profiles) == holder] for k, rows in company_rows.items()}
     if {r['item'] for r in records['hires']} != {r['item'] for r in held}:

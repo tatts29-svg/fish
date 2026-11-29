@@ -110,6 +110,8 @@ class ScopedReports(unittest.TestCase):
         self.assertIsNone(qr.staff_onhire(self.dir, dict(target, worker='Other Worker')))
         self.assertEqual(qr.staff_onhire(self.dir, dict(target, items=['A-2','A-1']))['hire_count'], 2)
         # A confirmed SiteIQ holder can use the staff export before they receive a badge.
+        self.facts['hires'][2]['hirer_id'] = 'native-single'
+        self.save()
         unlinked = qr.staff_onhire(self.dir, dict(target, worker='Other Worker', items=['OTHER-PRIVATE']))
         self.assertEqual(unlinked['name'], 'Other Worker')
 
@@ -129,6 +131,54 @@ class ScopedReports(unittest.TestCase):
         self.facts['hires'][0]['hirer'] = '(unconfirmed)'
         self.save()
         self.assertIsNone(qr.staff_onhire(self.dir, dict(target, worker='(Unconfirmed)')))
+
+    def test_staff_declines_two_register_profiles_absent_from_active_badge_directory(self):
+        from openpyxl import Workbook
+        from worker_register import FILE
+        target = dict(scope='worker', company='A Ltd', worker='Alex Smith', items=['A-1'])
+        self.roster['people'] = []
+        self.save()
+        book = Workbook()
+        sheet = book.active
+        sheet.title = 'Worker register'
+        sheet.append(['Company','Worker','Assigned barcode','SiteIQ profile ID','Status'])
+        sheet.append(['A LTD','Alex Smith','fake-tag-one','synthetic-id-1','Profile confirmed'])
+        sheet.append(['A LTD','Alex Smith','fake-tag-two','synthetic-id-2','Profile confirmed'])
+        ref = book.create_sheet('REFERENCE_INFO')
+        ref.append(['Project','Project schedule'])
+        ref.append([qr.MMG_PROJECT,qr.MMG_SCHEDULE])
+        path = self.dir / FILE
+        book.save(path)
+        with self.assertRaisesRegex(qr.AmbiguousOnHireHolder, 'More than one'):
+            qr.staff_onhire(self.dir, target)
+        self.assertIsNotNone(qr.staff_onhire(self.dir, {'scope':'company','company':'A Ltd'}))
+        self.facts['hires'][0]['hirer_id'] = 'synthetic-id-2'
+        self.facts['movements'][0]['hirer_id'] = 'synthetic-id-2'
+        self.save()
+        result = qr.staff_onhire(self.dir, target)
+        self.assertEqual(result['returns']['issues'], 1)
+        self.assertEqual(result['hires'][0]['count'], 1)
+        self.facts['hires'][0]['hirer_id'] = ''
+        self.roster['disabled_pairs'] = [['alex - smith','a ltd']]
+        self.save()
+        sheet.delete_rows(3)
+        book.save(path)
+        with self.assertRaises(qr.AmbiguousOnHireHolder):
+            qr.staff_onhire(self.dir, target)
+        self.roster['disabled_pairs'] = []
+        self.save()
+        with self.assertRaisesRegex(qr.AmbiguousOnHireHolder, 'could not be linked'):
+            qr.staff_onhire(self.dir, target)
+        # A confirmed profile still supports a report when every current hire carries its native ID.
+        self.facts['hires'][0]['hirer_id'] = 'synthetic-id-1'
+        self.save()
+        self.assertEqual(qr.staff_onhire(self.dir, target)['hire_count'], 1)
+        self.facts['hires'][0]['hirer_id'] = ''
+        self.save()
+        sheet['E2'] = 'Assigned'
+        book.save(path)
+        book.close()
+        self.assertEqual(qr.staff_onhire(self.dir, target)['hire_count'], 1)
 
     def test_per_asset_age_uses_full_recorded_clock_and_local_pull_in_both_scopes(self):
         d = self.facts
