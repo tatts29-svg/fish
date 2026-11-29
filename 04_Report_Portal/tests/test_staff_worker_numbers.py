@@ -25,20 +25,21 @@ class StaffWorkerNumbers(PortalHTTPCase):
         self.assertEqual(headers['Cache-Control'], 'no-store')
         payload = json.loads(body)
         self.assertEqual(payload['revision'], publication_revision(self.root))
+        self.assertEqual(payload['onhire_only'], role == 'client')
         return payload['workers']
 
     def test_staff_see_exact_number_only_for_unique_current_holder(self):
         self.assertEqual(self.request('GET', self.endpoint)[0], 401)
-        self.assertEqual(self.request('GET', self.endpoint, 'client')[0], 403)
         self.assertEqual(self.request('GET', self.endpoint, 'testmanager')[0], 200)
         original = self.sample.person
         other = dict(original, name='Absent Worker', hirer='Absent Worker', person_id='other', barcode='S-004')
         self.sample.roster['people'].append(other)
         self.sample.save()
         self.assertEqual(self.numbers(), [{'company':'A Ltd', 'worker':'Alex Smith', 'number':'003', 'person_record':False}])
+        self.assertEqual(self.numbers('client'), self.numbers('store'))
         for role in ('client','store','testmanager'):
             body = self.request('GET', '/', role)[2]
-            self.assertIn(b'staff/onhire/worker-numbers', body)
+            self.assertIn(b'/staff/onhire/worker-numbers', body)
             self.assertNotIn(b'"003"', body)
             self.assertNotIn(b'>003<', body)
         self.sample.roster['disabled_pairs'] = [['alex smith', 'a ltd']]
@@ -62,6 +63,7 @@ class StaffWorkerNumbers(PortalHTTPCase):
         self.sample.facts['draws'].append(dict(self.sample.facts['draws'][0], **fact))
         self.sample.save()
         self.assertEqual([r['number'] for r in self.numbers()], ['003'])
+        self.assertEqual([r['number'] for r in self.numbers('client')], ['003'])
         self.assertEqual({(r['number'], r['person_record']) for r in self.numbers('testmanager')},
                          {('003', False), ('090', True)})
 
