@@ -291,8 +291,9 @@ def serve(request, data_dir, job_dir):
         picture = qr_product_art.ROUTE.fullmatch(action) if read else None
         report_assets = ("qr_report.css", "qr_report.js", "qr_motion.js", "qr_direction.css",
                          "qr_handover.css", "qr_handover.js", "qr_store_story.js",
-                         "qr_item_query.css", "qr_item_query.js")
-        allowed = {"", "enter", "enter.js", "report", "report.pdf", *report_assets}
+                         "qr_item_query.css", "qr_item_query.js", "qr_story_preview.css", "qr_story_preview.js",
+                         "qr_story_playback.js", "qr_story_equipment.js")
+        allowed = {"", "preview", "enter", "enter.js", "report", "report.pdf", *report_assets}
         allowed.update(BRANDING)
         if scope == "company":
             allowed.update(("companies", "work-note", "returns.pdf"))
@@ -318,10 +319,10 @@ def serve(request, data_dir, job_dir):
         if picture:
             image = qr_product_art.fetch(picture, request._published_report, _key(data_dir), scope, session)
             return reply(200, image[1], image[0]) if image else error(404, "Picture unavailable.")
-        if read and not action:
+        if read and action in ("", "preview"):
             from qr_views import page
             ready = scope != "personal" or qr_roster.status(data_dir).get("linked", 0) > 0
-            shell = page(scope, job_dir=job_dir, barcode_ready=ready)
+            shell = page(scope, job_dir=job_dir, barcode_ready=ready, story_preview=action == "preview")
             return reply(200, shell.encode(), "text/html; charset=utf-8")
         if read and action in (*report_assets, "badge_decoder.js", "badge_zxing.js"):
             return _asset(request, HERE / action,

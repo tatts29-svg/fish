@@ -58,6 +58,22 @@ class QrViews(PortalHTTPCase):
                 self.assertNotIn(b'href="/hq', page)
                 self.assertNotIn(b'href="/upload', page)
 
+    def test_new_report_layout_is_opt_in_and_uses_the_same_scoped_session(self):
+        for scope, label in (("personal", "worker"), ("company", "company")):
+            with self.subTest(scope=scope):
+                entry = f"/qr/{scope}/"
+                self.assertEqual(self.request("GET", entry + "preview")[0], 403)
+                cookie = self.activate(scope)
+                headers = {"Cookie": cookie}
+                status, _, shell = self.request("GET", entry + "preview", headers=headers)
+                self.assertEqual(status, 200)
+                self.assertIn(f'data-story-scope="{label}"'.encode(), shell)
+                self.assertIn(b'qr_story_preview.js', shell)
+                self.assertNotIn(b'qr_story_preview.js', self.request("GET", entry, headers=headers)[2])
+                for asset in ("qr_story_preview.css", "qr_story_preview.js", "qr_story_playback.js"):
+                    self.assertEqual(self.request("GET", entry + asset)[0], 403)
+                    self.assertEqual(self.request("GET", entry + asset, headers=headers)[0], 200)
+
     def test_static_revalidation_checks_scope_and_refreshes_replaced_fonts(self):
         cookie = self.activate("personal")
         path = "/qr/personal/Inter-Regular.ttf"

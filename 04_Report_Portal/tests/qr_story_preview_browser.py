@@ -1,0 +1,113 @@
+"""Check the opt-in mobile report story with local synthetic records."""
+import shutil
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+APP = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(APP))
+import qr_reports
+import qr_views
+from test_qr_reports import ScopedReports
+
+
+def check(browser, fixture, personal):
+    scope = "personal" if personal else "company"
+    companies = qr_reports.companies(fixture.dir)
+    cid = companies["companies"][0]["id"]
+    badge = fixture.person["barcode"]
+    report = qr_reports.personal(fixture.dir, badge) if personal else qr_reports.company(fixture.dir, cid)
+    stats = report["returns"] if personal else report["return_rating"]
+    stats.update(score=None if personal else 4.5, same_shift=3 if personal else 7, rating_eligible=3 if personal else 8)
+    chapter = report["story"][0]
+    chapter["coverage"]["transaction_periods"] = [
+        {"start": "2026-11-24T05:00:00", "end": "2026-11-28T04:59:59"}]
+    chapter["activity"] = [dict(date=f"2026-11-{d}", issued=i, returned=r, consumable_units=0, consumable_returns=0)
+                           for d, i, r in ((25, 4, 1), (26, 1, 3))]
+    report["return_instruction"] = dict(day_shift_date="2026-11-30", night_shift_date="2026-11-30",
+        night_finish_date="2026-12-01", day_store_finish="18:00", night_store_finish="06:00",
+        timezone="AEST", snapshot_stage="before_final_shifts")
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+
+    def route(req):
+        url = urlsplit(req.request.url)
+        assert url.hostname == "mmg.test"
+        leaf = url.path.rsplit("/", 1)[-1]
+        if leaf == "preview":
+            return req.fulfill(body=qr_views.page(scope, story_preview=True, job_dir=fixture.dir), content_type="text/html")
+        if leaf == "companies":
+            return req.fulfill(json=companies)
+        if leaf == "report":
+            return req.fulfill(json=report)
+        if leaf.startswith("qr_") and leaf.endswith((".js", ".css")):
+            return req.fulfill(path=APP / leaf)
+        return req.fulfill(status=404)
+
+    context.route("**/*", route)
+    page.goto(f"https://mmg.test/qr/{scope}/preview")
+    form = page.locator("#identity")
+
+    def lookup():
+        if personal:
+            form.fill(badge)
+        else:
+            form.select_option(cid)
+        page.locator("#lookup-form button[type=submit]").click()
+        expect(page.locator("#report-heading")).to_have_text(report["name"])
+
+    lookup()
+    rating = page.locator("#name-rating")
+    expect(rating.locator(".rating-face")).to_have_count(5)
+    expect(rating).to_contain_text("3 of 5" if personal else "4.5 / 5")
+    expect(page.locator(".sp-handback summary")).to_contain_text("Day Mon 18:00 · Night Tue 06:00")
+    page.locator(".sp-activity-link").focus()
+    page.keyboard.press("Enter")
+    trace = page.locator("#sp-gear-activity")
+    expect(trace).to_be_focused()
+    expect(page.locator(".sp-trace.sp-animating")).to_have_count(1)
+    trace.locator(".sp-trace-values summary").click()
+    assert trace.locator(".sp-trace-values tbody tr").count() >= 2
+    rating.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#return-rating")).to_be_focused()
+    assert page.locator("#story-drawer").evaluate("el=>el.open")
+    page.locator(".sp-anchor").click()
+    expect(page.locator("#current-gear")).to_be_focused()
+    page.locator("#reset").click()
+    expect(page.locator(".sp-feature,.sp-proof,.sp-trace")).to_have_count(0)
+
+    # Only complete consecutive buckets produce a trace. An issue on the
+    # morning of one date and an isolated evening event a week later do not.
+    chapter["coverage"]["transaction_periods"] = [
+        dict(start="2026-11-18T05:00", end="2026-11-18T23:59"),
+        dict(start="2026-11-26T15:00", end="2026-11-26T17:00")]
+    report["handover"]["shift"] = None
+    if personal:
+        report["shift_evidence"] = dict(source="roster", shift="night", shift_date="2026-11-30")
+    page.emulate_media(reduced_motion="reduce")
+    lookup()
+    expect(page.locator(".sp-trace,.sp-activity-link")).to_have_count(0)
+    expect(page.locator(".sp-star-reveal,.sp-motion-pending")).to_have_count(0)
+    if personal:
+        expect(page.locator(".sp-confirmed")).to_contain_text("1 Dec 06:00 AEST")
+    assert not errors, errors
+    context.close()
+
+
+if __name__ == "__main__":
+    fixture = ScopedReports()
+    fixture.setUp()
+    try:
+        with sync_playwright() as pw:
+            b = pw.chromium.launch(executable_path=shutil.which("chromium"))
+            for individual in (True, False):
+                check(b, fixture, individual)
+            b.close()
+    finally:
+        fixture.doCleanups()
+    print("Worker and company preview checks passed")

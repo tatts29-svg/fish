@@ -8,7 +8,7 @@ from qr_brand import ACCESS_SURFACE_CSS, lockup
 from qr_palette import STOCK_PALETTE_CSS
 
 
-def page(scope, *, barcode_ready=True, job_dir=None):
+def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
     if scope not in ("company", "personal"):
         raise ValueError("Unknown report scope")
     personal = scope == "personal"
@@ -18,6 +18,7 @@ def page(scope, *, barcode_ready=True, job_dir=None):
     font_class = "job-font" if all((fonts / f"Inter-{w}.ttf").is_file() for w in ("Regular", "Bold")) else ""
     title = "Personal on-hire report" if personal else "Company on-hire report"
     trail = "Personal report" if personal else "Company report"
+    entry_heading = title
     intro = ("Use your own barcode to see the gear on your card, your returns and your shutdown history."
              if personal else "Choose your company to see its current gear, asset numbers and shutdown history.")
     fields = ('''<label for="identity">Scan or enter your assigned barcode number</label>
@@ -44,10 +45,23 @@ def page(scope, *, barcode_ready=True, job_dir=None):
         form_title = "Worker access"
         intro = "Worker barcode access is being set up. Please ask the tool store."
         fields = '<button type="button" id="refresh">Refresh availability</button>'
+    if story_preview and not setup:
+        entry_heading = "Your gear at Dugald River" if personal else "Your crew’s gear at Dugald River"
+        intro = ("Find the tools on your card, see your latest returns and get ready for handback."
+                 if personal else "See what the crew has returned and find the gear still with each worker.")
+        form_title = "Open your report" if personal else "Open your company report"
     balance = '''<div class="direction-primary">
 <strong id="hero-count" class="direction-count"></strong><span id="hero-label" class="direction-note"></span></div>'''
+    audience = "worker" if personal else "company"
+    preview_layout = f' class="qr-story-preview" data-story-scope="{audience}"' if story_preview else ""
+    preview_assets = ('<link rel="stylesheet" href="qr_story_preview.css">'
+                      '<script defer src="qr_story_playback.js"></script>'
+                      '<script defer src="qr_story_preview.js"></script>') if story_preview else ""
+    if story_preview and not personal:
+        preview_assets += '<script defer src="qr_story_equipment.js"></script>'
+
     return f'''<!doctype html>
-<html lang="en-AU"><head><meta charset="utf-8">
+<html lang="en-AU"{preview_layout}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 {ICON_LINKS}
 <meta name="theme-color" content="#101419"><meta name="referrer" content="no-referrer">
@@ -55,7 +69,7 @@ def page(scope, *, barcode_ready=True, job_dir=None):
 <link rel="stylesheet" href="qr_report.css"><link rel="stylesheet" href="qr_direction.css">
 <link rel="stylesheet" href="qr_item_query.css"><link rel="stylesheet" href="qr_handover.css">
 <style>{STOCK_PALETTE_CSS}
-{ACCESS_SURFACE_CSS}</style>
+{ACCESS_SURFACE_CSS}</style>{preview_assets}
 <script defer src="qr_motion.js"></script><script defer src="qr_item_query.js"></script>
 <script defer src="qr_handover.js"></script><script defer src="qr_store_story.js"></script><script defer src="qr_report.js"></script></head>
 <body class="hq-shell {font_class}" data-scope="{scope}" data-setup="{int(setup)}">
@@ -68,7 +82,7 @@ def page(scope, *, barcode_ready=True, job_dir=None):
 <nav class="crumbs screen-only" aria-label="Report location"><span>Dugald River</span><span class="sep" aria-hidden="true">/</span>
 <span>{trail}</span><span class="sep" aria-hidden="true">/</span><span id="trail-current" aria-current="page">Lookup</span></nav>
 <section id="lookup" class="entry-card hq-entry"><header class="ch intro hq-access-title"><p class="eyebrow">Coates tool store</p>
-<h1>{title}</h1><p class="lede">{intro}</p></header>
+<h1>{entry_heading}</h1><p class="lede">{intro}</p></header>
 <form id="lookup-form" class="lookup-readout readout hq-surface" aria-labelledby="lookup-title" autocomplete="off">
 <h2 class="readout-head" id="lookup-title" tabindex="-1">{form_title}</h2><div class="form-fields">{fields}</div></form>
 <noscript>Enable JavaScript to open this report.</noscript></section><div id="report-feedback"></div>

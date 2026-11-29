@@ -339,7 +339,7 @@
     hires.sort((a,b) => issueKey(a.items[0] || {}).localeCompare(issueKey(b.items[0] || {})) || a.name.localeCompare(b.name));
     return {...r, hires};
   }
-  function gearTable(parent,tool,r,byHolder=false) {
+  function gearTable(parent,tool,r,byHolder=false,holderProduct=false) {
     // A description may span several variants. A single group reference is safe only
     // when every asset in the group maps to the very same published image.
     const media=tool.items.map(asset=>r.product_art?.[asset.item]);
@@ -355,12 +355,12 @@
     }
     const headings=["Asset number","Issued (AEST)"];
     if (byHolder) headings.unshift("Equipment");
-    else if (!personal) headings.push("Held by");
+    else if (!personal && !holderProduct) headings.push("Held by");
     headings.push("Item query");
     const rows=tool.items.map(asset => {
       const row=[asset.item || "Number unavailable",issueStamp(asset)];
       if (byHolder) row.unshift(asset.name || "Equipment");
-      else if (!personal) row.push(asset.holder || "Individual holder unconfirmed");
+      else if (!personal && !holderProduct) row.push(asset.holder || "Individual holder unconfirmed");
       return [...row,""];
     });
     const tbl=table(parent,headings,rows);
@@ -551,7 +551,9 @@
       const heading=d.querySelector("summary");
       if(!g.unconfirmed) heading.append(shiftBadge(g.shiftEvidence,g.name));
       heading.append(el("span","badge",units(g.count,"asset")));
-      gearTable(d,g,r,true);list.append(d);
+      if (window.QRStoryEquipment) window.QRStoryEquipment.mount(d,g,r,gearTable);
+      else gearTable(d,g,r,true);
+      list.append(d);
     }
     panel.append(controls);
   }
@@ -1014,6 +1016,7 @@
     return button;
   }
   function clearIdentity() {
+    window.MMGStoryPreview?.reset();
     if(shiftDialog.open)shiftDialog.close();
     clearShiftDetail();
     $("person-shift").replaceChildren();
@@ -1119,6 +1122,7 @@
     $("trail-current").textContent = "Report";
     $("pull").textContent=r.asat ? "SiteIQ rental stock pull "+when(r.asat)+" AEST" : "SiteIQ rental stock pull time unavailable.";
     $("lookup").hidden=true;$("report").hidden=false;snapshot=r;
+    window.MMGStoryPreview?.mount(r,{personal,stars,tools,earned});
     $("report-heading").focus({preventScroll:true});
     window.scrollTo({top:0,behavior:"instant"});
   }
