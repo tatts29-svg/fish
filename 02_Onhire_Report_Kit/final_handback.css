@@ -1,0 +1,46 @@
+.oh-final-review {
+  padding: .75rem 1rem;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--or);
+  border-radius: .65rem;
+  background: linear-gradient(110deg, var(--orbg), var(--panel) 68%);
+}
+.oh-final-review h3, .oh-final-review p { margin: 0; }
+.oh-final-review h3 { font-size: 1rem; line-height: 1.35; }
+.oh-final-review .oh-review-count { margin-block: .22rem; font-weight: 700; color: var(--tx); }
+.oh-final-review .oh-review-deadlines { margin-block: .25rem; font-size: .88rem; font-weight: 650; }
+.gear-first:has(.oh-final-review) #oh-crew-finish { display: none; }
+.oh-final-review p:last-child { font-size: .83rem; line-height: 1.5; color: var(--mu); }
+.oh-gear-company[data-earlier-count] { border-top-color: var(--warn); }
+.oh-gear-holder[data-earlier-count] {
+  border-color: color-mix(in srgb, var(--warn) 50%, var(--line));
+  box-shadow: 0 0 .55rem color-mix(in srgb, var(--warn) 16%, transparent);
+}
+.oh-earlier-count { display: block; text-align: end; color: var(--warn); font-weight: 700; }
+.oh-final-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: .32em;
+  padding: .06em .42em;
+  border: 1px solid color-mix(in srgb, var(--warn) 56%, transparent);
+  border-radius: .3rem;
+  background: var(--warnbg);
+  color: var(--warn);
+  font-weight: 700;
+  box-shadow: 0 0 .4rem color-mix(in srgb, var(--warn) 20%, transparent);
+}
+.oh-final-flag::before { content: ''; width: .42em; height: .42em; border-radius: 50%; background: currentColor; }
+.oh-final-unknown { color: var(--mu); }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .oh-final-review { animation: oh-handback-arrival 1.4s ease-out 1; }
+  @keyframes oh-handback-arrival {
+    0%, 100% { box-shadow: none; }
+    40% { box-shadow: 0 0 .9rem color-mix(in srgb, var(--or) 32%, transparent); }
+  }
+}
+@media print {
+  .oh-final-review, .oh-gear-holder[data-earlier-count], .oh-final-flag {
+    box-shadow: none; border-color: #666; background: white; color: #171717;
+  }
+  .oh-earlier-count { color: #171717; }
+}

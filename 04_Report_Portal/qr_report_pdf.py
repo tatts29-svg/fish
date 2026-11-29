@@ -1,5 +1,6 @@
 """Printable A4 reports from a single company or worker's scoped QR projection."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta
+import re
 from io import BytesIO
 from math import cos, pi, sin
 from pathlib import Path
@@ -17,6 +18,7 @@ from reportlab.platypus import CondPageBreak, Flowable, LongTable, Paragraph, Si
 
 from portal_design import DESIGN_CREDIT, DESIGN_ID, DESIGNER
 from qr_palette import PRINT_INKS
+from onhire_record import AEST
 
 SLATE = HexColor("#2A313C")
 INK = HexColor("#232B35")
@@ -70,7 +72,7 @@ def when(value, precision=None):
             return date.fromisoformat(raw).strftime("%d %b %Y").lstrip("0")
         stamp = datetime.fromisoformat(raw)
         if stamp.tzinfo is not None:
-            stamp = stamp.astimezone(timezone(timedelta(hours=10)))
+            stamp = stamp.astimezone(AEST)
         if precision == "date":
             return stamp.strftime("%d %b %Y").lstrip("0")
         pattern = "%d %b %Y %H:%M:%S" if precision == "second" else "%d %b %Y %H:%M"
@@ -105,6 +107,52 @@ def worker_shift_label(evidence):
         supporting = evidence.get(shift + "_shifts", 0)
         return f"Usually {duty} ({supporting} of {evidence['sample']} recent pickup shifts)"
     return "Last issue on " + duty if evidence.get("source") == "last_issue" else "Shift unconfirmed"
+
+
+def _handback_window(plan, rental_stamp, now):
+    """Keep final-shift timing on the site clock and current holdings on the dated rental pull."""
+    if (not isinstance(plan, dict) or plan.get("timezone") != "AEST" or
+            plan.get("day_store_finish") != "18:00" or plan.get("night_store_finish") != "06:00"):
+        return None
+    try:
+        day = date.fromisoformat(plan["day_shift_date"])
+        night_end = date.fromisoformat(plan["night_finish_date"])
+        if plan["night_shift_date"] != day.isoformat() or night_end - day != timedelta(days=1):
+            return None
+        starts = datetime.combine(day, time(6), AEST)
+        handover = datetime.combine(day, time(18), AEST)
+        ends = datetime.combine(night_end, time(6), AEST)
+        limit = (datetime.combine(night_end + timedelta(days=1), time.min, AEST)
+                 if plan.get("late_return_collection_date") == night_end.isoformat() else ends)
+        if not starts <= now < limit or not rental_stamp or len(rental_stamp) <= 10:
+            return None
+        snapshot = datetime.fromisoformat(rental_stamp)
+        snapshot = snapshot.astimezone(AEST) if snapshot.tzinfo else snapshot.replace(tzinfo=AEST)
+        if snapshot > now:
+            return None
+        phase_start = max(stamp for stamp in (starts, handover, ends) if stamp <= now)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    return starts - timedelta(minutes=30), snapshot, snapshot < phase_start
+
+
+def _earlier_issue(asset, window):
+    if not window:
+        return False
+    cutoff, snapshot, _ = window
+    try:
+        issue_date = date.fromisoformat(asset["date"])
+        if issue_date.isoformat() != asset["date"]:
+            return False
+        clock = asset.get("time")
+        if clock in (None, ""):
+            return issue_date < min(cutoff.date(), snapshot.date())
+        if not re.fullmatch(r"\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?", clock):
+            return False
+        issued = datetime.combine(issue_date, time.fromisoformat(clock), AEST)
+        return issued < cutoff and issued <= snapshot
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 class DailyMovements(Flowable):
@@ -190,7 +238,7 @@ class ReturnStars(Flowable):
         c.restoreState()
 
 
-def render_pdf(report, *, job_dir=None, returns_only=False):
+def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
     """Render only the allowlisted fields of the given projection. No register lookups."""
     kind = report.get("kind")
     name = text(report.get("name"))
@@ -306,6 +354,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
     flow.extend([para("Latest SiteIQ rental stock snapshot  ·  " + issue_time, 9, colour=MUTED), Spacer(1, 10)])
 
     policy = report.get("return_instruction") or {}
+    window = _handback_window(policy, rental_asat, now or datetime.now(AEST))
     def shift_label(key):
         try:
             value = date.fromisoformat(policy[key])
@@ -368,6 +417,20 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         if any(item.get("mmg_barcode") for group in groups for item in group["items"]):
             flow.append(para("Match the MMG asset reference to the barcode or engraving on the tool.",
                              9, spaceAfter=5))
+        if window and any(_earlier_issue(item, window) for group in groups for item in group["items"]):
+            cutoff, _, stale = window
+            note = f"Earlier issue marks gear issued before {cutoff:%A %d %b, %H:%M} AEST."
+            if stale:
+                note += " The rental list predates this shift. Confirm these items with the tool store."
+            else:
+                note += " Check these items first when arranging returns."
+            flow.append(para(note, 9, spaceAfter=5))
+
+    def issue_cell(asset, issued):
+        if _earlier_issue(asset, window):
+            label = "Earlier issue · confirm still out" if window[2] else "Earlier issue"
+            return [para(issued, 8.8), para(label, 8, bold, ORANGE_INK)]
+        return issued
 
     def holder_tables(groups):
         for group in groups:
@@ -377,7 +440,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                 day = asset.get("date")
                 clock = asset.get("time")
                 issued = (when(day) + " · " + (clock or "Time not recorded")) if day else "Issue date unavailable"
-                rows.append((asset["name"], asset_reference(asset, "Asset ID unavailable"), issued,
+                rows.append((asset["name"], asset_reference(asset, "Asset ID unavailable"), issue_cell(asset, issued),
                              asset.get("hire_age_label") or "Age unavailable"))
             flow.append(Spacer(1, 8))
             label = holder + f"  ·  {len(rows)} " + ("asset" if len(rows) == 1 else "assets")
@@ -597,7 +660,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
                    asset_reference(item, "Asset ID not recorded")]
             if show_holders:
                 row.append(text(item.get("holder")) or "Unconfirmed")
-            assets.append([*row, issued, item.get("hire_age_label") or "Age unavailable"])
+            assets.append([*row, issue_cell(item, issued), item.get("hire_age_label") or "Age unavailable"])
     if assets and rental_asat:
         heading(f"{number(len(assets))} " + ("asset" if len(assets) == 1 else "assets") + " still out")
     else:

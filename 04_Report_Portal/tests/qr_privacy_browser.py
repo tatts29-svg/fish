@@ -22,7 +22,7 @@ import qr_views
 def exercise(browser, scope, fixture):
     ctx = browser.new_context(viewport={"width":390,"height":844}, reduced_motion="reduce")
     page = ctx.new_page()
-    page.clock.install()
+    page.clock.install(time="2026-11-29T19:59:00Z")
     supplied = []
     errors = []
     downloads = []
@@ -54,6 +54,8 @@ def exercise(browser, scope, fixture):
             assert qr_access._session(fixture.dir, scope, r.request.all_headers().get("cookie", ""))
             return r.fulfill(body=qr_views.page(scope,job_dir=fixture.dir),content_type="text/html",
                              headers={"Content-Security-Policy":qr_access.CSP})
+        if name == "final_handback.js":
+            return r.fulfill(path=APP.parent/"02_Onhire_Report_Kit"/name, content_type="text/javascript")
         if name in ("qr_report.js","qr_report.css","qr_motion.js","qr_direction.css","qr_item_query.css","qr_item_query.js","qr_handover.css","qr_handover.js","qr_store_story.js"):
             return r.fulfill(path=APP/name,content_type="text/javascript" if name.endswith(".js") else "text/css")
         if name == "companies":
@@ -130,6 +132,12 @@ def exercise(browser, scope, fixture):
         expect(page.locator("#clear-entry")).to_be_hidden()
         assert not page.locator("#email-draft").get_attribute("href")
     open_report()
+    expect(page.locator(".handback-flag")).to_have_count(0)
+    page.clock.fast_forward(61_000)
+    expect(page.locator(".handback-flag").first).to_have_text("Check still out")
+    expect(page.locator(".handback-summary")).to_contain_text("Confirm the current balance")
+    if scope == "company":
+        expect(page.locator("#current-holders summary .handback-count").first).to_be_visible()
     selector = "#person-shift" if scope == "personal" else "#current-holders > details > summary"
     shift_badge = page.locator(selector+" .worker-shift-badge").first
     expect(shift_badge).to_have_text("Last issue · Day shift")

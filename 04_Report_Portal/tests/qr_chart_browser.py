@@ -30,6 +30,8 @@ def check(browser, fixture):
             return req.fulfill(body=qr_views.page("personal", job_dir=fixture.dir), content_type="text/html")
         if name == "report":
             return req.fulfill(json=report)
+        if name == "final_handback.js":
+            return req.fulfill(path=APP.parent/"02_Onhire_Report_Kit"/name, content_type="text/javascript")
         if name.startswith("qr_") and name.endswith((".js", ".css")):
             return req.fulfill(path=APP/name)
         return req.fulfill(status=404)

@@ -31,6 +31,7 @@ def check(browser, fixture, personal):
         timezone="AEST", snapshot_stage="before_final_shifts", late_return_collection_date="2026-12-01")
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
+    page.clock.set_fixed_time("2026-11-29T22:00:00Z")
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
 
@@ -44,6 +45,8 @@ def check(browser, fixture, personal):
             return req.fulfill(json=companies)
         if leaf == "report":
             return req.fulfill(json=report)
+        if leaf == "final_handback.js":
+            return req.fulfill(path=APP.parent/"02_Onhire_Report_Kit"/leaf, content_type="text/javascript")
         if leaf.startswith("qr_") and leaf.endswith((".js", ".css")):
             return req.fulfill(path=APP / leaf)
         return req.fulfill(status=404)
@@ -61,6 +64,7 @@ def check(browser, fixture, personal):
         expect(page.locator("#report-heading")).to_have_text(report["name"])
 
     lookup()
+    expect(page.locator("#current-gear .handback-flag").first).to_be_visible()
     rating = page.locator("#name-rating")
     expect(rating.locator(".rating-face")).to_have_count(5)
     expect(rating).to_contain_text("3 of 5" if personal else "4.5 / 5")

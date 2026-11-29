@@ -15,6 +15,8 @@
   let transaction = null;
   const pdfRequests = new Map();
   const pdfFiles = new Map();
+  const issuedAssets = new WeakMap();
+  let handbackTimer = 0, handbackPhase;
   let dialogDocument = "report";
   let snapshot = null;
   let revision = "", subjectBinding = "", pendingRevision = "";
@@ -350,6 +352,58 @@
     if (list) list.before(note);
     else panel.append(note);
   }
+  function updateHandback() {
+    clearTimeout(handbackTimer);
+    const policy = snapshot?.return_instruction;
+    const helper = window.MMGFinalHandback;
+    const panel = $("current-gear");
+    if (!policy || !helper || !panel || $("report").hidden || document.hidden) return;
+    const now = Date.now();
+    const state = helper.state(policy, snapshot.coverage?.rental_asat || snapshot.asat, now);
+    const next = helper.nextChange(policy, now);
+    if (next > now) handbackTimer = setTimeout(updateHandback, Math.min(next - now + 1, 86400000));
+    const phase = state?.phase || null;
+    if (phase === handbackPhase) return;
+    if (handbackPhase !== undefined) {
+      pdfFiles.clear(); pdfRequests.clear();
+      if (dialog.open) {
+        dialog.close();
+        status("The shift has changed. Open Email or Share again for the latest return instructions.");
+      }
+    }
+    handbackPhase = phase;
+    panel.querySelectorAll(".handback-flag,.handback-count,.handback-summary").forEach(node => node.remove());
+    panel.querySelectorAll(".handback-priority").forEach(node => node.classList.remove("handback-priority"));
+    if (!state) return;
+    let earlier = 0;
+    for (const entry of panel.querySelectorAll(".gear-entry")) {
+      let count = 0;
+      for (const row of entry.querySelectorAll(".holding-assets tbody tr")) {
+        const asset = issuedAssets.get(row);
+        if (!asset || helper.classify(state, asset.date, asset.time) !== "earlier") continue;
+        const issued = row.querySelector('td[data-label="Issued (AEST)"]');
+        issued.append(el("span","handback-flag",state.stale ? "Check still out" : "Check return first"));
+        row.classList.add("handback-priority");
+        count++;
+      }
+      if (!count) continue;
+      earlier += count;
+      entry.classList.add("handback-priority");
+      const heading = entry.querySelector(":scope > summary");
+      if (heading) heading.append(el("span","handback-count",count+" to check first"));
+    }
+    if (!earlier && !state.stale) return;
+    const note = panel.querySelector(".final-return-rule");
+    if (note) {
+      const summary = el("p","handback-summary");
+      if (earlier) summary.append(el("strong","",units(earlier,"asset")+" issued before the final shifts. "));
+      if (state.stale) {
+        const source = state.snapshotLabel ? "Last rental list "+state.snapshotLabel+"." : "Rental stock time unavailable.";
+        summary.append(source+" Confirm the current balance with the tool store.");
+      } else summary.append("Check these items first when returning gear.");
+      note.after(summary);
+    }
+  }
   function issueKey(asset) {
     return asset.date ? "0 " + asset.date + " " + (asset.time || "24:00") : "1";
   }
@@ -391,6 +445,7 @@
     tbl.tHead.rows[0].lastElementChild.classList.add("screen-only");
     for (const [index,asset] of tool.items.entries()) {
       const row=tbl.tBodies[0].rows[index];
+      issuedAssets.set(row,asset);
       const numbers=window.QRHandover.assetNumbers(asset);
       if (numbers) {
         const assetCell=row.cells[byHolder ? 1 : 0];
@@ -1040,6 +1095,8 @@
     return button;
   }
   function clearIdentity() {
+    clearTimeout(handbackTimer);
+    handbackPhase = undefined;
     window.MMGStoryPreview?.reset();
     if(shiftDialog.open)shiftDialog.close();
     clearShiftDetail();
@@ -1154,6 +1211,7 @@
     $("trail-current").textContent = "Report";
     $("pull").textContent=r.asat ? "SiteIQ rental stock pull "+when(r.asat)+" AEST" : "SiteIQ rental stock pull time unavailable.";
     $("lookup").hidden=true;$("report").hidden=false;snapshot=r;
+    updateHandback();
     window.MMGStoryPreview?.mount(r,{personal,stars,tools,earned,returnPlan:finalReturnPlan(r)});
     if (!background) {
       $("report-heading").focus({preventScroll:true});
@@ -1375,6 +1433,7 @@
   });
   window.addEventListener("beforeprint",() => {
     syncDeadline();
+    updateHandback();
     window.QRHandover?.closePhoto?.();
     if (!snapshot || printing) return;
     if (idleDialog.open) idleDialog.close();
@@ -1398,9 +1457,10 @@
   }
   async function getPDF(documentType = "report") {
     if (!snapshot || !selection) throw new Error("Open your report first.");
+    updateHandback();
     if (pdfFiles.has(documentType)) return pdfFiles.get(documentType);
     if (pdfRequests.has(documentType)) return pdfRequests.get(documentType);
-    const mine=transaction;
+    const mine=transaction, phase=handbackPhase;
     const request=(async () => {
       const response=await fetch(...endpoint(true,documentType));
       if (!response.ok) {
@@ -1421,10 +1481,11 @@
       if (await blob.slice(0,5).text() !== "%PDF-") throw new Error("The PDF is unavailable. Try again or use Print.");
       if (mine === transaction) syncDeadline();
       if (mine !== transaction) throw new DOMException("Report closed","AbortError");
+      if (phase !== handbackPhase) throw new Error("The shift changed. Select the PDF again for the latest return instructions.");
       pdfFiles.set(documentType,blob); return blob;
     })();
     pdfRequests.set(documentType,request);
-    try {return await request;} finally {if (mine===transaction) pdfRequests.delete(documentType);}
+    try {return await request;} finally {if (pdfRequests.get(documentType)===request) pdfRequests.delete(documentType);}
   }
   function download(blob,documentType) {
     const url=URL.createObjectURL(blob);
@@ -1649,9 +1710,9 @@
 
   } else {companies();$("retry-companies").addEventListener("click",companies);}
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {stopCamera();clearTimeout(updateTimer);updateRequest?.abort();}
+    if (document.hidden) {stopCamera();clearTimeout(updateTimer);clearTimeout(handbackTimer);updateRequest?.abort();}
     syncDeadline();
-    if (!document.hidden) hint();
+    if (!document.hidden) {updateHandback();hint();}
   });
   window.addEventListener("focus",()=>{syncDeadline();hint();});
   window.addEventListener("pagehide", () => endLookup());

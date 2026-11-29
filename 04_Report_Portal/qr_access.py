@@ -299,7 +299,7 @@ def serve(request, data_dir, job_dir):
         report_assets = ("qr_report.css", "qr_report.js", "qr_motion.js", "qr_direction.css",
                          "qr_handover.css", "qr_handover.js", "qr_store_story.js",
                          "qr_item_query.css", "qr_item_query.js", "qr_story_preview.css", "qr_story_preview.js",
-                         "qr_story_playback.js", "qr_story_equipment.js")
+                         "qr_story_playback.js", "qr_story_equipment.js", "final_handback.js")
         allowed = {"", "preview", "revision", "enter", "enter.js", "report", "report.pdf", *report_assets}
         allowed.update(BRANDING)
         if scope == "company":
@@ -334,7 +334,8 @@ def serve(request, data_dir, job_dir):
             shell = page(scope, job_dir=job_dir, barcode_ready=ready, story_preview=action == "preview")
             return reply(200, shell.encode(), "text/html; charset=utf-8")
         if read and action in (*report_assets, "badge_decoder.js", "badge_zxing.js"):
-            return _asset(request, HERE / action,
+            asset_dir = Path(os.environ.get("KIT_CODE") or HERE.parent / "02_Onhire_Report_Kit") if action == "final_handback.js" else HERE
+            return _asset(request, asset_dir / action,
                          "text/css; charset=utf-8" if action.endswith(".css") else "text/javascript; charset=utf-8")
         if read and action in BRANDING:
             filename, mime = BRANDING[action]

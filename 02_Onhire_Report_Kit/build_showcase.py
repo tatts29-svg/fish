@@ -1039,6 +1039,7 @@ def render(data, fonts, logo=None, client="MMG"):
         "rental_snapshot_history": client == "MMG" and (data.get("rental_snapshot_history") or {}).get("periods"),
         "return_followup": data.get("return_followup"),
         "onhire_gear": client == "MMG",
+        "final_handback": client == "MMG" and data.get("return_instruction"),
         "onhire_report_actions": client == "MMG",
         "report_updates": client == "MMG",
     }

@@ -30,6 +30,23 @@ _WORKER_LABELS = (b'<style>.staff-badge-number{display:inline-block;margin-inlin
                   b'color:var(--mu);overflow-wrap:anywhere}</style><script>'
                   + Path(__file__).with_name('staff_worker_labels.js').read_bytes() + b'</script>')
 
+def _upgrade_handback_view(page):
+    """Add the current handback renderer to a previously published MMG register."""
+    gear = b'<script data-onhire-gear>'
+    start = page.find(gear)
+    if start < 0 or page.find(b'<script data-final-handback>', 0, start) >= 0:
+        return page
+    end = page.find(b'</script>', start + len(gear))
+    if end < 0:
+        return page
+    kit = Path(os.environ.get('KIT_CODE') or Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit')
+    rules = (kit / 'final_handback.js').read_bytes()
+    styles = (kit / 'final_handback.css').read_bytes()
+    renderer = (kit / 'onhire_gear.js').read_bytes()
+    return (page[:start].replace(b'</head>', b'<style>'+styles+b'</style></head>', 1)
+            + b'<script data-final-handback>' + rules + b'</script>'
+            + gear + renderer + page[end:])
+
 # Only replace quoted image literals. Embedded typefaces, CSS and inline SVG stay intact.
 _IMAGE = re.compile(rb'"data:image/(webp|jpeg|png);base64,([A-Za-z0-9+/]+=*)"')
 
@@ -181,7 +198,8 @@ class ReportCache:
                         if mmg_job is not None:
                             # Management-only fields stay inside the private version on disk.
                             html = upload_receipt.STAMP.sub(b"", html, count=1)
-                            html = _report_masthead(web_report_html(upgrade_saved_dashboard(html)), logo, receipt)
+                            html = _upgrade_handback_view(upgrade_saved_dashboard(html))
+                            html = _report_masthead(web_report_html(html), logo, receipt)
                             meta = f'<meta name="mmg-report-version" content="{report_version(stat)}">'.encode()
                             html = html.replace(b"</head>", meta + b'<meta name="mmg-onhire-exports" content="enabled"></head>', 1)
                             html = html.replace(b"</body>", _WORKER_LABELS + b"</body>", 1)

@@ -71,7 +71,7 @@ class QrViews(PortalHTTPCase):
                 self.assertIn(f'data-story-scope="{label}"'.encode(), shell)
                 self.assertIn(b'qr_story_preview.js', shell)
                 self.assertNotIn(b'qr_story_preview.js', self.request("GET", entry, headers=headers)[2])
-                for asset in ("qr_story_preview.css", "qr_story_preview.js", "qr_story_playback.js"):
+                for asset in ("qr_story_preview.css", "qr_story_preview.js", "qr_story_playback.js", "final_handback.js"):
                     self.assertEqual(self.request("GET", entry + asset)[0], 403)
                     self.assertEqual(self.request("GET", entry + asset, headers=headers)[0], 200)
 

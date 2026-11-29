@@ -2,6 +2,7 @@
 import re
 import sys
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -142,6 +143,54 @@ class ScopedPdfTests(unittest.TestCase):
                     self.assertNotIn(b"demobilising", render_pdf(r, returns_only=list_only))
                     r["return_instruction"] = None
                     self.assertNotIn(b"Final shift returns", render_pdf(r, returns_only=list_only))
+
+    def test_final_handback_flags_in_worker_company_and_return_list_pdfs(self):
+        plan = dict(day_shift_date="2026-11-30", night_shift_date="2026-11-30",
+                    night_finish_date="2026-12-01", day_store_finish="18:00", night_store_finish="06:00",
+                    timezone="AEST", late_return_collection_date="2026-12-01", snapshot_stage="before_final_shifts")
+        stock = projection(6)
+        rows = stock["hires"][0]["items"]
+        for item, (day, clock) in zip(rows, (
+            ("2026-11-30", "05:29"), ("2026-11-30", "05:30"), ("2026-11-30", ""),
+            ("2026-11-29", ""), ("2026-11-29", "garbled"), ("2026-12-02", "01:10")
+        )):
+            item.update(date=day, time=clock)
+        stock.update(asat="2026-11-30T05:39", return_instruction=plan, activity=[], history=[],
+                     consumables=[], consumable_summary={}, return_groups=[
+                         dict(holder="Worker", items=[dict(name="Impact socket", **v) for v in rows])])
+        now = datetime.fromisoformat("2026-11-30T09:00+10:00")
+        with patch.object(rl_config, "pageCompression", 0):
+            for kind, list_only, holdings in (("person", False, False), ("company", False, False),
+                                              ("company", True, False), ("person", False, True)):
+                with self.subTest(kind=kind, list_only=list_only, holdings=holdings):
+                    pdf = render_pdf(dict(stock, kind=kind, holdings_only=holdings), returns_only=list_only, now=now)
+                    self.assertIn(b"30 Nov 2026 05:39 AEST", pdf)
+                    self.assertIn(b"The rental list predates this shift", pdf)
+                    for i, item in enumerate(rows):
+                        section = pdf.split(item["item"].encode(), 1)[1]
+                        if i + 1 < len(rows):
+                            section = section.split(rows[i + 1]["item"].encode(), 1)[0]
+                        self.assertEqual(b"Earlier issue" in section, i in (0, 3), i)
+
+    def test_handback_print_window_and_future_issue_boundaries(self):
+        from qr_report_pdf import _handback_window, _earlier_issue
+        plan = dict(day_shift_date="2026-11-30", night_shift_date="2026-11-30",
+                    night_finish_date="2026-12-01", day_store_finish="18:00", night_store_finish="06:00",
+                    timezone="AEST", late_return_collection_date="2026-12-01")
+        def state(stamp, pull="2026-11-30T05:20+10:00", policy=plan):
+            return _handback_window(policy, pull, datetime.fromisoformat(stamp))
+        self.assertIsNone(state("2026-11-30T05:59:59+10:00"))
+        self.assertTrue(state("2026-11-30T06:00+10:00")[2])
+        self.assertFalse(state("2026-11-30T17:59+10:00", "2026-11-30T06:30")[2])
+        self.assertTrue(state("2026-11-30T18:00+10:00", "2026-11-30T06:30")[2])
+        self.assertIsNotNone(state("2026-12-01T05:59:59+10:00"))
+        self.assertIsNotNone(state("2026-12-01T06:00+10:00"))
+        self.assertIsNone(state("2026-12-01T06:00+10:00", policy={**plan, "late_return_collection_date":None}))
+        self.assertIsNone(state("2026-12-02T00:00+10:00"))
+        self.assertIsNone(state("2026-11-30T06:00+10:00", "2026-11-30T06:01"))
+        self.assertIsNone(state("2026-11-30T06:00+10:00", "2026-11-30"))
+        self.assertIsNone(state("2026-11-30T08:00+10:00", policy={**plan, "day_store_finish":"16:00"}))
+        self.assertFalse(_earlier_issue(dict(date="2026-11-30", time="05:21"), state("2026-11-30T08:00+10:00")))
 
     def test_company_return_sheet_scopes_to_groups_and_handles_missing_date(self):
         r = projection(2)

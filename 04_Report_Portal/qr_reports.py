@@ -441,7 +441,7 @@ def _metrics(data, records):
 
 def _coverage(data):
     result = {k: data.get(k, '') for k in ('sales_asat', 'consumable_issues_asat', 'transactions_asat', 'period_start', 'period_end')}
-    return dict(result, rental_asat=data['asat'], transaction_periods=_periods(data))
+    return dict(result, rental_asat=data.get('rental_pulled_at') or data['asat'], transaction_periods=_periods(data))
 
 
 def _by_pull(stamp, pull):

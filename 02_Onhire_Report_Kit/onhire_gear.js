@@ -14,7 +14,7 @@ window.MMGOnHireGear = (() => {
     return compareHireNames(a[0], b[0]);
   }
 
-  function assetPiece(row) {
+  function assetPiece(row, review) {
     const mmg = isMmgAsset(row.item,row.own);
     const id = mmg ? mmgAssetBarcodes.get(row.item) || 'Not recorded' : row.item || 'Unrecorded';
     const prefix = mmg ? 'MMG asset reference' : 'Asset';
@@ -24,11 +24,14 @@ window.MMGOnHireGear = (() => {
       ['recent','extended','long'].includes(row.hire_age_band);
     const band = known ? row.hire_age_band : 'unknown';
     const label = known ? row.hire_age_label + ' on hire' : 'Age unavailable';
-    return `<span class="oh-gear-piece"><span class="oh-asset-prefix">${prefix}</span> ${identifier}
-      <span class="oh-hire-age" data-age-band="${band}">${esc(label)}</span></span>`;
+    const issue = review?.issues.get(row);
+    const flag = issue === 'earlier' ? `<span class="oh-final-flag">${review.state.stale ? 'Check still out' : 'Check return first'}</span>`
+      : issue === 'unknown' ? '<span class="oh-final-unknown">Issue timing unconfirmed</span>' : '';
+    return `<span class="oh-gear-piece"${issue ? ' data-final-issue="'+issue+'"' : ''}><span class="oh-asset-prefix">${prefix}</span> ${identifier}
+      <span class="oh-hire-age" data-age-band="${band}">${esc(label)}</span>${flag}</span>`;
   }
 
-  function product(group) {
+  function product(group, review) {
     const row = group[0];
     const tool = row.dk && D.tools[row.dk];
     const name = row.desc || tool?.name || 'Unrecorded equipment';
@@ -42,7 +45,7 @@ window.MMGOnHireGear = (() => {
     const items = [...group].sort((a, b) => compareHireNames(a.item, b.item));
     return `<li class="oh-product" data-variant="${esc(row.dk || name)}">${image}${title}
       <span class="oh-product-qty" aria-label="${plural(group.length,'asset')}">×${fmt(group.length)}</span>
-      <div class="oh-product-ids">${items.map(assetPiece).join('')}</div></li>`;
+      <div class="oh-product-ids">${items.map(item => assetPiece(item, review)).join('')}</div></li>`;
   }
 
   function returnRecord(period) {
@@ -107,29 +110,62 @@ window.MMGOnHireGear = (() => {
     return `<div class="oh-report-actions noprint" role="group" data-report-company="${esc(company)}"${worker?' data-report-worker="'+esc(worker)+'"':''} aria-label="${esc(subject)}">${buttons}</div>`;
   }
 
-  function holder([name, rows], record, evidence, id) {
+  function earlierCount(rows, review) {
+    return review ? rows.filter(row => review.issues.get(row) === 'earlier').length : 0;
+  }
+
+  function countLine(rows, count, review) {
+    const priority = count ? `<span class="oh-earlier-count">${fmt(count)} to check</span>` : '';
+    return `<small>${plural(rows.length,'asset')} ${review?.state.stale ? 'on snapshot' : 'still out'}${priority}</small>`;
+  }
+
+  function reviewSummary(rows, review) {
+    if (!review) return '';
+    const count = earlierCount(rows, review);
+    const collection = review.state.phase === 'collection';
+    const heading = collection ? 'Demobilisation returns' : 'Final shift returns';
+    const total = count ? plural(count, 'earlier issue') + ' to check' : 'No confirmed earlier issues in this selection';
+    const plan = D.return_instruction;
+    const dayDate = shiftDate(plan.day_shift_date), finishDate = shiftDate(plan.night_finish_date);
+    const deadlines = collection
+      ? `The final night shift ended at ${plan.night_store_finish} ${finishDate} AEST. Check late returns with the demobilisation crew.`
+      : `Day shift by ${plan.day_store_finish} ${dayDate} · Night shift by ${plan.night_store_finish} ${finishDate} AEST. Return gear before leaving site if finishing early.`;
+    const action = review.state.stale
+      ? 'Check the latest rental stock before contacting crews. ' + (review.state.snapshotLabel ? 'Last snapshot · '+review.state.snapshotLabel+'.' : 'Rental snapshot time unavailable.')
+      : collection ? '' : 'Companies should check that all gear is back before workers leave site.';
+    return `<section class="oh-final-review" aria-label="${heading}" data-phase="${review.state.phase}">
+      <h3>${heading}</h3><p class="oh-review-count">${esc(total)}</p>
+      <p class="oh-review-deadlines">${esc(deadlines)}</p>
+      <p>Flags mark gear issued before 05:30 AEST on ${esc(dayDate)}. ${esc(action)}</p></section>`;
+  }
+
+  function holder([name, rows], record, evidence, id, review) {
     const variants = [...groupRows(rows, r => JSON.stringify([r.dk, r.desc, r.own])).values()];
     variants.sort((a, b) => String(a[0].desc || '').localeCompare(String(b[0].desc || '')));
     const shift = shiftBadge(evidence, id);
-    return `<section class="oh-gear-holder" data-holder="${esc(name)}">
-      <h4><span class="oh-holder-identity"><span>${esc(name || 'Holder unrecorded')}</span>${shift.badge}</span><small>${plural(rows.length,'asset')} still out</small></h4>
-      ${reportActions(rows[0].co,name)}${shift.detail}${returnRecord(record)}<ul class="oh-products">${variants.map(product).join('')}</ul></section>`;
+    const count = earlierCount(rows, review);
+    return `<section class="oh-gear-holder" data-holder="${esc(name)}"${count ? ' data-earlier-count="'+count+'"' : ''}>
+      <h4><span class="oh-holder-identity"><span>${esc(name || 'Holder unrecorded')}</span>${shift.badge}</span>${countLine(rows,count,review)}</h4>
+      ${reportActions(rows[0].co,name)}${shift.detail}${returnRecord(record)}<ul class="oh-products">${variants.map(group => product(group,review)).join('')}</ul></section>`;
   }
 
-  function render(container, rows, records, shiftRecords) {
+  function render(container, rows, records, shiftRecords, state) {
     if (!rows.length) {
       container.innerHTML = '<p class="empty">No gear is on hire in this selection.</p>';
       return;
     }
+    const review = state && {state, issues:new Map(rows.map(row =>
+      [row, window.MMGFinalHandback.classify(state,row.date,row.time)]))};
     const companies = [...groupRows(rows, r => r.co || '').entries()].sort(compareGroupNames);
     let index = 0;
-    container.innerHTML = companies.map(([company, holdings]) => {
+    container.innerHTML = reviewSummary(rows, review) + companies.map(([company, holdings]) => {
       const workers = groupRows(holdings, r => r.who && r.who !== '—' ? r.who : '');
-      return `<section class="oh-gear-company" data-company="${esc(company)}">
-        <h3><span>${esc(company || 'Company unrecorded')}</span><small>${plural(holdings.length,'asset')} still out</small></h3>
+      const count = earlierCount(holdings, review);
+      return `<section class="oh-gear-company" data-company="${esc(company)}"${count ? ' data-earlier-count="'+count+'"' : ''}>
+        <h3><span>${esc(company || 'Company unrecorded')}</span>${countLine(holdings,count,review)}</h3>
         ${reportActions(company)}<div class="oh-gear-crew">${[...workers.entries()].sort(compareGroupNames).map(entry => {
           const key = JSON.stringify([company,entry[0]]);
-          return holder(entry, records.get(key), shiftRecords.get(key), 'oh-shift-' + (++index));
+          return holder(entry, records.get(key), shiftRecords.get(key), 'oh-shift-' + (++index), review);
         }).join('')}</div></section>`;
     }).join('');
   }
@@ -197,7 +233,31 @@ window.MMGOnHireGear = (() => {
       detail.hidden = !detail.hidden;
       badge.setAttribute('aria-expanded', String(!detail.hidden));
     });
-    return {analysis, toggle, render:rows=>render(gear, rows, periods, shiftRecords)};
+    let currentRows;
+    const policy = mmgDugaldRiver && D.return_instruction;
+    const rules = window.MMGFinalHandback;
+    let boundaryTimer, currentPhase;
+    function paint(rows) {
+      currentRows = rows;
+      const state = policy && rules?.state(policy,D.asat);
+      currentPhase = state?.phase;
+      render(gear, rows, periods, shiftRecords, state);
+    }
+    function scheduleBoundary() {
+      clearTimeout(boundaryTimer);
+      if (document.hidden || !policy || !rules) return;
+      const now = Date.now();
+      const state = rules.state(policy,D.asat,now);
+      if (currentRows && state?.phase !== currentPhase) paint(currentRows);
+      const next = rules.nextChange(policy,now);
+      if (next > now) boundaryTimer = setTimeout(scheduleBoundary, Math.min(next - now + 10, 2147483647));
+    }
+    if (policy && rules) {
+      scheduleBoundary();
+      document.addEventListener('visibilitychange', scheduleBoundary);
+      window.addEventListener('pageshow', scheduleBoundary);
+    }
+    return {analysis, toggle, render:paint};
   }
   document.addEventListener('click', event => {
     const button=event.target.closest('button[data-report-action]');

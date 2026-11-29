@@ -61,6 +61,8 @@ def check(browser, fixture, scope, preview):
                 hold.append((r, response))
                 return
             return r.fulfill(**response)
+        if leaf == "final_handback.js":
+            return r.fulfill(path=APP.parent/"02_Onhire_Report_Kit"/leaf, content_type="text/javascript")
         if leaf.endswith((".js",".css")) and (APP/leaf).exists():
             return r.fulfill(path=APP/leaf)
         return r.fulfill(status=404)

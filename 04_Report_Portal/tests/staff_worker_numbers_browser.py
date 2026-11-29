@@ -19,7 +19,7 @@ from test_swms import PortalHTTPCase
 from upload_policy import MMG_PROJECT, MMG_SCHEDULE
 
 
-def publish(root):
+def publish(root, *, pulled_at=dt.datetime(2026, 11, 29, 7), prepare_rental=None):
     kit = root / 'job' / 'kit'
     fixture(kit, company_names=('Example Engineering', 'Other Example'))
     (kit / 'contacts.json').unlink(missing_ok=True)
@@ -28,13 +28,15 @@ def publish(root):
         book = openpyxl.load_workbook(file)
         ref = book['REFERENCE_INFO']
         ref['A1'], ref['A2'] = 'PROJECT SCHEDULE', MMG_SCHEDULE
-        ref['C2'] = dt.datetime(2026, 11, 29, 7)
+        ref['C2'] = pulled_at
         ref['D1'], ref['D2'] = 'PROJECT', MMG_PROJECT
         if file.stem == 'RENTAL_STOCK':
             sheet = book[file.stem]
             col = next(c.column for c in sheet[1] if c.value == 'HIRER_NAME')
             sheet.cell(2, col).value = 'Alex Smith'
             sheet.cell(3, col).value = 'Other Worker'
+            if prepare_rental:
+                prepare_rental(sheet)
         book.save(file)
         book.close()
     build_showcase.main([str(kit), str(root / 'report.html'), '--qr-report-data', str(root / 'qr-report-data.json')])

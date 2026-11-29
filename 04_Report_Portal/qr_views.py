@@ -75,7 +75,8 @@ def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
 <style>{STOCK_PALETTE_CSS}
 {ACCESS_SURFACE_CSS}</style>{preview_assets}
 <script defer src="qr_motion.js"></script><script defer src="qr_item_query.js"></script>
-<script defer src="qr_handover.js"></script><script defer src="qr_store_story.js"></script><script defer src="qr_report.js"></script></head>
+<script defer src="qr_handover.js"></script><script defer src="qr_store_story.js"></script>
+<script defer src="final_handback.js"></script><script defer src="qr_report.js"></script></head>
 <body class="hq-shell {font_class}" data-scope="{scope}" data-setup="{int(setup)}">
 <a class="skip screen-only" href="#main">Skip to content</a>
 <header class="brandbar hq-topbar"><div class="frame top in">
