@@ -14,7 +14,7 @@ def seeded_page(path):
     data = json.loads(snapshot[2])
     company = next(c for c in data['return_followup']['companies'] if c['company'] == 'Example Engineering')
     worker = next(w for w in company['holders'] if w['holder'] == 'Alex Smith')
-    for entity, returned in ((company, 7), (worker, 6)):
+    for entity, returned in ((company, 7), (worker, 0)):
         metric = {'eligible': 8, 'same': returned}
         entity['current'] = {'shift': metric, 'calendar_day': metric, 'by_due': {'eligible': 0, 'same': 0}}
     other = next(c for c in data['return_followup']['companies'] if c != company)
@@ -24,6 +24,17 @@ def seeded_page(path):
     next(p for p in data['people'] if p['name'] == 'Alex Smith')['rating'] = 3.5
     next(p for p in data['people'] if p['name'] == 'Other Worker')['rating'] = None
     return page[:snapshot.start(2)] + json.dumps(data).replace('<', '\\u003c') + page[snapshot.end(2):]
+
+
+def expect_building(container):
+    rating = container.locator('.mmg-building-rating')
+    expect(rating).to_contain_text('Building return rating')
+    expect(rating).not_to_contain_text(re.compile(r'Starting star|(?:out of|/)\s*5'))
+    outlines = rating.locator('.stars .star-shell')
+    expect(outlines).to_have_attribute('href', '#rating-strip')
+    expect(outlines).to_have_css('fill', 'none')
+    assert outlines.evaluate('e => getComputedStyle(e).stroke') not in ('none', 'transparent')
+    expect(rating.locator('.star-earned')).to_have_count(0)
 
 
 def exercise(browser, host, width, reduced_motion):
@@ -39,15 +50,16 @@ def exercise(browser, host, width, reduced_motion):
         rating = worker.locator('h4 .oh-name-rating')
         expect(company.locator('h3 .oh-name-rating')).to_have_accessible_name('Same-shift return rating this shutdown: 4.5 out of 5')
         expect(company.locator('h3 .stars svg')).to_have_attribute('width', '90')
-        expect(rating).to_have_accessible_name('Same-shift return rating this shutdown: 4 out of 5')
+        expect(rating).to_have_accessible_name('Same-shift return rating this shutdown: 1 out of 5')
+        expect(rating.locator('.stars > svg')).to_have_attribute('width', '20')
+        expect(rating.locator('.star-shell')).to_have_attribute('href', '#rating-strip')
+        expect(page.locator('#rating-strip > use[href="#rating-star"]')).to_have_count(5)
         expect(worker.locator('.oh-gear-record .stars')).to_have_count(0)
         expect(worker.locator('h4 .staff-badge-number')).to_have_text('Badge no. 003')
         for heading in (page.locator('.oh-gear-company').nth(1).locator('h3'), page.locator('[data-holder="Other Worker"] h4')):
-            expect(heading.locator('.mmg-starting-star')).to_have_text('Starting star')
-            expect(heading.locator('.star-earned')).to_have_count(1)
-            expect(heading).not_to_contain_text('/ 5')
+            expect_building(heading)
         for unknown in ('', 'Holder unconfirmed', 'Store account', 'MMG Free Issue'):
-            assert page.evaluate('name => window.MMGOnHireGear.startingStar(name)', unknown) == ''
+            assert page.evaluate('name => window.MMGOnHireGear.buildingRating(name)', unknown) == ''
         expect(page.locator('[data-holder="Other Worker"] .oh-gear-record')).to_contain_text('Same-shift returns need issue and return times.')
         star = rating.locator('.stars')
         assert star.bounding_box()['width'] >= 100
@@ -71,15 +83,17 @@ def exercise(browser, host, width, reduced_motion):
             }''')
             assert samples[0] != samples[1]
             expect(star.locator('.star-shell')).to_have_css('animation-name','none')
-        starter = page.locator('[data-holder="Other Worker"] h4 .single-star')
-        starter.scroll_into_view_if_needed()
-        expect(starter.locator('.starter-face')).to_have_css('animation-name', 'none' if reduced_motion == 'reduce' else 'mmg-star-glow')
+        building = page.locator('[data-holder="Other Worker"] h4 .mmg-building-rating .stars')
+        building.scroll_into_view_if_needed()
+        shell = building.locator('.star-shell')
+        expect(shell).to_have_css('animation-name', 'none' if reduced_motion == 'reduce' else 'mmg-rating-outline')
         page.emulate_media(forced_colors='active')
-        expect(starter.locator('.starter-face')).to_have_css('animation-name','none')
+        expect(shell).to_have_css('animation-name','none')
         page.emulate_media(forced_colors='none')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.emulate_media(media='print')
         assert fill.evaluate('(e) => [getComputedStyle(e).animationName, getComputedStyle(e).filter]') == ['none', 'none']
+        expect(shell).to_have_css('animation-name', 'none')
         page.emulate_media(media='screen')
         page.goto(host + '/#people')
         expect(page.locator('.oh-gear-company[data-company="Example Engineering"] h3 .stars > svg')).to_have_css('animation-name','none')
@@ -92,14 +106,14 @@ def exercise(browser, host, width, reduced_motion):
         assert page.locator('#dbody .stars').bounding_box()['width'] >= 130
         page.locator('#dclose').click()
         new_worker = page.locator('.pp-entry').filter(has_text='Other Worker')
-        expect(new_worker.locator('.pp-rating')).to_have_text('Starting star')
+        expect_building(new_worker)
         new_worker.click()
         details = page.locator('#dbody')
-        expect(details.locator('.dh .mmg-starting-star')).to_have_text('Starting star')
+        expect_building(details.locator('.dh'))
         details.locator('[data-open^="co:"]').click()
         expect(details.locator('.dh h3')).to_contain_text('Other Example')
-        expect(details.locator('.dh .mmg-starting-star')).to_have_text('Starting star')
-        expect(details.locator('.chip').filter(has_text='Other Worker').locator('.mmg-starting-star')).to_have_text('Starting star')
+        expect_building(details.locator('.dh'))
+        expect_building(details.locator('.chip').filter(has_text='Other Worker'))
         assert not errors, errors
     finally:
         ctx.close()
@@ -118,9 +132,11 @@ if __name__ == '__main__':
             browser = playwright.chromium.launch(executable_path=shutil.which('chromium'))
             for width in (320, 768, 1440, 3840):
                 exercise(browser, host, width, 'no-preference')
-            # Keep the previous final-handback script: this is the version that used tiny stars.
-            old = re.sub(r'<style data-mmg-name-ratings="2">.*?</style>', '<style data-mmg-name-ratings>/* v1 */</style>', page, count=1, flags=re.S)
-            old = old.replace(" + (mmgDugaldRiver ? ',.stars,.oh-gear-holder[data-aged-assets]' : '')", "")
+            # A stored v2 report has the previous rating marker and renderer.
+            old = re.sub(r'<style data-mmg-name-ratings="3">.*?</style>', '<style data-mmg-name-ratings="2">/* v2 */</style>', page, count=1, flags=re.S)
+            assert old != page
+            old = old.replace('?.buildingRating?.(p.name)', '?.startingStar?.(p.name)')
+            assert '?.startingStar?.(p.name)' in old
             old = re.sub(r'(<script data-final-handback>).*?(</script>)', r'\1/* old helper */\2', old, count=1, flags=re.S)
             old = re.sub(r'(<script data-onhire-gear>).*?(</script>)', r'\1/* saved renderer */\2', old, count=1, flags=re.S)
             path.write_text(old)

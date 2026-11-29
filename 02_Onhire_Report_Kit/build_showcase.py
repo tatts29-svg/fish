@@ -1050,7 +1050,7 @@ def render(data, fonts, logo=None, client="MMG"):
                     page = page.replace(f"/*__{feature.upper()}_{extension.upper()}__*/", asset.read())
     if client == "MMG":
         with open(os.path.join(HERE, "name_ratings.css"), encoding="utf-8") as asset:
-            page = page.replace("</head>", '<style data-mmg-name-ratings="2">' + asset.read() + '</style></head>', 1)
+            page = page.replace("</head>", '<style data-mmg-name-ratings="3">' + asset.read() + '</style></head>', 1)
     if client == "MMG" and data.get("stock_categories"):
         for filename in ("stock_catalogue.css", "annual_usage.css", "annual_usage.js", "tooling_catalogue.js", "tooling_annual.js", "consumables_catalogue.js"):
             marker = filename.upper().replace(".", "_")

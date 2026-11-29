@@ -36,7 +36,7 @@ def _upgrade_handback_view(page):
     start = page.find(gear)
     if start < 0:
         return page
-    rating_tag = b'<style data-mmg-name-ratings="2">'
+    rating_tag = b'<style data-mmg-name-ratings="3">'
     if page.find(rating_tag, 0, start) >= 0:
         return page
     end = page.find(b'</script>', start + len(gear))
@@ -45,10 +45,9 @@ def _upgrade_handback_view(page):
     kit = Path(os.environ.get('KIT_CODE') or Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit')
     head = page[:start]
     rating_style = rating_tag + (kit / 'name_ratings.css').read_bytes() + b'</style>'
-    previous_rating = br'<style data-mmg-name-ratings>.*?</style>'
-    if b'<style data-mmg-name-ratings>' in head:
-        head = re.sub(previous_rating, lambda _: rating_style, head, count=1, flags=re.S)
-    else:
+    previous_rating = br'<style data-mmg-name-ratings(?:="2")?>.*?</style>'
+    head, upgraded = re.subn(previous_rating, lambda _: rating_style, head, count=1, flags=re.S)
+    if not upgraded:
         head = head.replace(b'</head>', rating_style + b'</head>', 1)
 
     handback_tag = b'<script data-final-handback>'
@@ -60,7 +59,8 @@ def _upgrade_handback_view(page):
     # Some historical exports combine all feature CSS in one inline style.
     # Append current handback rules so surrounding dashboard styles stay intact.
     styles = (kit / 'final_handback.css').read_bytes()
-    head = head.replace(b'</head>', b'<style>' + styles + b'</style></head>', 1)
+    if styles not in head:
+        head = head.replace(b'</head>', b'<style>' + styles + b'</style></head>', 1)
 
     # The viewport observer is part of the generated dashboard script after its data.
     tail = page[end:]
@@ -73,23 +73,25 @@ def _upgrade_handback_view(page):
     return head + gear + (kit / 'onhire_gear.js').read_bytes() + tail
 
 def _upgrade_people_ratings(page):
-    """Add the starting-star fallback to the People views in a saved MMG report."""
+    """Update the unscored worker and company views in a saved MMG report."""
     kit = page.find(b'<script data-onhire-gear>')
     start = page.find(b'\nconst V={\n', kit) if kit >= 0 else -1
     end = page.find(b'/* ---------- tabs, motion', start) if start >= 0 else -1
     if end < 0:
         return page
     views = page[start:end]
-    if b'MMGOnHireGear?.startingStar?.(p.name)' in views:
+    building = b'window.MMGOnHireGear?.buildingRating?.(p.name)'
+    if building in views:
         return page
-    starter = b'window.MMGOnHireGear?.startingStar?.(p.name)'
+    if b'window.MMGOnHireGear?.startingStar?.(p.name)' in views:
+        return page[:start] + views.replace(b'window.MMGOnHireGear?.startingStar?.(p.name)', building) + page[end:]
     views = views.replace(b'<h3>${esc(n)}</h3>',
                           b"<h3>${esc(n)} ${window.MMGOnHireGear?.companyRating?.(n) || ''}</h3>", 1)
-    views = views.replace(b'${stars(p.rating)}</span>', b"${stars(p.rating) || " + starter + b" || ''}</span>", 1)
+    views = views.replace(b'${stars(p.rating)}</span>', b"${stars(p.rating) || " + building + b" || ''}</span>", 1)
     for fallback in (b"'<span class=\"pp-unrated\">Not rated yet</span>'",
                      b'`<div class="ssub" style="margin-top:10px;color:var(--mu);font-size:13px">'
                      b'No returns rating yet: fewer than 5 tools on record.</div>`'):
-        views = views.replace(b':' + fallback, b':(' + starter + b' || ' + fallback + b')', 1)
+        views = views.replace(b':' + fallback, b':(' + building + b' || ' + fallback + b')', 1)
     # Keep the rating within the worker's identity block when the saved view has
     # the matching header and action layout. Older layouts keep their own order.
     header_end = b"}</div></div></div>`+\n workerActions+rate+why+flags+"

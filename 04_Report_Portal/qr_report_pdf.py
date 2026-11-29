@@ -94,19 +94,13 @@ def observed(value, covered):
 
 
 def worker_shift_label(evidence):
-    """Keep pickup-based indications distinct from a verified roster in saved copies."""
+    """Display the worker's resolved shift on their report and in crew lists."""
     if not isinstance(evidence, dict):
         return ""
     shift = evidence.get("shift")
-    if shift not in ("day", "night"):
+    if shift not in ("day", "night") or evidence.get("source") not in ("roster", "pattern", "last_issue"):
         return "Shift unconfirmed"
-    duty = shift + " shift"
-    if evidence.get("source") == "roster":
-        return "Rostered " + duty
-    if evidence.get("source") == "pattern":
-        supporting = evidence.get(shift + "_shifts", 0)
-        return f"Usually {duty} ({supporting} of {evidence['sample']} recent pickup shifts)"
-    return "Last issue on " + duty if evidence.get("source") == "last_issue" else "Shift unconfirmed"
+    return "Day shift" if shift == "day" else "Night shift"
 
 
 def _handback_window(plan, rental_stamp, now):
@@ -206,10 +200,7 @@ class ReturnStars(Flowable):
         c.drawString(2, 37, self.label)
         c.setFont(self.bold, 9)
         c.setFillColor(INK)
-        c.drawString(2, 18 if self.score is None else 3, self.caption)
-        if self.score is None:
-            c.restoreState()
-            return
+        c.drawString(2, 3, self.caption)
         radius = 7.3
         for i in range(5):
             cx, cy = 9 + i * 19, 23
@@ -222,8 +213,7 @@ class ReturnStars(Flowable):
             star.close()
             c.setStrokeColor(MUTED)
             c.setLineWidth(.9)
-            c.setFillColor(white)
-            c.drawPath(star, fill=1, stroke=1)
+            c.drawPath(star, fill=0, stroke=1)
             fraction = min(1, max(0, (self.score or 0) - i))
             if fraction:
                 c.saveState()
@@ -343,9 +333,13 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
     same_shift = (rating or {}).get("same_shift")
     score = (rating or {}).get("score")
     paired = type(eligible) is int and type(same_shift) is int and 0 <= same_shift <= eligible
-    if not compact_list and tools_covered and paired and eligible >= 5 and score is not None and 1 <= score <= 5:
-        label = "CREW SAME-SHIFT RETURN RATING" if company_report else "SAME-SHIFT RETURN RATING"
-        badge = ReturnStars(score, label, f"{number(score)} / 5", bold)
+    if not compact_list:
+        earned = tools_covered and paired and eligible >= 5 and type(score) in (int, float) and 1 <= score <= 5
+        if earned:
+            label = "CREW SAME-SHIFT RETURN RATING" if company_report else "SAME-SHIFT RETURN RATING"
+            badge = ReturnStars(score, label, f"{number(score)} / 5", bold)
+        else:
+            badge = ReturnStars(None, "SAME-SHIFT RETURNS", "Building return rating", bold)
         banner = Table([[identity, badge]], colWidths=[CONTENT - 155, 155], splitInRow=1, hAlign="LEFT")
         banner.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                                     ("LEFTPADDING", (0, 0), (0, 0), 0),
@@ -429,19 +423,19 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
                              9, spaceAfter=5))
         if window and any(_earlier_issue(item, window) for group in groups for item in group["items"]):
             cutoff, _, stale = window
-            note = f"Earlier issue marks gear issued before {cutoff:%A %d %b, %H:%M} AEST."
+            prefix = "† Issued before the final shifts. " if compact_list else ""
+            note = f"{prefix}The final-shift pickup window began {cutoff:%A %d %b, %H:%M} AEST."
             if stale:
                 note += " The rental list predates this shift. Confirm these items with the tool store."
-            else:
-                note += " Check these items first when arranging returns."
             flow.append(para(note, 9, spaceAfter=5))
 
     def issue_cell(asset, issued):
         if compact_list and held_over_day(asset):
             issued += "*"
         if _earlier_issue(asset, window):
-            label = "Earlier issue · confirm still out" if window[2] and not compact_list else "Earlier issue"
-            return [para(issued, 8.8), para(label, 8, bold, ORANGE_INK)]
+            if compact_list:
+                return issued + "†"
+            return [para(issued, 8.8), para("Issued before the final shifts", 8, bold, ORANGE_INK)]
         return issued
 
     def holder_tables(groups):

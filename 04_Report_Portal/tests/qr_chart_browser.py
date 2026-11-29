@@ -48,7 +48,7 @@ def check(browser, fixture):
     expect(first_asset).to_contain_text(item["time"])
     assert first_asset.evaluate("element=>element.getBoundingClientRect().bottom<=innerHeight")
     expect(page.locator("#story-body")).to_be_hidden()
-    expect(page.locator("#name-rating")).to_contain_text("Starting star")
+    expect(page.locator("#name-rating")).to_contain_text("Building return rating")
     expect(page.locator("#name-rating")).to_contain_text("3 of 5 completed hires")
     page.locator("#name-rating").click()
     expect(page.locator("#return-rating")).to_be_focused()
@@ -65,7 +65,9 @@ def check(browser, fixture):
     timing.locator("summary").click()
     expect(timing.locator("tbody th")).to_have_text("25 Nov 2026")
     timing.locator("summary").click()
-    expect(page.locator("#name-rating .starting-star .starting-fill")).to_have_count(1)
+    for selector in ("#name-rating", "#return-rating"):
+        expect(page.locator(selector+" .rating-face")).to_have_count(5)
+        expect(page.locator(selector+" .rating-fill")).to_have_count(0)
     # Inspect rendered CSS geometry and the final SVG wet-layer clip, including subpixel values.
     result = page.evaluate("""() => {
         const d=document.createElement("div"), p=document.createElement("span");
@@ -195,8 +197,8 @@ def check(browser, fixture):
     report["returns"].update(score=7,rating_eligible=8)
     lookup()
     page.locator("#story-drawer > summary").click()
-    assert not page.locator(".rating-fill,.qualifying-track").count()
-    expect(page.locator("#return-rating")).to_contain_text("Rating unavailable")
+    assert not page.locator(".rating-fill").count()
+    expect(page.locator("#return-rating")).to_contain_text("Building return rating")
     chart = page.locator(".movement-figure")
     expect(chart.locator("svg")).to_have_attribute("aria-label", re.compile(r"Consumable issues by date.*issued 12$"))
     expect(chart.locator(".movement-issue")).to_have_count(1)
@@ -281,11 +283,11 @@ def check(browser, fixture):
     page.emulate_media(reduced_motion="reduce")
     for evidence, label, reason in (
         ({"source":"pattern", "shift":"night", "day_shifts":1, "night_shifts":4, "sample":5,
-          "issued_at":"2026-11-29T01:10:00"}, "Usually night shift", "4 of 5 recent shifts"),
+          "issued_at":"2026-11-29T01:10:00"}, "Night shift", "4 of 5 recent shifts"),
         ({"source":"last_issue", "shift":"day", "day_shifts":2, "night_shifts":2, "sample":4,
-          "issued_at":"2026-11-28T05:30:00"}, "Last issue · Day shift", "05:30"),
+          "issued_at":"2026-11-28T05:30:00"}, "Day shift", "05:30"),
         ({"source":"roster", "shift":"night", "shift_date":"2026-11-28"},
-         "Rostered · Night shift", "The site roster records night shift"),
+         "Night shift", "The site roster records night shift"),
         ({"source":"unconfirmed", "shift":None}, "Shift unconfirmed", "no confirmed roster entry"),
     ):
         report["shift_evidence"] = evidence
@@ -300,15 +302,18 @@ def check(browser, fixture):
         expect(shift).to_be_focused()
         page.locator("#reset").click()
         expect(page.locator("#worker-shift-evidence")).to_be_empty()
-    # Legacy and snapshot-only records still get a starting star without a numeric rating.
+    # Legacy and snapshot-only records also show five unfilled outlines.
     report["coverage"]["transactions_asat"]=None
     report["returns"].pop("rating_eligible",None)
     lookup()
-    expect(page.locator("#name-rating .starting-star")).to_be_visible()
-    expect(page.locator("#name-rating")).to_contain_text("Starting star")
+    expect(page.locator("#name-rating .rating-building")).to_be_visible()
+    expect(page.locator("#name-rating")).to_contain_text("Building return rating")
     expect(page.locator("#name-rating")).not_to_contain_text("of 5")
     page.locator("#name-rating").click()
     expect(page.locator("#return-rating")).to_be_focused()
+    for selector in ("#name-rating", "#return-rating"):
+        expect(page.locator(selector+" .rating-face")).to_have_count(5)
+        expect(page.locator(selector+" .rating-fill")).to_have_count(0)
     assert not errors, errors
     bp.close()
 

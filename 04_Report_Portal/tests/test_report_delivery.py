@@ -75,7 +75,7 @@ class ReportDelivery(unittest.TestCase):
         self.assertEqual(self.get(path, self.auth)[0].status, 404)
         self.assertNotEqual(self.get("/", self.auth)[1], html)
 
-    def test_saved_people_views_add_starting_stars_without_changing_existing_scores_or_stock(self):
+    def test_saved_people_views_upgrade_unscored_ratings_and_preserve_existing_scores_and_stock(self):
         cells = b"${stars(p.rating)}</span>:'<span class=\"pp-unrated\">Not rated yet</span>'"
         stock = b'<script id="report-snapshot">' + cells + b'</script>'
         old = (stock + b'<script data-onhire-gear></script><script>\nconst V={\n'
@@ -86,7 +86,9 @@ class ReportDelivery(unittest.TestCase):
                  b'/* ---------- tabs, motion')
         updated = report_delivery._upgrade_people_ratings(old)
         self.assertTrue(updated.startswith(stock))
-        self.assertEqual(updated.count(b'?.startingStar?.(p.name)'), 3)
+        self.assertEqual(updated.count(b'?.buildingRating?.(p.name)'), 3)
+        previous = updated.replace(b'?.buildingRating?.(p.name)', b'?.startingStar?.(p.name)')
+        self.assertEqual(report_delivery._upgrade_people_ratings(previous), updated)
         self.assertIn(b'?.companyRating?.(n)', updated)
         self.assertIn(b'${stars(p.rating) ||', updated)
         self.assertIn(b'</div>${rate}</div></div>', updated)

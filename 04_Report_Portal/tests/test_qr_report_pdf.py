@@ -23,6 +23,14 @@ def projection(count):
 
 
 class ScopedPdfTests(unittest.TestCase):
+    def test_worker_shift_label_is_consistent_across_record_sources(self):
+        from qr_report_pdf import worker_shift_label
+        for source in ('roster', 'pattern', 'last_issue'):
+            for shift in ('day', 'night'):
+                with self.subTest(source=source, shift=shift):
+                    self.assertEqual(worker_shift_label(dict(source=source, shift=shift)), shift.title() + ' shift')
+        self.assertEqual(worker_shift_label(dict(source='unconfirmed', shift=None)), 'Shift unconfirmed')
+
     def test_both_qr_reports_and_pdfs_share_stock_palette(self):
         from qr_palette import PRINT_INKS, STOCK_PALETTE_CSS
         from qr_report_pdf import ISSUED, PEAK, RETURNED
@@ -38,11 +46,12 @@ class ScopedPdfTests(unittest.TestCase):
         from reportlab.pdfgen.canvas import Canvas
         from qr_report_pdf import ReturnStars
 
-        for score, filled, clips in ((None, 0, 0), (2.5, 3, 1), (5, 5, 0)):
+        for score, filled, clips in ((None, 0, 0), (1, 1, 0), (2.5, 3, 1), (5, 5, 0)):
             with self.subTest(score=score):
                 canvas = Canvas(BytesIO(), pageCompression=0)
                 ReturnStars(score, "Same-shift returns", "Rating", "Helvetica").drawOn(canvas, 0, 0)
                 stream = canvas.getCurrentPageContent()
+                self.assertEqual(stream.count(" l h\nS\n"), 5)
                 # ReportLab's RGB command for the brand swatch, #F26222.
                 self.assertEqual(stream.count(".94902 .384314 .133333 rg"), filled)
                 self.assertEqual(len(re.findall(r"re W\*? n", stream)), clips)
@@ -167,13 +176,16 @@ class ScopedPdfTests(unittest.TestCase):
                                               ("company", True, False), ("person", False, True)):
                 with self.subTest(kind=kind, list_only=list_only, holdings=holdings):
                     pdf = render_pdf(dict(stock, kind=kind, holdings_only=holdings), returns_only=list_only, now=now)
+                    pdf = pdf.replace(b") Tj T* (", b" ")
                     self.assertIn(b"30 Nov 2026 05:39 AEST", pdf)
                     self.assertIn(b"The rental list predates this shift", pdf)
+                    self.assertIn(b"Issued before", pdf)
                     for i, item in enumerate(rows):
                         section = pdf.split(item["item"].encode(), 1)[1]
                         if i + 1 < len(rows):
                             section = section.split(rows[i + 1]["item"].encode(), 1)[0]
-                        self.assertEqual(b"Earlier issue" in section, i in (0, 3), i)
+                        marked = rb"\206)" in section if holdings or list_only else b"(Issued before" in section
+                        self.assertEqual(marked, i in (0, 3), i)
 
     def test_handback_print_window_and_future_issue_boundaries(self):
         from qr_report_pdf import _handback_window, _earlier_issue
@@ -439,6 +451,7 @@ class ScopedPdfTests(unittest.TestCase):
         self.assertNotIn(b"RET-A", crew)
         self.assertLess(crew.index(b"Date hired".upper()), crew.index(b"Last fully covered shift"))
         no_period = self.output(dict(company, coverage={}, handover={"shift": None}))
+        self.assertIn(b"Building return rating", no_period)
         self.assertNotIn(b"CREW SAME-SHIFT RETURN RATING", no_period)
         self.assertNotIn(b"4 / 5", no_period)
         self.assertIn(b"Complete shift totals are unavailable", no_period)

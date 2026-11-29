@@ -137,13 +137,13 @@ def exercise(browser, scope, fixture):
     open_report()
     expect(page.locator(".handback-flag")).to_have_count(0)
     page.clock.fast_forward(61_000)
-    expect(page.locator(".handback-flag").first).to_have_text("Check still out")
+    expect(page.locator(".handback-flag").first).to_have_text("Issued before the final shifts")
     expect(page.locator(".handback-summary")).to_contain_text("Confirm the current balance")
     if scope == "company":
         expect(page.locator("#current-holders summary .handback-count").first).to_be_visible()
     selector = "#person-shift" if scope == "personal" else "#current-holders > details > summary"
     shift_badge = page.locator(selector+" .worker-shift-badge").first
-    expect(shift_badge).to_have_text("Last issue · Day shift")
+    expect(shift_badge).to_have_text("Day shift")
     shift_badge.focus()
     shift_badge.press("Enter")
     expect(page.locator("#worker-shift-dialog")).to_be_visible()
@@ -238,6 +238,10 @@ def exercise(browser, scope, fixture):
         eligible = sum(a["held_over_24h"] for g in report["hires"] for a in g["items"])
         assert sum("*" in s for s in page.locator("#onhire-print tbody td:last-child").all_text_contents()) == eligible
         assert ("* Held over 24 hours" in page.locator("#onhire-print .print-count").inner_text()) == bool(eligible)
+        issue_cells = page.locator("#onhire-print tbody td:last-child").all_text_contents()
+        assert sum("†" in s for s in issue_cells) == page.locator("#current-gear .handback-flag").count()
+        expect(page.locator("#onhire-print .print-count")).to_contain_text("† Issued before the final shifts")
+        expect(page.locator("#onhire-print header")).to_contain_text("Confirm current holdings")
         # A closing note after a full table can force an extra sheet without any assets.
         expect(page.locator("#onhire-print > table:last-child")).to_have_count(1)
         expect(page.locator("#onhire-print header")).to_contain_text("Andrew Fisher")

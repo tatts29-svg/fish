@@ -385,7 +385,7 @@
         const asset = issuedAssets.get(row);
         if (!asset || helper.classify(state, asset.date, asset.time) !== "earlier") continue;
         const issued = row.querySelector('td[data-label="Issued (AEST)"]');
-        issued.append(el("span","handback-flag",state.stale ? "Check still out" : "Check return first"));
+        issued.append(el("span","handback-flag","Issued before the final shifts"));
         row.classList.add("handback-priority");
         count++;
       }
@@ -393,7 +393,7 @@
       earlier += count;
       entry.classList.add("handback-priority");
       const heading = entry.querySelector(":scope > summary");
-      if (heading) heading.append(el("span","handback-count",count+" to check first"));
+      if (heading) heading.append(el("span","handback-count",units(count,"earlier issue")));
     }
     if (!earlier && !state.stale) return;
     const note = panel.querySelector(".final-return-rule");
@@ -403,7 +403,7 @@
       if (state.stale) {
         const source = state.snapshotLabel ? "Last rental list "+state.snapshotLabel+"." : "Rental stock time unavailable.";
         summary.append(source+" Confirm the current balance with the tool store.");
-      } else summary.append("Check these items first when returning gear.");
+      }
       note.after(summary);
     }
   }
@@ -717,11 +717,12 @@
       validCount(record.same_shift) && record.same_shift <= record.rating_eligible && finite(record.score) &&
       record.score >= 1 && record.score <= 5;
   }
+  const buildingRatingLabel="Building return rating";
   function holderRating(record,covered) {
     const score=covered && earnedRating(record) ? record.score : null;
     const mark=el("span","holder-rating");
     mark.id="holder-rating-"+(++holderRatingId);
-    const label=score===null ? "Starting star" : fmt(score)+" / 5";
+    const label=score===null ? buildingRatingLabel : fmt(score)+" / 5";
     const progress=score===null && covered && validCount(record?.rating_eligible) && record.rating_eligible<5
       ? fmt(record.rating_eligible)+" of 5 timed hires" : "";
     mark.title=score===null ? [label,progress].filter(Boolean).join(" · ") : label+" · Same-shift return rating";
@@ -733,27 +734,32 @@
     return mark;
   }
   function stars(value, prefix="rating") {
-    const starting=value===null;
-    const chart=svgNode("svg",{viewBox:starting ? "0 0 54 54" : "0 0 278 54",
-      class:starting ? "rating-stars starting-star" : "rating-stars","aria-hidden":"true",focusable:"false"});
+    const building=value===null;
+    const chart=svgNode("svg",{viewBox:"0 0 278 54",
+      class:building ? "rating-stars rating-building" : "rating-stars","aria-hidden":"true",focusable:"false"});
     const defs=svgNode("defs"),path="M24 3.1 30.3 16.3 45.1 18.4 34.4 28.9 37 43.7 24 36.7 11 43.7 13.6 28.9 2.9 18.4 17.7 16.3Z";
     const clip=svgNode("clipPath",{id:prefix+"-star-cut"});
     clip.append(svgNode("path",{d:path}));defs.append(clip);
     chart.append(defs);
     const glow=svgNode("g",{class:"rating-glow"});
-    for(let i=0;i<(starting ? 1 : 5);i++){
-      const amount=starting ? 1 : Math.max(0,Math.min(1,value-i));
+    for(let i=0;i<5;i++){
+      const amount=building ? 0 : Math.max(0,Math.min(1,value-i));
       const position="translate("+(i*56+2)+" 3)";
       const anchor=svgNode("g",{transform:position});
-      const face=svgNode("g",{class:starting ? "rating-face starting" : amount>0 ? "rating-face rated" : "rating-face"});
-      face.append(svgNode("path",{d:path,fill:"none",stroke:"var(--on-3)","stroke-width":"1.35","stroke-linejoin":"round"}));
+      const face=svgNode("g",{class:amount>0 ? "rating-face rated" : "rating-face"});
+      const outline=svgNode("path",{d:path,fill:"none",stroke:"var(--on-3)","stroke-width":"1.45","stroke-linejoin":"round"});
+      face.append(outline);
+      if (building) {
+        outline.id=prefix+"-outline-"+i;
+        glow.append(svgNode("use",{href:"#"+outline.id,transform:position}));
+      }
       if(amount>0){
         if(prefix==="identity") face.style.setProperty("--star-order",i);
         const id=prefix+"-lit-"+i;
         const cut=svgNode("g",{id,"clip-path":"url(#"+prefix+"-star-cut)"});
         // The symmetric star spans x=2.9..45.1. A half rating ends at the centre point.
         const w=2.9+(45.1-2.9)*amount;
-        cut.append(svgNode("rect",{x:0,y:0,width:w,height:48,fill:"var(--coates)",class:starting ? "starting-fill" : "rating-fill"}));
+        cut.append(svgNode("rect",{x:0,y:0,width:w,height:48,fill:"var(--coates)",class:"rating-fill"}));
         face.append(cut);
         glow.append(svgNode("use",{href:"#"+id,transform:position}));
       }
@@ -783,7 +789,8 @@
     const panel=section(parent,personal ? "Your return record" : "Crew return record",null,true);
     panel.id="return-rating";panel.tabIndex=-1;panel.classList.add("return-panel");
     if (!coveredTransactions(r.coverage)) {
-      panel.append(el("p","empty","A tool transaction export with a dated reporting period is needed to show your return record."));return;
+      panel.append(el("strong","qualifying-label",buildingRatingLabel),stars(null),
+        el("p","empty","A tool transaction export with a dated reporting period is needed to show your return record."));return;
     }
     panel.append(el("p","note","Tool transaction export · "+when(r.coverage.transactions_asat)+" AEST"));
     const earned=earnedRating(ret), qualifying=validCount(ret.rating_eligible) && ret.rating_eligible<5;
@@ -793,13 +800,9 @@
       const score=el("strong","rating-value",fmt(ret.score));
       score.append(el("span",""," / 5"));
       art.append(el("p","rating-label","Same-shift return rating"),score,stars(ret.score));
-    } else if(qualifying) {
-      art.append(el("p","rating-label","Same-shift return rating"),el("strong","qualifying-label",personal ? "Building your rating" : "Building the crew rating"));
-      const progress=el("div","qualifying-track");progress.setAttribute("aria-hidden","true");
-      for(let i=0;i<5;i++)progress.append(el("span",i<ret.rating_eligible?"qualified":""));
-      art.append(progress);
     } else {
-      art.append(el("strong","qualifying-label","Rating unavailable"));
+      art.append(el("strong","qualifying-label",buildingRatingLabel),stars(null));
+      if (qualifying) art.append(el("p","rating-status",fmt(ret.rating_eligible)+" of 5 timed hires"));
     }
     stage.append(art);
     const evidence=el("div","rating-evidence");
@@ -1139,16 +1142,16 @@
     let label="Shift unconfirmed";
     let explanation="The current shutdown records have no confirmed roster entry or timed equipment issue for this worker.";
     if(source==="roster" && evidence.shift_date){
-      label="Rostered · "+named;
+      label=named;
       explanation="The site roster records "+named.toLowerCase()+" starting "+when(evidence.shift_date)+".";
     } else if(source==="pattern" && validCount(evidence.sample) && evidence.sample>=3) {
       const count=shift==="night" ? evidence.night_shifts : evidence.day_shifts;
       if(validCount(count) && count<=evidence.sample) {
-        label="Usually "+named.toLowerCase();
+        label=named;
         explanation=fmt(count)+" of "+fmt(evidence.sample)+" recent shifts with a recorded equipment issue were "+shift+" shifts. The latest issue also falls in this pickup window.";
       }
     } else if(source==="last_issue" && evidence.issued_at) {
-      label="Last issue · "+named;
+      label=named;
       explanation="The most recent equipment issue was recorded on "+when(evidence.issued_at)+" AEST.";
     }
     const button=el("button","worker-shift-badge",label);
@@ -1230,7 +1233,7 @@
     } else {
       const progress=tools && validCount(eligible) && eligible<5 ? fmt(eligible)+" of 5 completed hires towards a rating"
         : "Same-shift rating awaiting timed returns";
-      rating.append(stars(null,"identity"),el("strong","starting-label","Starting star"),el("span","rating-status",progress));
+      rating.append(stars(null,"identity"),el("strong","building-label",buildingRatingLabel),el("span","rating-status",progress));
     }
     $("direction-strap").classList.toggle("follow-up",!personal && handover.unassigned_assets>0);
     $("direction-strap").textContent=personal ?
@@ -1535,7 +1538,7 @@
       const body=table.createTBody();
       const handback=window.MMGFinalHandback;
       const state=r.return_instruction && handback?.state(r.return_instruction,r.coverage?.rental_asat || r.asat,Date.now());
-      let marked=false;
+      let marked=false, earlier=false;
       for (const group of groups) {
         for (const asset of group.items) {
           const row=body.insertRow();
@@ -1548,11 +1551,17 @@
           issued.textContent=issueStamp(asset)+(held ? "*" : "");
           if (held) marked=true;
           if (state && handback.classify(state,asset.date,asset.time)==="earlier") {
-            issued.append(el("small","",state.stale ? "Check still out" : "Check return first"));
+            issued.append("†");
+            earlier=true;
           }
         }
       }
       if (marked) count.append(" · * Held over 24 hours at this snapshot.");
+      if (earlier) count.append(" · † Issued before the final shifts.");
+      if (state?.stale) {
+        const source=state.snapshotLabel ? "The rental list predates this shift." : "Rental snapshot time unavailable.";
+        header.append(el("p","",source+" Confirm current holdings with the tool store."));
+      }
       sheet.append(table);
     } else {
       const clear=r.hire_count===0 && (r.asat || r.coverage?.rental_asat);

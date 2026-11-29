@@ -3900,13 +3900,13 @@ asset(item){
 co(n){const rs=D.onhire.filter(r=>r.co==n),ppl=[...new Set(rs.map(r=>r.pk))];
  return `<div class="dh"><div><h3>${esc(n)} ${window.MMGOnHireGear?.companyRating?.(n) || ''}</h3><div class="ssub">${plural(rs.length,'item')} on hire · ${plural(ppl.length,'person','people')}</div></div></div>`+
  (rs.length?window.MMGOnHireGear?.reportActions(n)||'':'')+
- `<h5>People</h5><div class="chips">${ppl.map(k=>{const p=PB[k]||{name:k};return `<span class="chip" data-open="p:${esc(k)}"><b>${rs.filter(r=>r.pk==k).length}</b>${esc(p.name)} ${stars(p.rating) || window.MMGOnHireGear?.startingStar?.(p.name) || ''}</span>`}).join('')}</div>`+
+ `<h5>People</h5><div class="chips">${ppl.map(k=>{const p=PB[k]||{name:k};return `<span class="chip" data-open="p:${esc(k)}"><b>${rs.filter(r=>r.pk==k).length}</b>${esc(p.name)} ${stars(p.rating) || window.MMGOnHireGear?.buildingRating?.(p.name) || ''}</span>`}).join('')}</div>`+
  `<h5>On hire now</h5>`+tbl(['Person','Item','Item number','Hired · days on hire'],rs.map(r=>ohRow(r,1)))},
 p(k){const p=PB[k];if(!p)return '<div class="dh"><h3>No record</h3></div>';const rs=D.onhire.filter(r=>r.pk==k);
  const holder=rs[0];
  const workerActions=holder?.who && rs.every(r=>r.co===holder.co && r.who===holder.who)
   ?window.MMGOnHireGear?.reportActions(holder.co,holder.who)||'':'';
- const rate=p.rating!=null?`<div style="margin-top:12px">${stars(p.rating,'lg')} <b style="font-size:17px;margin-left:8px">${p.rating} out of 5</b> <span style="color:var(--mu);font-size:13px;margin-left:6px">returns rating</span></div>`:(window.MMGOnHireGear?.startingStar?.(p.name) || `<div class="ssub" style="margin-top:10px;color:var(--mu);font-size:13px">No returns rating yet: fewer than 5 tools on record.</div>`);
+ const rate=p.rating!=null?`<div style="margin-top:12px">${stars(p.rating,'lg')} <b style="font-size:17px;margin-left:8px">${p.rating} out of 5</b> <span style="color:var(--mu);font-size:13px;margin-left:6px">returns rating</span></div>`:(window.MMGOnHireGear?.buildingRating?.(p.name) || `<div class="ssub" style="margin-top:10px;color:var(--mu);font-size:13px">No returns rating yet: fewer than 5 tools on record.</div>`);
  const why=p.rating==null?'':p.left>0?`<div class="note w"><b>${plural(p.left,'tool')} not returned</b> by the end of a shut.</div>`:`<div class="note g"><b>Returned everything:</b> ${fmt(p.ret)} of ${fmt(p.iss)} tools. ${pct(p.w12)} were back within the same shift (12 hours).</div>`;
  const flags=p.flags.map(f=>`<div class="note"><b>High ${esc(lc(f.type))} use:</b> ${f.units} units a shut. Most people who draw them take about ${f.typical}.</div>`).join('');
  const cmax=Math.max(0,...p.cons.map(c=>c.units));
@@ -4070,7 +4070,7 @@ function initPeople(){const rated=D.people.filter(p=>p.rating!=null),fl=D.people
 $('#pp-lead').textContent=`Everyone who has used the ${CLIENT} tool store. The returns rating shows how promptly each person brings tools back; a flag marks unusually high use of one consumable type.`;
 stats($('#pp-stats'),[[D.people.length,'People on record'],[now.length,'Holding gear now'],[rated.filter(p=>p.rating>=4.5).length,`Rated 4.5 or better, of ${rated.length} rated`],[fl.length,'Flagged for high consumable use',fl.length?'w':'']]);
 let mode='all',q='';
-const rowP=p=>`<button type="button" class="prow pp-entry" data-open="p:${esc(p.key)}"><span class="pp-identity"><strong class="pn">${esc(p.name)}</strong><span class="pc">${esc(p.co)}</span></span><span class="pp-rating">${p.rating!=null?`${stars(p.rating)}<span class="pp-score" aria-hidden="true">${esc(p.rating)} / 5</span>`:(window.MMGOnHireGear?.startingStar?.(p.name) || '<span class="pp-unrated">Not rated yet</span>')}</span><span class="tags pp-status">${p.now?`<span class="pill pp-out">${p.now} out now</span>`:''}${p.flags.map(f=>`<span class="pill w">High ${esc(lc(f.type))}</span>`).join('')}</span></button>`;
+const rowP=p=>`<button type="button" class="prow pp-entry" data-open="p:${esc(p.key)}"><span class="pp-identity"><strong class="pn">${esc(p.name)}</strong><span class="pc">${esc(p.co)}</span></span><span class="pp-rating">${p.rating!=null?`${stars(p.rating)}<span class="pp-score" aria-hidden="true">${esc(p.rating)} / 5</span>`:(window.MMGOnHireGear?.buildingRating?.(p.name) || '<span class="pp-unrated">Not rated yet</span>')}</span><span class="tags pp-status">${p.now?`<span class="pill pp-out">${p.now} out now</span>`:''}${p.flags.map(f=>`<span class="pill w">High ${esc(lc(f.type))}</span>`).join('')}</span></button>`;
 const F={all:p=>1,now:p=>p.now,top:p=>p.rating>=4.5,flag:p=>p.flags.length};
 function list(){const Q=q.trim().toUpperCase();let all=D.people.filter(p=>F[mode](p)&&(!Q||p.name.toUpperCase().includes(Q)||p.co.toUpperCase().includes(Q)));
 if(mode=='top')all=all.slice().sort((a,b)=>b.rating-a.rating||b.iss-a.iss);

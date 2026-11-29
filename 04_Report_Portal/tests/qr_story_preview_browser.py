@@ -69,12 +69,12 @@ def check(browser, fixture, personal):
     lookup()
     expect(page.locator("#current-gear .handback-flag").first).to_be_visible()
     rating = page.locator("#name-rating")
-    expect(rating.locator(".rating-face")).to_have_count(1 if personal else 5)
+    expect(rating.locator(".rating-face")).to_have_count(5)
     expect(rating).to_contain_text("3 of 5" if personal else "4.5 / 5")
     for width in (320, 1440, 3840, 390):
         page.set_viewport_size({"width": width, "height": 844})
         strip = rating.locator("svg").bounding_box()
-        assert strip["width"] >= (32 if personal else 160 if width < 768 else 200), strip
+        assert strip["width"] >= (160 if width < 768 else 200), strip
         assert strip["x"] >= 0 and strip["x"] + strip["width"] <= width, strip
         if not personal:
             assert page.locator(".holder-rating").evaluate_all("""marks=>marks.every(mark=>{
@@ -83,8 +83,9 @@ def check(browser, fixture, personal):
             })""")
     if personal:
         expect(rating.locator(".rated")).to_have_count(0)
-        expect(rating).to_contain_text("Starting star")
-        expect(rating.locator(".starting-fill")).to_have_count(1)
+        expect(rating).to_contain_text("Building return rating")
+        expect(rating.locator(".rating-fill")).to_have_count(0)
+        assert rating.locator(".rating-face > path").evaluate_all("ns=>ns.every(n=>getComputedStyle(n).fill==='none')")
     else:
         expect(rating.locator(".rated")).to_have_count(5)
         expect(rating.locator(".rated").first).to_have_css("animation-name", "rating-star-arrive")
@@ -94,8 +95,9 @@ def check(browser, fixture, personal):
             expect(marks).to_have_count(2)
             expect(marks.first).to_have_accessible_name("2.5 / 5 · Same-shift return rating")
             expect(marks.first.locator(".rating-fill").last).to_have_attribute("width","24")
-            expect(marks.last).to_have_accessible_name("Starting star")
-            expect(marks.last.locator(".starting-fill")).to_have_count(1)
+            expect(marks.last).to_have_accessible_name("Building return rating")
+            expect(marks.last.locator(".rating-face")).to_have_count(5)
+            expect(marks.last.locator(".rating-fill")).to_have_count(0)
     glow=rating.locator(".rating-glow")
     expect(glow).to_have_css("animation-iteration-count", "infinite")
     expect(glow).to_have_css("animation-play-state", "running")
@@ -106,7 +108,7 @@ def check(browser, fixture, personal):
         return Number(getComputedStyle(e).opacity);
       });
     }""")
-    assert levels[0] < .05 and levels[1] > .85 and levels[2] < .05, levels
+    assert levels[0] < .05 and levels[1] > (.4 if personal else .85) and levels[2] < .05, levels
     expect(page.locator(".sp-handback summary")).to_contain_text("Day Mon 18:00 · Mon night ends Tue 06:00")
     handback = page.locator(".sp-handback")
     handback.locator("summary").click()

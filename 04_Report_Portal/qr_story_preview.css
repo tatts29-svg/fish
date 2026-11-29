@@ -53,7 +53,7 @@
     display: inline-grid; justify-items: start; align-content: center; gap: .12rem;
     min-height: 44px; padding: .12rem 0; text-align: start;
   }
-  html.qr-story-preview #report .rating-stage .rating-face>path:first-child { stroke: #f78343; stroke-width: 1.35px; vector-effect: non-scaling-stroke; }
+  html.qr-story-preview #report .rating-stage .rating-face>path:first-child { stroke-width: 1.35px; vector-effect: non-scaling-stroke; }
   html.qr-story-preview #report #name-rating .rating-status {
     display: block; color: var(--sp-silver); font-size: .72rem; line-height: 1.25;
     text-align: start; text-wrap: pretty;

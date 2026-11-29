@@ -26,7 +26,7 @@ window.MMGOnHireGear = (() => {
     const label = heldOverDay && (!known || row.on_hire_days === 1) ? 'Held over 24 hours'
       : known ? row.hire_age_label + ' on hire' : 'Age unavailable';
     const issue = review?.issues.get(row);
-    const flag = issue === 'earlier' ? `<span class="oh-final-flag">${review.state.stale ? 'Check still out' : 'Check return first'}</span>`
+    const flag = issue === 'earlier' ? '<span class="oh-final-flag">Issued before the final shifts</span>'
       : issue === 'unknown' ? '<span class="oh-final-unknown">Issue timing unconfirmed</span>' : '';
     return `<span class="oh-gear-piece"${heldOverDay ? ' data-held-over-day title="Held over 24 hours at the rental snapshot"' : ''}${issue ? ' data-final-issue="'+issue+'"' : ''}><span class="oh-asset-prefix">${prefix}</span> ${identifier}
       <span class="oh-hire-age" data-age-band="${band}">${esc(label)}</span>${flag}</span>`;
@@ -60,10 +60,10 @@ window.MMGOnHireGear = (() => {
     return 1 + Math.floor((16*pair.same+pair.eligible)/(2*pair.eligible))/2;
   }
 
-  function startingStar(name) {
+  function buildingRating(name) {
     if (missingHireName(name) || !/\p{L}/u.test(name) ||
         /(?:^store account$|free issue$|tool store consumables issue$)/i.test(name.trim())) return '';
-    return '<span class="mmg-starting-star"><svg class="stars single-star" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><g class="starter-face"><use class="star-earned" href="#rating-star"/></g></svg><span>Starting star</span></span>';
+    return '<span class="mmg-building-rating"><svg class="stars" width="100" height="20" viewBox="0 0 100 20" aria-hidden="true" focusable="false"><use class="star-shell" href="#rating-strip"/></svg><span>Building return rating</span></span>';
   }
 
   function companyRating(name) {
@@ -73,7 +73,7 @@ window.MMGOnHireGear = (() => {
 
   function nameRating(name,score) {
     if (missingHireName(name)) return '';
-    if (score === null) return startingStar(name);
+    if (score === null) return buildingRating(name);
     const label = 'Same-shift return rating this shutdown: ' + fmt(score) + ' out of 5';
     return `<span class="oh-name-rating" role="img" aria-label="${label}" title="${label}">
       <span aria-hidden="true">${stars(score)}</span><b aria-hidden="true">${fmt(score)} / 5</b></span>`;
@@ -99,11 +99,7 @@ window.MMGOnHireGear = (() => {
 
   function shiftLabel(evidence) {
     const duty = {day:'Day shift', night:'Night shift'}[evidence?.shift];
-    if (!duty) return 'Shift unconfirmed';
-    if (evidence.source === 'pattern') return 'Usually ' + duty.toLowerCase();
-    if (evidence.source === 'roster') return 'Rostered · ' + duty;
-    if (evidence.source === 'last_issue') return 'Last issue · ' + duty;
-    return 'Shift unconfirmed';
+    return duty && ['pattern','roster','last_issue'].includes(evidence.source) ? duty : 'Shift unconfirmed';
   }
 
   function shiftBadge(evidence, id) {
@@ -144,7 +140,7 @@ window.MMGOnHireGear = (() => {
   }
 
   function countLine(rows, count, review) {
-    const priority = count ? `<span class="oh-earlier-count">${fmt(count)} to check</span>` : '';
+    const priority = count ? `<span class="oh-earlier-count">${plural(count,'earlier issue')}</span>` : '';
     return `<small>${plural(rows.length,'asset')} ${review?.state.stale ? 'on snapshot' : 'still out'}${priority}</small>`;
   }
 
@@ -153,7 +149,7 @@ window.MMGOnHireGear = (() => {
     const count = earlierCount(rows, review);
     const collection = review.state.phase === 'collection';
     const heading = collection ? 'Demobilisation returns' : 'Final shift returns';
-    const total = count ? plural(count, 'earlier issue') + ' to check' : 'No confirmed earlier issues in this selection';
+    const total = count ? plural(count, 'earlier issue') : 'No confirmed earlier issues in this selection';
     const plan = D.return_instruction;
     const dayDate = shiftDate(plan.day_shift_date), finishDate = shiftDate(plan.night_finish_date);
     const deadlines = collection
@@ -305,5 +301,5 @@ window.MMGOnHireGear = (() => {
     }
     window.MMGOnhireReportActions.open(request);
   });
-  return {mount,shiftLabel,reportActions,startingStar,companyRating};
+  return {mount,shiftLabel,reportActions,buildingRating,companyRating};
 })();
