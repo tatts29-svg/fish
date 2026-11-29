@@ -94,8 +94,8 @@ window.MMGOnHireGear = (() => {
 
   const reportIcons = {
     print:'M5 5V2h6v3M4 12H2V6h12v6h-2M4 9h8v5H4zM11.5 7h.01',
-    email:'M1.5 3.5h13v9h-13zM2 4l6 4.6L14 4',
-    save:'M8 1.5v9M4.5 7L8 10.5 11.5 7M2.5 12.5v2h11v-2'
+    save:'M8 1.5v9M4.5 7L8 10.5 11.5 7M2.5 12.5v2h11v-2',
+    email:'M1.5 3.5h13v9h-13zM2 4l6 4.6L14 4'
   };
   function reportActions(company,worker) {
     if(!company || worker==='' || !location.protocol.startsWith('http') || !window.MMGOnhireReportActions?.open)return '';
