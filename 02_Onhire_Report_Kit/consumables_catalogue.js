@@ -204,7 +204,7 @@ window.MMGConsumablesCatalogue = (() => {
     const periodDates=new Map((data.consumable_usage?.history||[]).map(r=>[r.id,r.start||'']));
     const periods=[...(stock.annual?.periods||[])].filter(p=>p.complete)
       .sort((a,b)=>(periodDates.get(b.id)||'').localeCompare(periodDates.get(a.id)||'')||b.year-a.year||order.compare(b.label,a.label));
-    const products = stock.products.map(p => {
+    const products = stock.products.map((p,index) => {
       const lines = (p.lines || []).filter(i=>Number.isInteger(i) && data.clines[i]);
       const entries = lines.map(i=>data.clines[i]);
       const first = entries[0];
@@ -226,7 +226,7 @@ window.MMGConsumablesCatalogue = (() => {
       const usage=data.consumable_usage?.rows?.[p.usage_index];
       const readings=new Map((usage?.history||[]).filter(r=>r.qualified&&Number.isFinite(r.issued)).map(r=>[r.id,r]));
       const past=periods.filter(period=>readings.has(period.id)).map(period=>({...readings.get(period.id),label:period.label}));
-      return {...p,name,category,lines,photo,codes,term,low,min,max,orderQuantity,past,averageNet:usage?.average_net,netShuts:usage?.net_shuts,sds:sds.length===1?sds[0]:null};
+      return {...p,index,name,category,lines,photo,codes,term,low,min,max,orderQuantity,past,averageNet:usage?.average_net,netShuts:usage?.net_shuts,sds:sds.length===1?sds[0]:null};
     });
     const families = [...new Set(products.map(p=>p.category))].sort(order.compare);
     const byCategory = new Map((stock.categories || []).map(c=>[c.name,c]));
@@ -251,15 +251,26 @@ window.MMGConsumablesCatalogue = (() => {
       const count=Number.isInteger(p.netShuts) ? p.netShuts : 0;
       const completed=p.past.length+' completed '+(p.past.length===1?'shutdown':'shutdowns');
       const coverage=count<p.past.length ? count+' of '+completed+' with net usage' : completed;
+      const accessible='Usage by shutdown for '+p.name+', '+coverage;
+      return '<details class="catalogue-product-history" data-history-product="'+p.index+'"><summary class="catalogue-history-summary" aria-label="'+esc(accessible)+'"><span class="catalogue-history-caption">Usage by shutdown'+
+        '<small>'+coverage+'</small></span><i aria-hidden="true"></i></summary></details>';
+    }
+    function renderProductHistory(detail) {
+      if(detail.querySelector('table'))return;
+      const p=products[Number(detail.dataset.historyProduct)];
       const rows=p.past.map(r=>'<tr data-period="'+esc(r.id)+'"><th scope="row">'+esc(r.label)+'</th>'+
         '<td data-metric="issued">'+amount(r.issued)+'</td><td data-metric="net">'+
         (Number.isFinite(r.net)?amount(r.net):'—')+(hasNetReturns(r)?' <small>net returns</small>':'')+'</td></tr>').join('');
-      const accessible='Usage by shutdown for '+p.name+', '+coverage;
-      return '<details class="catalogue-product-history"><summary class="catalogue-history-summary" aria-label="'+esc(accessible)+'"><span class="catalogue-history-caption">Usage by shutdown'+
-        '<small>'+coverage+'</small></span><i aria-hidden="true"></i></summary><table data-product-history aria-label="Past shutdown usage for '+
-        esc(p.name)+'"><thead><tr><th scope="col">Shutdown</th><th scope="col">Quantity issued</th><th scope="col">Net usage</th></tr></thead><tbody>'+
-        rows+'</tbody></table></details>';
+      detail.insertAdjacentHTML('beforeend','<table data-product-history aria-label="Past shutdown usage for '+esc(p.name)+'"><thead><tr><th scope="col">Shutdown</th><th scope="col">Quantity issued</th><th scope="col">Net usage</th></tr></thead><tbody>'+
+        rows+'</tbody></table>');
     }
+    list.addEventListener('toggle',event=>{
+      const detail=event.target;
+      if(detail.open && detail.matches('details[data-history-product]'))renderProductHistory(detail);
+    },true);
+    window.addEventListener('beforeprint',()=>{
+      list.querySelectorAll('details[data-history-product]').forEach(renderProductHistory);
+    });
 
     function card(p) {
       const title = p.lines.length===1 ? `<button class="catalogue-product-title" type="button" data-open="stockline:${p.lines[0]}">${esc(p.name)}</button>` : esc(p.name);

@@ -86,6 +86,7 @@ def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
 <form id="lookup-form" class="lookup-readout readout hq-surface" aria-labelledby="lookup-title" autocomplete="off">
 <h2 class="readout-head" id="lookup-title" tabindex="-1">{form_title}</h2><div class="form-fields">{fields}</div></form>
 <noscript>Enable JavaScript to open this report.</noscript></section><div id="report-feedback"></div>
+<div id="report-update" class="screen-only" hidden role="status">Updated figures are available. <button id="apply-report-update" type="button">Update report</button></div>
 <article id="report" hidden><header class="ch report-head"><div class="hero-copy">
 <p class="eyebrow">{'Your time at MMG Dugald River' if personal else 'Company record · MMG Dugald River'}</p>
 <div class="report-identity-row"><h1 id="report-heading" tabindex="-1"></h1><a id="name-rating" class="name-rating" href="#return-rating"></a><span id="person-shift"></span></div>

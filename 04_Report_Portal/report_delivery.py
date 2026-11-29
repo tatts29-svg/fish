@@ -10,6 +10,11 @@ from functools import cached_property
 from html import escape
 from threading import Lock
 
+try:
+    import brotli
+except ImportError:  # Minimal/offline installations can still serve gzip.
+    brotli = None
+
 import upload_receipt
 import qr_product_art
 from stocktake_store import QUEENSLAND, report_version
@@ -96,6 +101,14 @@ def _report_masthead(html, logo, receipt):
     return html.replace(b"</head>", b"<style>" + _REPORT_BRAND_CSS.encode() + b"</style></head>", 1)
 
 
+def publication_revision(data_dir):
+    """The report is atomically installed last, after its companion files validate."""
+    try:
+        return report_version(os.stat(os.path.join(data_dir, "report.html")))
+    except FileNotFoundError:
+        return None
+
+
 class WebReport:
     def __init__(self, html):
         self.images = {}
@@ -110,7 +123,26 @@ class WebReport:
             return b'"/report-media/' + key.encode("ascii") + b'"'
 
         self.html = _IMAGE.sub(image_url, html)
-        self.gzip = gzip.compress(self.html, compresslevel=4, mtime=0)
+        self._compression_lock = Lock()
+        self._encodings = {}
+
+    def wire_body(self, header):
+        weights = _coding_weights(header)
+        gzip_weight = weights.get("gzip", weights.get("*", 0))
+        br_weight = weights.get("br", 0) if brotli is not None else 0
+        if br_weight > 0 and br_weight >= gzip_weight:
+            coding = "br"
+        elif gzip_weight > 0:
+            coding = "gzip"
+        else:
+            return None, self.html
+        # QR reports need only the pictures. Compression runs once per negotiated
+        # encoding and published report, even when several staff arrive together.
+        with self._compression_lock:
+            if coding not in self._encodings:
+                self._encodings[coding] = (brotli.compress(self.html, quality=5) if coding == "br"
+                                           else gzip.compress(self.html, compresslevel=4, mtime=0))
+            return coding, self._encodings[coding]
 
     @cached_property
     def product_references(self):
@@ -154,12 +186,18 @@ class ReportCache:
                     return self.report
 
 
-def accepts_gzip(header):
+def _coding_weights(header):
     weights = {}
     for entry in header.lower().split(","):
         coding, _, parameter = entry.strip().partition(";")
         try:
-            weights[coding] = float(parameter.strip().removeprefix("q=").strip()) if parameter else 1
+            weight = float(parameter.strip().removeprefix("q=").strip()) if parameter else 1
+            weights[coding] = weight if 0 <= weight <= 1 else 0
         except ValueError:
             continue
+    return weights
+
+
+def accepts_gzip(header):
+    weights = _coding_weights(header)
     return weights.get("gzip", weights.get("*", 0)) > 0

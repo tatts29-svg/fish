@@ -19,7 +19,8 @@ import time
 from urllib.parse import parse_qs, urlsplit
 
 from mobile_brand import ICON_LINKS
-from report_delivery import accepts_gzip
+from report_delivery import accepts_gzip, publication_revision
+from publication_lock import published_files
 from qr_brand import ACCESS_SURFACE_CSS, PORTAL_MASTHEAD_CSS, portal_masthead, public_mmg_logo
 import qr_product_art
 import qr_roster
@@ -236,7 +237,12 @@ def serve(request, data_dir, job_dir):
 
     def reply(code, body, content_type="application/json", headers=()):
         if content_type == "application/json":
-            body = json.dumps(body, ensure_ascii=False, allow_nan=False).encode()
+            body = json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+            if code == 200 and len(body) >= 4096:
+                headers = [*headers, ("Vary", "Accept-Encoding")]
+                if accepts_gzip(request.headers.get("Accept-Encoding", "")):
+                    body = gzip.compress(body, compresslevel=3, mtime=0)
+                    headers.append(("Content-Encoding", "gzip"))
         return request._send(code, body, content_type, headers=headers)
 
     def error(code, message):
@@ -293,7 +299,7 @@ def serve(request, data_dir, job_dir):
                          "qr_handover.css", "qr_handover.js", "qr_store_story.js",
                          "qr_item_query.css", "qr_item_query.js", "qr_story_preview.css", "qr_story_preview.js",
                          "qr_story_playback.js", "qr_story_equipment.js")
-        allowed = {"", "preview", "enter", "enter.js", "report", "report.pdf", *report_assets}
+        allowed = {"", "preview", "revision", "enter", "enter.js", "report", "report.pdf", *report_assets}
         allowed.update(BRANDING)
         if scope == "company":
             allowed.update(("companies", "work-note", "returns.pdf"))
@@ -316,6 +322,8 @@ def serve(request, data_dir, job_dir):
         session = _session(data_dir, scope, request.headers.get("Cookie"))
         if not session:
             return error(403, "Scan the QR code on the MMG report poster to open this view.")
+        if action == "revision" and read:
+            return reply(200, {"revision": publication_revision(data_dir)})
         if picture:
             image = qr_product_art.fetch(picture, request._published_report, _key(data_dir), scope, session)
             return reply(200, image[1], image[0]) if image else error(404, "Picture unavailable.")
@@ -355,9 +363,19 @@ def serve(request, data_dir, job_dir):
                 return error(404, "Company unavailable.")
             qr_work_notes.submit(data_dir, company_id, selection["name"], day, title, description)
             return reply(202, {"ok": True})
+        # Only new clients request a session-bound report version. Old poster tabs
+        # can continue their existing flow. Neither credentials nor raw roster IDs
+        # are exposed to the browser as publication or subject identifiers.
+        versioned = request.headers.get("X-QR-Refresh") == "1" and action in ("report", "report.pdf", "returns.pdf")
+        requested_subject = request.headers.get("X-QR-Subject")
+        def bind_subject(identity):
+            return _mac(_key(data_dir), "mmg-report-subject-v1", session, scope, json.dumps(identity, ensure_ascii=True))
+        binding = {"bind_subject": bind_subject} if versioned else {}
         if scope == "company" and read:
             if action == "companies" and not path.query:
-                return reply(200, qr_reports.companies(data_dir))
+                with published_files(data_dir):
+                    directory = qr_reports.companies(data_dir)
+                return reply(200, directory)
             if action not in ("report", "report.pdf", "returns.pdf"):
                 return error(404, "Not found.")
             try:
@@ -367,9 +385,7 @@ def serve(request, data_dir, job_dir):
             company = params.get("company", [""])[0]
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", company):
                 return error(400, "Choose a company from the list.")
-            result = qr_reports.company(data_dir, company)
-            if result is not None and action != "returns.pdf":
-                result = {**result, "work_notes": qr_work_notes.entries(data_dir, company)}
+            projector, selector = qr_reports.company, company
         elif scope == "personal" and request.command == "POST" and action in ("report", "report.pdf"):
             barcode = posted("barcode")
             if barcode is None:
@@ -381,29 +397,47 @@ def serve(request, data_dir, job_dir):
             peer = forwarded.rsplit(",", 1)[-1].strip() or request.client_address[0]
             if not lookup_budget.allow(session, peer):
                 return reply(429, {"error": "Too many lookups. Try again in a minute."}, headers=[("Retry-After", "60")])
-            result = qr_reports.personal(data_dir, barcode)
+            projector, selector = qr_reports.personal, barcode
         else:
             return error(404, "Not found.")
+        with published_files(data_dir):
+            revision = publication_revision(data_dir) if versioned else None
+            result = projector(data_dir, selector, **binding)
+        if result is not None and scope == "company" and action != "returns.pdf":
+            result = {**result, "work_notes": qr_work_notes.entries(data_dir, selector)}
         if result is None:
             if scope == "personal":
                 return error(404, "No worker report matched that barcode. Check the number printed on your badge. "
                              "If it matches, ask the tool store to check your badge link.")
             return error(404, "No matching report is available.")
+        response_headers = []
+        if versioned:
+            current_subject = result.pop("subject_binding")
+            if requested_subject and not hmac.compare_digest(requested_subject.encode(), current_subject.encode()):
+                return reply(412, {"code": "subject_changed", "error": "This report selection has changed. Open the report again."})
+            if revision != publication_revision(data_dir):
+                return error(503, "A new report is being published. Try again shortly.")
+            expected_revision = request.headers.get("X-QR-Publication")
+            if expected_revision and expected_revision != revision:
+                return error(409, "New figures are available. Return to your report for the updated PDF.")
+            response_headers = [("X-QR-Subject", current_subject)]
+            if revision:
+                response_headers.append(("X-QR-Publication", revision))
         if action == "returns.pdf":
             revision = request.headers.get("If-Match")
             if revision and revision != '"' + result["return_list_revision"] + '"':
                 return error(412, "The company return list has changed. Reopen the company report for the latest list.")
             from qr_report_pdf import render_pdf
             return reply(200, render_pdf(result, job_dir=job_dir, returns_only=True), "application/pdf",
-                         [("Content-Disposition", 'attachment; filename="mmg-company-shift-returns.pdf"')])
+                         [*response_headers, ("Content-Disposition", 'attachment; filename="mmg-company-shift-returns.pdf"')])
         if action == "report.pdf":
             from qr_report_pdf import render_pdf
             return reply(200, render_pdf(result, job_dir=job_dir), "application/pdf",
-                         [("Content-Disposition", f'attachment; filename="mmg-{scope}-on-hire-report.pdf"')])
+                         [*response_headers, ("Content-Disposition", f'attachment; filename="mmg-{scope}-on-hire-report.pdf"')])
         photos = qr_product_art.links(result, request._published_report, _key(data_dir), scope, session)
         if photos:
             result = {**result, "product_art": photos}
-        return reply(200, result)
+        return reply(200, result, headers=response_headers)
     except qr_work_notes.NoteError as exc:
         return error(exc.status, str(exc))
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):

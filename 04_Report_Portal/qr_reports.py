@@ -203,7 +203,7 @@ def _shift_comparison(current, earlier):
             'shutdowns': len(samples)}
 
 
-def company(data_dir, company_id):
+def company(data_dir, company_id, *, bind_subject=None):
     data = _facts(data_dir)
     archives = _archives(data_dir, data)
     directory = _directory(data, archives)
@@ -230,7 +230,7 @@ def company(data_dir, company_id):
                  for field in SOURCES}
         if any(prior.values()):
             story.append(_story(archive, prior, _metrics(archive, prior), current=False))
-    return {'kind': 'company', 'name': name, 'company': name, 'asat': data['asat'], 'hires': hires,
+    result = {'kind': 'company', 'name': name, 'company': name, 'asat': data['asat'], 'hires': hires,
             'hire_count': sum(g['count'] for g in hires), 'coverage': story[0]['coverage'], 'story': story,
             'return_groups': return_groups, 'return_list_revision': revision, 'return_instruction': instruction,
             'shift_comparison': _shift_comparison(story[0], story[1:]),
@@ -238,6 +238,9 @@ def company(data_dir, company_id):
                                                                   'due_dates_available', 'due_assessed', 'returned_by_due')},
             'store_activity': _store_activity(data, records, profiles), 'return_patterns': metrics['return_patterns'],
             'handover': _company_handover(data, records, metrics, assigned)}
+    if bind_subject:
+        result['subject_binding'] = bind_subject([company_id, sorted(employers)])
+    return result
 
 
 def _pairs(person):
@@ -736,7 +739,7 @@ def _history(data_dir, who, roster, current, employers=None):
     return sorted(history, key=lambda s: (s['last_date'], s['coverage']['rental_asat']), reverse=True)
 
 
-def personal(data_dir, exact_barcode):
+def personal(data_dir, exact_barcode, *, bind_subject=None):
     identity = _identity(data_dir, exact_barcode)
     if identity is None:
         return None
@@ -748,7 +751,13 @@ def personal(data_dir, exact_barcode):
     records = _scope(data, who, pairs)
     if records is None:
         return None
-    return _personal_report(data_dir, data, who, registry, records, pairs)
+    result = _personal_report(data_dir, data, who, registry, records, pairs)
+    if bind_subject:
+        native_ids = sorted({str(row['hirer_id']) for row in data.get('workers', [])
+                             if (row['hirer'], row['employer']) in pairs and row.get('hirer_id')})
+        result['subject_binding'] = bind_subject([who.get('person_id'), who.get('hirer_id'), who['hirer'],
+                                                 who['company'], sorted(pairs), native_ids])
+    return result
 
 
 def _personal_report(data_dir, data, who, registry, records, pairs, employers=None):

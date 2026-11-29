@@ -168,6 +168,8 @@ class BrowserLayoutTests(unittest.TestCase):
         template = (Path(__file__).resolve().parents[1] / 'showcase_page.html').read_text(encoding='utf-8')
         start = template.index("q.addEventListener('keydown',")
         handler = template[start:template.index("box.addEventListener('click',", start)]
+        # Use the production index so the text-result path also exercises lazy lookup.
+        index = template[template.index("let assetKeys;"):template.index("function stocktakeReference")]
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
             try:
@@ -177,13 +179,16 @@ class BrowserLayoutTests(unittest.TestCase):
                 page.add_script_tag(content="""
                     const q=document.querySelector('#q'), box=document.querySelector('#box');
                     const $$=(s,root)=>[...root.querySelectorAll(s)];
-                    const exactAssets=new Map(), mmgDugaldRiver=true;
+                    const mmgDugaldRiver=true, D={assets:[]};
                     const drawer=document.querySelector('aside'), closeButton=drawer.querySelector('button');
                     let sel=-1;
                     box.onclick=()=>{drawer.hidden=false; closeButton.focus()};
                     closeButton.onclick=()=>{drawer.hidden=true};
-                """ + handler)
+                """ + index + handler)
+                errors = []
+                page.on('pageerror', lambda exc: errors.append(str(exc)))
                 page.locator('#q').press('Enter')
+                self.assertEqual(errors, [])
                 self.assertTrue(page.locator('aside').is_visible())
                 self.assertTrue(page.locator('#close').evaluate('b=>b===document.activeElement'))
             finally:

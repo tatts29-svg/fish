@@ -74,6 +74,109 @@ class QrViews(PortalHTTPCase):
                     self.assertEqual(self.request("GET", entry + asset)[0], 403)
                     self.assertEqual(self.request("GET", entry + asset, headers=headers)[0], 200)
 
+    def test_refresh_is_bound_to_published_content_session_and_selected_subject(self):
+        from test_qr_reports import ScopedReports
+        fixture = ScopedReports()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.dir = self.root
+        fixture.save()
+        personal = self.activate("personal")
+        company = self.activate("company")
+        url = "/qr/personal/revision"
+        self.assertEqual(self.request("GET", url)[0], 403)
+        self.assertEqual(self.request("GET", url, headers={"Cookie": company})[0], 403)
+        def revision(cookie=personal):
+            status, headers, data = self.request("GET", "/qr/personal/revision", headers={"Cookie": cookie})
+            self.assertEqual(status, 200)
+            self.assertIn("no-store", headers["Cache-Control"])
+            return json.loads(data)["revision"]
+        self.assertIsNone(revision())
+        published = self.root / "report.html"
+        published.write_text("<html>one</html>")
+        v1 = revision()
+        h = {"X-QR-Refresh": "1", "Accept-Encoding": "gzip"}
+        payload = {"barcode": fixture.person["barcode"]}
+        status, headers, result = self.post("/qr/personal/report", payload, personal, **h)
+        self.assertEqual(status, 200, result)
+        self.assertEqual(headers["X-QR-Publication"], v1)
+        subject = headers["X-QR-Subject"]
+        self.assertNotIn(subject.encode(), result)
+        self.assertNotIn("stable-A", subject)
+        expected = {**h, "X-QR-Subject": subject}
+        another_device = self.activate("personal")
+        self.assertEqual(self.post("/qr/personal/report", payload, another_device, **expected)[0], 412)
+        candidate = self.root / "next-report"
+        candidate.write_text("<html>updated publication</html>")
+        candidate.replace(published)
+        self.assertNotEqual(revision(), v1)
+        status, headers, result = self.post("/qr/personal/report", payload, personal, **expected)
+        self.assertEqual((status, headers["X-QR-Subject"], headers["X-QR-Publication"]), (200, subject, revision()))
+        pdf = self.post("/qr/personal/report.pdf", payload, personal, **{**expected, "X-QR-Publication": v1})
+        self.assertEqual(pdf[0],409)
+        self.assertNotIn(b"%PDF",pdf[2])
+        fixture.person["person_id"] = "different-person-same-badge-and-name"
+        fixture.save()
+        status, _, result = self.post("/qr/personal/report", payload, personal, **expected)
+        self.assertEqual(status, 412)
+        self.assertNotIn(fixture.person["name"].encode(), result)
+        cid = qr_reports.companies(self.root)["companies"][0]["id"]
+        url = "/qr/company/report?company=" + cid
+        status, headers, data = self.request("GET", url, headers={"Cookie":company, **h})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(headers["X-QR-Publication"], revision())
+        self.assertNotEqual(headers["X-QR-Subject"], subject)
+        self.assertEqual(headers["Content-Encoding"], "gzip")
+        self.assertEqual(json.loads(gzip.decompress(data))["name"], "A Ltd")
+        status, _, data = self.request("GET", url, headers={"Cookie":company, **expected})
+        self.assertEqual(status, 412)
+        self.assertNotIn(b"A Ltd",data)
+
+    def test_worker_lookup_during_failed_multi_file_publish_reads_rolled_back_selection(self):
+        import rebuild
+        from threading import Event
+        from test_qr_reports import ScopedReports
+        fixture = ScopedReports()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.dir = self.root
+        fixture.save()
+        html = self.root / "report.html"
+        html.write_text("published")
+        cookie = self.activate("personal")
+        staged = self.root / "next-facts"
+        staged.write_text(json.dumps({**fixture.facts, "hires":[]}))
+        next_html = self.root / "next-html"
+        next_html.write_text("pending publication")
+        ready = [("qr-report-data.json", staged), ("report.html", next_html)]
+        renamed, proceed, reading = Event(), Event(), Event()
+        replace = os.replace
+        def pause_publish(src, dst):
+            if src == next_html:
+                renamed.set()
+                if not proceed.wait(4):
+                    raise RuntimeError("Test rendezvous timed out")
+                raise OSError("injected publication failure")
+            return replace(src,dst)
+        def read():
+            reading.set()
+            return self.post("/qr/personal/report", {"barcode": fixture.person["barcode"]},
+                             cookie, **{"X-QR-Refresh":"1"})
+        with patch.object(rebuild.os, "replace", side_effect=pause_publish), ThreadPoolExecutor(2) as pool:
+            publishing = pool.submit(rebuild.publish_outputs, ready, self.root)
+            try:
+                self.assertTrue(renamed.wait(4))
+                selected = pool.submit(read)
+                self.assertTrue(reading.wait(4))
+                with self.assertRaises(TimeoutError):
+                    selected.result(timeout=.1)
+            finally:
+                proceed.set()
+            with self.assertRaisesRegex(OSError,"injected"):
+                publishing.result(timeout=4)
+            status, _, data = selected.result(timeout=4)
+        self.assertEqual((status, json.loads(data)["hire_count"]), (200,1))
+
     def test_static_revalidation_checks_scope_and_refreshes_replaced_fonts(self):
         cookie = self.activate("personal")
         path = "/qr/personal/Inter-Regular.ttf"

@@ -184,6 +184,7 @@
     if (destinations.size > 2) {
       const form = node("form","sp-crew-finder");
       const select = node("select","sp-crew-select");
+      select.id = "sp-crew-select";
       select.setAttribute("aria-label","Choose a crew member");
       select.required = true;
       select.add(new Option("Choose worker",""));

@@ -17,6 +17,10 @@
   const pdfFiles = new Map();
   let dialogDocument = "report";
   let snapshot = null;
+  let revision = "", subjectBinding = "", pendingRevision = "";
+  let updateTimer = 0, lastCheck = 0, failures = 0, updateRequest = null, updatesChannel = null;
+  let defaultDisclosure = new WeakMap();
+  let restoring = false;
   let media = null;
   let scanTimer = 0;
   let scanGeneration = 0;
@@ -98,7 +102,7 @@
     syncDeadline();
   }
   function activity(event) {
-    if (!expiresAt || printing || document.hidden) return;
+    if (!expiresAt || printing || document.hidden || restoring) return;
     if (Date.now() >= expiresAt) {
       syncDeadline();
       if (event.cancelable) event.preventDefault();
@@ -131,6 +135,7 @@
     endLookup("Screen cleared.");
   });
   function endLookup(message = "") {
+    stopUpdates();
     clearTimeout(idleTimer);
     expiresAt = 0;
     printing = false;
@@ -197,6 +202,7 @@
     if (!response.ok || !data) {
       const error = new Error(data?.error || "The report could not be opened. Scan the access QR again or try another network connection.");
       error.status = response.status;
+      error.code = data?.code;
       throw error;
     }
     return data;
@@ -222,15 +228,18 @@
   }
   function endpoint(pdfFile, documentType = "report") {
     const path = pdfFile ? (documentType === "returns" ? "returns.pdf" : "report.pdf") : "report";
-    const options = {...requestOptions(), signal:transaction.signal};
+    const headers={"X-QR-Refresh":"1"};
+    if (subjectBinding) headers["X-QR-Subject"]=subjectBinding;
+    if (pdfFile && revision) headers["X-QR-Publication"]=revision;
+    const options = {...requestOptions(), headers, signal:transaction.signal};
     if (personal) {
       options.method = "POST";
-      options.headers = {"Content-Type":"application/json", "X-Portal":"1"};
+      Object.assign(headers,{"Content-Type":"application/json", "X-Portal":"1"});
       options.body = JSON.stringify({barcode:selection});
       return [path,options];
     }
     if (documentType === "returns" && snapshot?.return_list_revision) {
-      options.headers = {"If-Match": '"' + snapshot.return_list_revision + '"'};
+      headers["If-Match"] = '"' + snapshot.return_list_revision + '"';
     }
     return [path + "?" + new URLSearchParams({company:selection}),options];
   }
@@ -1044,7 +1053,7 @@
     $("direction-strap").replaceChildren();
     $("direction-instrument").replaceChildren();
   }
-  function render(r) {
+  function render(r,background=false) {
     if (r.kind !== (personal ? "person" : "company") || !Array.isArray(r.hires)) throw new Error("The selected report is unavailable.");
     clearIdentity();
     const holdings=$("report-body");holdings.replaceChildren();
@@ -1138,8 +1147,11 @@
     $("pull").textContent=r.asat ? "SiteIQ rental stock pull "+when(r.asat)+" AEST" : "SiteIQ rental stock pull time unavailable.";
     $("lookup").hidden=true;$("report").hidden=false;snapshot=r;
     window.MMGStoryPreview?.mount(r,{personal,stars,tools,earned,returnPlan:finalReturnPlan(r)});
-    $("report-heading").focus({preventScroll:true});
-    window.scrollTo({top:0,behavior:"instant"});
+    if (!background) {
+      $("report-heading").focus({preventScroll:true});
+      window.scrollTo({top:0,behavior:"instant"});
+    }
+    defaultDisclosure=new WeakMap(Array.from($("report").querySelectorAll("details"),d=>[d,d.open]));
   }
   function syncSection() {
     sectionFrame=0;
@@ -1180,6 +1192,129 @@
   window.addEventListener("scroll",()=>{
     if (!sectionFrame && !$("report").hidden) sectionFrame=requestAnimationFrame(syncSection);
   },{passive:true});
+  const updateBar=$("report-update"), applyButton=$("apply-report-update");
+  function stopUpdates() {
+    clearTimeout(updateTimer);
+    updateRequest?.abort(); updateRequest=null;
+    updatesChannel?.close(); updatesChannel=null;
+    revision="";subjectBinding="";pendingRevision="";lastCheck=0;failures=0;
+    if (updateBar) updateBar.hidden=true;
+  }
+  function enabled() {
+    return Boolean(snapshot && transaction && revision && subjectBinding && !document.hidden && navigator.onLine!==false);
+  }
+  function blocked() {
+    return printing || pdfRequests.size>0 || Boolean(document.querySelector("dialog[open],#work-milestones button[type=submit]:disabled"));
+  }
+  function safeToReplace() {
+    if (window.scrollY>48 || (document.activeElement?.closest("#report-body,#story-drawer,.sp-feature"))) return false;
+    if (($("gear-find") && !$("gear-find").hidden) || $("sp-crew-select")?.value) return false;
+    if (Array.from($("report").querySelectorAll("details")).some(d=>defaultDisclosure.has(d) && d.open!==defaultDisclosure.get(d))) return false;
+    return !Array.from($("report").querySelectorAll("#gear-query,.work-form input,.work-form textarea")).some(input=>input.value!==input.defaultValue);
+  }
+  function scheduleCheck(delay=30000) {
+    clearTimeout(updateTimer);
+    if (enabled() && !updateRequest) updateTimer=setTimeout(checkUpdate,delay);
+  }
+  function hint() {
+    if (enabled()) scheduleCheck(Math.max(0,2500-(Date.now()-lastCheck)));
+  }
+  function startUpdates(response) {
+    revision=response.headers.get("X-QR-Publication") || "";
+    subjectBinding=response.headers.get("X-QR-Subject") || "";
+    if (!revision || !subjectBinding) return;
+    lastCheck=Date.now();
+    if ("BroadcastChannel" in window) {
+      try {
+        updatesChannel=new BroadcastChannel("mmg-report-publication");
+        updatesChannel.onmessage=e=>{if (e.data==="published") hint();};
+      } catch (_) { /* Private browsing can disable cross-tab messaging. */ }
+    }
+    scheduleCheck();
+  }
+  function disclosureKey(d) {
+    if (d.id) return "#"+d.id;
+    const label=d.querySelector(":scope>summary .summary-name") || d.querySelector(":scope>summary");
+    return (d.parentElement?.closest("[id]")?.id || "")+"|"+d.className+"|"+(label?.textContent.trim() || "");
+  }
+  function applyUpdate(data,response,explicit) {
+    const report=$("report"), y=window.scrollY, focused=document.activeElement;
+    const focusId=focused?.id || "";
+    const disclosures=new Map(Array.from(report.querySelectorAll("details"),d=>[disclosureKey(d),d.open]));
+    const values=new Map(Array.from(report.querySelectorAll("input[id],textarea[id],select[id]"),n=>[n.id,n.value]));
+    const searching=$("gear-find") && !$("gear-find").hidden;
+    restoring=true;
+    try {
+      render(data,true);
+      if (searching && $("gear-find")?.hidden) report.querySelector(".gear-find-toggle")?.click();
+      for (const [id,value] of values) {
+        const field=$(id);
+        if (field && field.value!==value) {
+          field.value=value;
+          if (id==="gear-query") field.dispatchEvent(new Event("input"));
+        }
+      }
+      for (const d of report.querySelectorAll("details")) {
+        const key=disclosureKey(d);
+        if (disclosures.has(key)) d.open=disclosures.get(key);
+      }
+      if (explicit) $("report-heading").focus({preventScroll:true});
+      else if (focusId && focused!==$(focusId)) $(focusId)?.focus({preventScroll:true});
+      if (window.scrollY!==y) window.scrollTo({top:y,behavior:"instant"});
+      pdfFiles.clear();
+      revision=response.headers.get("X-QR-Publication");
+      pendingRevision="";updateBar.hidden=true;
+      status("Report updated with the latest published figures.");
+    } finally {restoring=false;}
+  }
+  async function checkUpdate(explicit=false) {
+    clearTimeout(updateTimer);
+    if (!enabled() || updateRequest) return;
+    syncDeadline();
+    if (!enabled()) return;
+    const mine=transaction, controller=new AbortController();
+    updateRequest=controller;
+    const deadline=setTimeout(()=>controller.abort(),12000);
+    lastCheck=Date.now();
+    try {
+      const res=await fetch("revision",{...requestOptions(),signal:controller.signal});
+      const state=await json(res);
+      if (mine!==transaction || !enabled()) return;
+      if (typeof state.revision!=="string" || state.revision===revision) {
+        pendingRevision="";updateBar.hidden=true;failures=0;return;
+      }
+      pendingRevision=state.revision;
+      updateBar.hidden=false;
+      if (blocked() || (!explicit && !safeToReplace())) return;
+      const [path,options]=endpoint(false);
+      const response=await fetch(path,{...options,signal:controller.signal});
+      const data=await json(response);
+      if (mine!==transaction || !enabled()) return;
+      syncDeadline();
+      if (mine!==transaction || !enabled()) return;
+      const next=response.headers.get("X-QR-Publication");
+      if (!next || response.headers.get("X-QR-Subject")!==subjectBinding ||
+          data.kind!==snapshot.kind || data.name!==snapshot.name || data.company!==snapshot.company) {
+        endLookup("The selected report has changed. Open it again to continue.");return;
+      }
+      failures=0;
+      if (!blocked() && (explicit || safeToReplace())) applyUpdate(data,response,explicit);
+    } catch(err) {
+      if (mine!==transaction || err.name==="AbortError") return;
+      if ([401,403,404,412].includes(err.status)) {
+        endLookup("The selected report is no longer available in this session. Please open it again.");return;
+      }
+      failures=Math.min(failures+1,2);
+      if (explicit) status("The update is temporarily unavailable. Your current report is still open.",true);
+    } finally {
+      clearTimeout(deadline);
+      if (updateRequest===controller) {updateRequest=null;scheduleCheck(30000*2**failures);}
+    }
+  }
+  applyButton?.addEventListener("click",()=>checkUpdate(true));
+  window.addEventListener("online",hint);
+  window.addEventListener("offline",()=>{clearTimeout(updateTimer);updateRequest?.abort();});
+  document.addEventListener("close",()=>{if (pendingRevision) hint();},true);
   async function lookup(event) {
     event?.preventDefault();
     if (personal) identity.value = stripBadgePadding(identity.value);
@@ -1187,6 +1322,7 @@
     if (!value || !form.reportValidity()) return;
     renewDeadline();
     if (transaction) transaction.abort();
+    stopUpdates();
     stopCamera();
     transaction = new AbortController();
     clearIdentity();
@@ -1195,10 +1331,11 @@
     identity.removeAttribute("aria-invalid");
     status("Opening report…", false, "loading");
     try {
-      const data = await json(await fetch(...endpoint(false)));
+      const response=await fetch(...endpoint(false));
+      const data=await json(response);
       if (mine === transaction) syncDeadline();
       if (mine !== transaction) return;
-      render(data); identity.value=""; status();
+      render(data); startUpdates(response); identity.value=""; status();
     } catch (err) {
       if (mine !== transaction || err.name === "AbortError") return;
       selection=""; clearIdentity(); $("hero-count").textContent=""; $("hero-label").textContent=""; $("report-body").replaceChildren(); $("report-subtitle").textContent="";
@@ -1250,7 +1387,20 @@
     const mine=transaction;
     const request=(async () => {
       const response=await fetch(...endpoint(true,documentType));
-      if (!response.ok) await json(response);
+      if (!response.ok) {
+        try {
+          await json(response);
+        } catch (error) {
+          if (mine===transaction && (error.status===403 || error.status===404 || error.code==="subject_changed")) {
+            endLookup("The selected report is no longer available in this session. Please open it again.");
+          } else if (mine===transaction && (error.status===409 || error.status===412)) {
+            pendingRevision="changed";
+            updateBar.hidden=false;
+            hint();
+          }
+          throw error;
+        }
+      }
       const blob=await response.blob();
       if (await blob.slice(0,5).text() !== "%PDF-") throw new Error("The PDF is unavailable. Try again or use Print.");
       if (mine === transaction) syncDeadline();
@@ -1483,10 +1633,11 @@
 
   } else {companies();$("retry-companies").addEventListener("click",companies);}
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopCamera();
+    if (document.hidden) {stopCamera();clearTimeout(updateTimer);updateRequest?.abort();}
     syncDeadline();
+    if (!document.hidden) hint();
   });
-  window.addEventListener("focus", syncDeadline);
+  window.addEventListener("focus",()=>{syncDeadline();hint();});
   window.addEventListener("pagehide", () => endLookup());
   window.addEventListener("pageshow", event => {if (event.persisted) endLookup("Screen cleared.");});
   window.addEventListener("popstate", () => {if (expiresAt) endLookup("Screen cleared.");});

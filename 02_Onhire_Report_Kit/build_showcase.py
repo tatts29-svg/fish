@@ -1018,7 +1018,17 @@ def render(data, fonts, logo=None, client="MMG"):
         if "annual" not in consumables:
             consumables["annual"] = stock_categories.consumable_annual.build(
                 data["consumable_usage"], consumables["products"], stock_categories.consumable_category)
-    blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
+    # Keep the original assignment marker for published-report readers and restore
+    # tools. The browser can decode large snapshots without compiling an object literal.
+    try:
+        blob = json.dumps(data, ensure_ascii=False, default=str, allow_nan=False).replace("<", "\\u003c")
+        snapshot = '<script type="text/plain" id="report-snapshot">const D=' + blob + '</script>'
+        value = 'JSON.parse(document.getElementById("report-snapshot").textContent.slice(8))'
+    except ValueError:
+        # Older workbooks can contain non-finite values, which are valid in the
+        # former JavaScript assignment but cannot be parsed as JSON.
+        snapshot = ""
+        value = json.dumps(data, ensure_ascii=False, default=str).replace("<", "\\u003c")
     with open(PAGE_FILE, encoding="utf-8") as f:
         page = f.read()
     page = page.replace("/*__STOCK_PALETTE_CSS__*/", STOCK_PALETTE_CSS)
@@ -1030,6 +1040,7 @@ def render(data, fonts, logo=None, client="MMG"):
         "return_followup": data.get("return_followup"),
         "onhire_gear": client == "MMG",
         "onhire_report_actions": client == "MMG",
+        "report_updates": client == "MMG",
     }
     for feature, enabled in feature_assets.items():
         if enabled:
@@ -1042,7 +1053,8 @@ def render(data, fonts, logo=None, client="MMG"):
             with open(os.path.join(HERE, filename), encoding="utf-8") as asset:
                 page = page.replace(f"/*__{marker}__*/", asset.read())
     return (page.replace("__CONTACTS__", contact_cards(data.get("contacts", []))).replace("__FONTS__", face).replace("__CLIENT__", client)
-            .replace("__LOGO__", logo or "").replace("__DATA__", blob))
+            .replace("__LOGO__", logo or "").replace("__SNAPSHOT_VALUE__", value, 1)
+            .replace("<!--__REPORT_SNAPSHOT__-->", snapshot, 1))
 
 
 def _shared_name(names):

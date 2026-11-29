@@ -29,6 +29,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import upload_receipt
+from publication_lock import published_files
 from upload_policy import check_workbook, is_mmg, MMG_SCHEDULE, uploaders
 from stocktake_store import all_entries, published_report, QUEENSLAND
 from datetime import datetime
@@ -186,7 +187,7 @@ def capture_opening(report, destination, source):
 
 def publish_outputs(ready, volume, staged_baseline=None):
     """Publish one report build and optionally pin the opening set; restore on file errors."""
-    with tempfile.TemporaryDirectory(dir=volume) as prior:
+    with tempfile.TemporaryDirectory(dir=volume) as prior, published_files(volume, writing=True):
         changed = []
         try:
             if staged_baseline is not None:

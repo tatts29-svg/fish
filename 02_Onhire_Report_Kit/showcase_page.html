@@ -9,13 +9,13 @@
 <style>
 __FONTS__
 /*__STOCK_PALETTE_CSS__*/
-:root{--bg:#0D1116;--panel:#161B22;--panel2:#1C222B;--line:#262E39;--tx:#E6EBF2;--mu:#97A3B3;--dim:#66717F;--track:#242B35;
+:root{--bg:#0D1116;--panel:#161B22;--panel2:#1C222B;--line:#262E39;--tx:#E6EBF2;--mu:#97A3B3;--dim:#8D9AAA;--track:#242B35;
 --neu:#7F8B9B;--or:#F26222;--ortx:#FF8A50;--issued:var(--stock-issued);--returned:var(--stock-returned);--past:#91A6BA;--exception:#F18D80;--neutral-series:#96A9BA;
 --spend-tooling:#F7B58F;--spend-services:#A4B7C8;--spend-flights:#668098;--night-series:#60778C;
 --ok:var(--stock-available);--warn:#F2C16D;--warnbg:rgba(242,193,109,.12);--okbg:rgba(139,216,167,.11);--orbg:rgba(242,98,34,.13);
 --head:#2A313C;--shadow:0 1px 2px rgba(0,0,0,.25);--hover:rgba(255,255,255,.045);--scrim:rgba(5,8,11,.6)}
-html[data-theme=light]{--bg:#F2F4F7;--panel:#FFFFFF;--panel2:#F6F7F9;--line:#E0E4EA;--tx:#1B2028;--mu:#5A6472;--dim:#8B94A1;--track:#E8EBF0;
---neu:#9AA4B2;--ortx:#C2440D;--past:#52697F;--exception:#AC473D;--neutral-series:#5C7388;--warn:#906013;--warnbg:#FCF1DA;--okbg:#E8F3EC;
+html[data-theme=light]{--bg:#F2F4F7;--panel:#FFFFFF;--panel2:#F6F7F9;--line:#E0E4EA;--tx:#1B2028;--mu:#5A6472;--dim:#5F6B7A;--track:#E8EBF0;
+--neu:#9AA4B2;--ortx:#B83F0B;--past:#52697F;--exception:#AC473D;--neutral-series:#5C7388;--warn:#906013;--warnbg:#FCF1DA;--okbg:#E8F3EC;
 --spend-tooling:#D89972;--spend-services:#7C95AA;--spend-flights:#40576A;--night-series:#8A9DAD;--orbg:#FDE9DF;
 --shadow:0 1px 2px rgba(27,32,40,.06),0 4px 14px rgba(27,32,40,.05);--hover:rgba(27,32,40,.04);--scrim:rgba(27,32,40,.38)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -642,7 +642,7 @@ html.ohprint .paper{page:oh;width:auto;max-width:none;min-height:0;margin:0;padd
 #sds-photo-dialog::backdrop{background:#090b10d9}
 #sds-photo-dialog .sds-photo-bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:12px 16px}
 #sds-photo-name{font-size:1rem;max-width:65ch;margin:0}
-#sds-photo-large{display:block;object-fit:scale-down;width:auto;height:auto;max-width:min(92vw,100%);max-height:calc(88dvh - 90px);margin:auto;background:white}
+#sds-photo-large{display:block;object-fit:scale-down;width:auto;height:auto;max-width:min(92vw,100%,var(--photo-native-width,100%));max-height:calc(88dvh - 90px);margin:auto;background:white}
 #sds-photo-credit{padding:10px 16px;font-size:.9rem}#sds-photo-credit a{color:inherit;text-decoration:underline}
 @media screen and (min-width:601px) and (max-width:999px){.sds-media{flex-direction:column;align-items:center}}
 @media screen and (max-width:600px){.sds-media{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);width:min(100%,380px);gap:14px}.sds-media .sds-code,.sds-media .sds-photo{width:100%;min-width:0;text-align:center}.sds-media .sds-code:only-child{grid-column:1/-1;width:max-content}}
@@ -1806,6 +1806,7 @@ body .stock-figure-average{color:var(--stock-average)}
 /*__RENTAL_SNAPSHOT_HISTORY_CSS__*/
 /*__RETURN_FOLLOWUP_CSS__*/
 /*__ONHIRE_REPORT_ACTIONS_CSS__*/
+/*__REPORT_UPDATES_CSS__*/
 /*__ONHIRE_GEAR_CSS__*/
 #oh-crew-finish.oh-final-handback small{flex-basis:100%;font-size:inherit;color:var(--mu);line-height:1.4}
 #oh-gear .oh-report-actions{display:none;align-items:center;flex-wrap:wrap;gap:.28rem}
@@ -2231,8 +2232,10 @@ __CONTACTS__
 <script data-onhire-report-actions>/*__ONHIRE_REPORT_ACTIONS_JS__*/</script>
 <script data-onhire-gear>/*__ONHIRE_GEAR_JS__*/</script>
 <script data-return-followup>/*__RETURN_FOLLOWUP_JS__*/</script>
+<!--__REPORT_SNAPSHOT__-->
 <script>
-const D=__DATA__, LOGO="__LOGO__", CLIENT="__CLIENT__";
+const D=__SNAPSHOT_VALUE__, LOGO="__LOGO__", CLIENT="__CLIENT__";
+document.getElementById("report-snapshot")?.remove();
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const fmt=n=>Number(n).toLocaleString('en-AU');
 function formatMeasuredPercent(value,total){
@@ -2269,16 +2272,24 @@ function assetReference(item,owner,withSiteItem=false) {
  const reference=mmgAssetBarcodes.get(item);
  return (reference?'MMG asset reference '+reference:'MMG asset reference not recorded')+(withSiteItem && item?' · SiteIQ item '+item:'');
 }
-const exactAssets=new Map();
-if(mmgDugaldRiver)for(const a of D.assets||[]){
- for(const value of [a.i,equipmentBarcode(a.i,a.b)]){
-   const key=String(value??'').trim().toUpperCase();
-   if(!key)continue;
-   if(!exactAssets.has(key))exactAssets.set(key,new Set());
-   exactAssets.get(key).add(a.i);
- }
+let assetKeys;
+function exactAssetIndex(){
+  if(assetKeys)return assetKeys;
+  assetKeys=new Map();
+  if(mmgDugaldRiver)for(const a of D.assets||[]){
+    for(const value of [a.i,equipmentBarcode(a.i,a.b)]){
+      const key=String(value??'').trim().toUpperCase();
+      if(!key)continue;
+      if(!assetKeys.has(key))assetKeys.set(key,new Set());
+      assetKeys.get(key).add(a.i);
+    }
+  }
+  return assetKeys;
 }
-function matchingAssetKeys(query){return exactAssets.get(String(query||'').trim().toUpperCase())}
+function matchingAssetKeys(query){
+  const key=String(query||'').trim().toUpperCase();
+  return key?exactAssetIndex().get(key):undefined;
+}
 function stocktakeReference(row) {
  if(row.kind==='tool' && isMmgAsset(row.key,row.owner))return assetReference(row.key,row.owner,true);
  return [row.key,row.barcode!==row.key?row.barcode:''].filter(Boolean).join(' · ');
@@ -2447,20 +2458,35 @@ function toolHoldingRow(t,k,showPeak=false){
 const stats=(el,a)=>{el.style.setProperty('--n',a.length);el.innerHTML=a.map(x=>`<div${x[3]?` data-tip="${esc(x[3])}"`:''}><div class="n${x[2]?' '+x[2]:''}">${x[0]==null?'—':`<span data-n="${x[0]}"${String(x[0]).includes('.')?' data-dec="1"':''}>${x[0]}</span>`}</div><div class="l">${x[1]}</div></div>`).join('')};
 function nice(v){const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return ([1,2,2.5,4,5,8,10].find(x=>m<=x))*p}
 
-// Give chart axes a readable scale as tabs open and the viewport changes.
+// Resize all changed chart axes together after the browser has measured their panel.
+const chartDraws=new WeakMap();
+let chartSizes;
 function chartLayout(el, defaultWidth, render) {
+  if(STATIC){render(defaultWidth);return}
   let previous=0;
-  function resize(){
-    const width=el.clientWidth;
-    // A closed tab has no width. Rebuilding its chart to a fallback size wastes
-    // work twice and restarts liquid motion when the user returns.
-    if(!STATIC&&!width&&window.ResizeObserver)return;
-    const scale=parseFloat(getComputedStyle(document.documentElement).fontSize)/16;
-    const next=STATIC?defaultWidth:width?Math.max(220,Math.round(width/scale)):defaultWidth;
+  function fit(width,scale){
+    if(width<=0)return;
+    const next=Math.max(220,Math.round(width/scale));
     if(next!==previous){previous=next;render(next)}
   }
-  resize();
-  if(!STATIC && window.ResizeObserver)new ResizeObserver(resize).observe(el);
+  if(!window.ResizeObserver){
+    fit(el.clientWidth||defaultWidth,parseFloat(getComputedStyle(document.documentElement).fontSize)/16);
+    return;
+  }
+  const last=chartDraws.get(el);
+  if(last){
+    last.fit=fit;fit(last.width,last.scale);return;
+  }
+  chartDraws.set(el,{fit,width:0,scale:1});
+  if(!chartSizes)chartSizes=new ResizeObserver(entries=>{
+    const scale=parseFloat(getComputedStyle(document.documentElement).fontSize)/16;
+    for(const entry of entries){
+      const chart=chartDraws.get(entry.target);
+      chart.width=entry.contentRect.width;chart.scale=scale;
+      chart.fit(chart.width,scale);
+    }
+  });
+  chartSizes.observe(el);
 }
 
 // The bead and its surface ring share one position and animation clock.
@@ -3079,7 +3105,7 @@ list();
 }
 
 // Asset counts are unique within each register pull. Historical pulls keep their original fleet.
-function initUtilisation(model, history, annualComparison=false){
+function initUtilisation(model, history, annualComparison=false, deferSelection=false){
   const card=$('#util-card');
   if(!model)return;
   card.hidden=false;
@@ -3099,7 +3125,7 @@ function initUtilisation(model, history, annualComparison=false){
   const modes=$$('#ut-modes button');
   modes.find(b=>b.value==='past').hidden=!historyList.length;
   modes.find(b=>b.value==='used').hidden=!model.period;
-  function readSource(){
+  function readSource(scope=null){
     if(mode==='past'){
       const snap=historyList.find(s=>s.asat===pull.value);
       source=Object.entries(snap?.counts||{}).map(([k,counts])=>{
@@ -3110,7 +3136,7 @@ function initUtilisation(model, history, annualComparison=false){
       });
     }else source=model.variants;
     partialOwners=mode==='past'&&source.some(g=>!g.ownerCounts&&(!g.owner||g.owner==='Multiple owners'));
-    const prior=owner.value;
+    const prior=scope?.owner ?? owner.value;
     const ownerNames=mode==='past'?source.flatMap(g=>g.ownerCounts?Object.keys(g.ownerCounts):[g.owner]):
       source.flatMap(g=>g.assets.map(a=>a.owner||'Owner unrecorded'));
     const owners=[...new Set(ownerNames.filter(n=>n&&n!=='Multiple owners'))].sort();
@@ -3224,7 +3250,7 @@ function initUtilisation(model, history, annualComparison=false){
     const items=scopeRows().flatMap(group=>(group.assets||[]).map(a=>({group,a}))).filter(({group,a})=>{
       const included=a[field()]===true;
       return (exact?exact.has(a.id):matches([group.name,group.variant,a.id,equipmentBarcode(a.id,a.barcode,a.owner),a.status].join(' '),query))&&(!filter||(filter==='yes')===included);
-    }).sort((a,b)=>String(a.a.id).localeCompare(String(b.a.id),undefined,{numeric:true}));
+    }).sort((a,b)=>hireCollator.compare(a.a.id,b.a.id));
     page=Math.min(page,Math.max(0,Math.ceil(items.length/pageSize)-1));
     const visible=items.slice(page*pageSize,(page+1)*pageSize);
     $('#ut-list').innerHTML=visible.length?`<table class="t ut-table"><thead><tr><th>Asset reference</th><th>Tool and variant</th><th>Current status</th><th>Evidence during period</th></tr></thead><tbody>${visible.map(({group,a})=>{
@@ -3242,20 +3268,22 @@ function initUtilisation(model, history, annualComparison=false){
   $('#ut-pages').onclick=e=>{const b=e.target.closest('button[data-step]');if(b&&!b.disabled){page+=Number(b.dataset.step);drawAssets()}};
   for(const id of ['ut-asset-find','ut-asset-scope'])$('#'+id).addEventListener('input',()=>{page=0;drawAssets()});
   find.addEventListener('input',()=>choose());owner.addEventListener('change',()=>choose(true));pull.addEventListener('change',readSource);
-  variant.addEventListener('change',()=>{selected=variant.value;selectedLabel=variant.selectedOptions[0]?.textContent||'';page=0;draw()});readSource();
-  return (fleetKey,variantKey)=>{
-    mode='on';find.value='';selected='';readSource();owner.value=fleetKey;choose();
-    selected=variantKey;choose();
-    $('#ut-asset-find').value='';$('#ut-asset-scope').value='';page=0;
+  variant.addEventListener('change',()=>{selected=variant.value;selectedLabel=variant.selectedOptions[0]?.textContent||'';page=0;draw()});
+  function openAssets(fleetKey,variantKey,assetId){
+    mode='on';find.value='';selected=variantKey;
+    $('#ut-asset-find').value=assetId||'';$('#ut-asset-scope').value='';page=0;
+    readSource({owner:fleetKey});
     const detail=$('#ut-assets');
     if(!detail.hidden){
-      detail.open=true;drawAssets();
+      detail.open=true;
       const top=document.querySelector('.top');
       const sticky=top && getComputedStyle(top).position==='sticky'?top.getBoundingClientRect().height:0;
       detail.querySelector('summary').focus({preventScroll:true});
       window.scrollTo({top:Math.max(0,window.scrollY+detail.getBoundingClientRect().top-sticky-16),behavior:'instant'});
     }
-  };
+  }
+  if(!deferSelection)readSource();
+  return openAssets;
 }
 
 
@@ -3263,18 +3291,18 @@ function initUtilisation(model, history, annualComparison=false){
 function initTooling(){
  const host=$('#tool-stock');
  let inspect, analysis, lastProduct, annual, annualScope;
- function loadDetails(){
+ function loadDetails(initialAsset){
   if(!inspect){
    annual=window.MMGToolingAnnual?.mount($('#tool-yearly-usage'),D,annualScope);
-   inspect=initToolingDetails(true,Boolean(annual));
+   inspect=initToolingDetails(true,Boolean(annual),Boolean(initialAsset));
+   if(initialAsset)inspect?.(initialAsset.owner,initialAsset.variant,initialAsset.assetId);
   }
   return inspect;
  }
  function viewAssets(owner,variant,trigger,assetId){
-  lastProduct=trigger;analysis.open=true;loadDetails()?.(owner,variant);
-  if(assetId){
-   const find=$('#ut-asset-find');find.value=assetId;find.dispatchEvent(new Event('input'));
-  }
+  lastProduct=trigger;analysis.open=true;
+  if(inspect)inspect(owner,variant,assetId);
+  else loadDetails({owner,variant,assetId});
  }
  function setAnnualScope(scope){
   annualScope=scope;
@@ -3316,10 +3344,10 @@ function initTooling(){
  };
  $('#tl-lead').before(link);
 }
-function initToolingDetails(catalogue,annualComparison=false){
+function initToolingDetails(catalogue,annualComparison=false,deferSelection=false){
 if(!STATIC)window.MMGRentalSnapshotHistory?.mount($('#tool-stock-history'),D.rental_snapshot_history);
 if(annualComparison)$('#ut-peaks .ut-note').textContent='Highest recorded number on hire at the same time, matched to this tool by its SiteIQ description.';
-const inspectAssets=initUtilisation(D.utilisation,D.variant_history,annualComparison);
+const inspectAssets=initUtilisation(D.utilisation,D.variant_history,annualComparison,deferSelection);
 const enhanced=window.MMGToolingInsights?.mount($('#tooling-insights'),D.utilisation,D.comm,inspectAssets,STATIC,annualComparison);
 if(catalogue){
  const oldBrowse=$('#cb-tools');
@@ -3474,8 +3502,9 @@ function initConsumableUsage(report){
 function initConsumables(){
 initConsumableUsage(D.consumable_usage);
 const register=!STATIC && mmgDugaldRiver && window.MMGConsumablesCatalogue?.mount($('#cn-catalogue'),D.stock_categories?.consumables,D,sdsRecords);
+let analysis;
 if(register){
-  const analysis=document.createElement('details');
+  analysis=document.createElement('details');
   analysis.id='cn-analysis';analysis.className='catalogue-analysis';
   analysis.innerHTML='<summary>Replenishment, usage trends and past shutdowns</summary>';
   $('#cu-report').after(analysis);
@@ -3492,7 +3521,7 @@ if(register){
 }else{
   browser($('#cb-cons'),'cons');initQrGrid();
 }
-const dr=D.draws,B=D.below;
+const dr=D.draws;
 $('#cn-lead').textContent=register?'SiteIQ Sales Stock · '+salesStockPull(D.stock_categories.consumables.as_at || D.sales_asat):dr.n?`${plural(dr.n,'consumable issue')} to ${plural(dr.people,'person','people')} this shutdown.`:'No consumable issues recorded in SiteIQ this shutdown.';
 if(register && !$('#cn-annual').hidden){
   const jump=document.createElement('button');
@@ -3506,6 +3535,16 @@ if(register && !$('#cu-report').hidden){
   jump.onclick=()=>{const target=$('#cu-title');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'instant'})};
   $('#cn-lead').append(' · ',jump);
 }
+if(!analysis){drawConsumableAnalysis();return}
+let analysisReady=false;
+function prepareAnalysis(){
+  if(!analysisReady){drawConsumableAnalysis();analysisReady=true}
+}
+analysis.addEventListener('toggle',()=>{if(analysis.open)prepareAnalysis()});
+addEventListener('beforeprint',prepareAnalysis);
+}
+function drawConsumableAnalysis(){
+const dr=D.draws,B=D.below;
 stats($('#cn-stats'),[[K.cons_lines,'Stock lines'],[measuredShelf,shelfMissing?'Confirmed available units':'Available stock',Number.isFinite(measuredShelf)?'stock-figure-available':''],[dr.units,'Units drawn this shut',Number.isFinite(dr.units)?'stock-figure-issued':''],[minCoverage?B.length:null,B.length==1?'Assessed line below minimum':'Assessed lines below minimum',B.length?'w':'']]);
 if(B.length){$('#below-h').textContent=`Top up first · ${plural(B.length,'line')} below minimum`;
 $('#below-sub').textContent=minCoverageText;
@@ -3714,7 +3753,8 @@ $('#defs').innerHTML=[
 ['Consumable flags','A person is flagged for a consumable type when their units a shut are above the level nine in ten people stay under, and at least 6 units.']].map(d=>`<div class="def"><b>${esc(d[0])}</b><span>${esc(d[1])}</span></div>`).join('');
 
 /* ---------- labour and costs ---------- */
-const money=v=>Number.isFinite(v)?'$'+v.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+const money=v=>Number.isFinite(v)?'$'+currencyNumber.format(v):'—';
+const currencyNumber=new Intl.NumberFormat('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 function initChargeCheck(schedule){
   const days=schedule.filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(day.iso));
   if(STATIC||!days.length)return;
@@ -4113,7 +4153,15 @@ function initSds(){
   };
   dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
   photoDialog.onclick=e=>{if(e.target===photoDialog)photoDialog.close()};
-  photoDialog.addEventListener('close',()=>{largePhoto.removeAttribute('src');lastPhotoButton?.focus({preventScroll:true})});
+  largePhoto.addEventListener('load',()=>{
+    const nativeWidth=largePhoto.naturalWidth/Math.max(1,window.devicePixelRatio||1);
+    largePhoto.style.setProperty('--photo-native-width',nativeWidth+'px');
+  });
+  photoDialog.addEventListener('close',()=>{
+    largePhoto.removeAttribute('src');
+    largePhoto.style.removeProperty('--photo-native-width');
+    lastPhotoButton?.focus({preventScroll:true});
+  });
   query.oninput=state.onchange=draw;
   $('#sds-print').onclick=()=>window.print();
   if(!STATIC){
@@ -4164,7 +4212,8 @@ X.sort((a,b)=>a.n.localeCompare(b.n));indexed=true;
 const ORD=['Tools','Consumables','Safety data sheets','Item numbers','People','Companies','On hire now'];let sel=-1;
 const safe=w=>w.replace(/[^A-Za-z0-9]/g,c=>'\\'+c);
 const highlight=(value,re)=>String(value).split(re).map((part,i)=>i%2?'<mark>'+esc(part)+'</mark>':esc(part)).join('');
-const run=()=>{prepareSearch();const ws=q.value.trim().toUpperCase().split(/\s+/).filter(Boolean);sel=-1;if(!ws.length){box.hidden=true;return}
+const run=()=>{const ws=q.value.trim().toUpperCase().split(/\s+/).filter(Boolean);sel=-1;if(!ws.length){box.hidden=true;return}
+prepareSearch();
 const re=new RegExp('('+ws.map(safe).join('|')+')','ig');
 const exact=matchingAssetKeys(q.value),matches=new Map(),includeIds=!!exact || ws.join('').length>2;
 for(const x of X){
@@ -4188,10 +4237,10 @@ box.innerHTML=matches.size?ORD.map(g=>{
 }).join(''):`<div class="none">Nothing matches "${esc(q.value.trim())}". Try a name, a company, a tool, an item number or a code.</div>`;box.hidden=false};
 q.addEventListener('input',run);q.addEventListener('focus',run);
 q.addEventListener('keydown',e=>{if(box.hidden)return;const it=$$('.gsi',box);if(e.key=='Escape'){box.hidden=true;q.blur()}else if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();if(!it.length)return;sel=sel<0?(e.key=='ArrowDown'?0:it.length-1):(sel+(e.key=='ArrowDown'?1:-1)+it.length)%it.length;it.forEach((b,i)=>b.classList.toggle('sel',i==sel));it[sel].scrollIntoView({block:'nearest'})}else if(e.key=='Enter'&&it.length){e.preventDefault();
- const scanned=q.value.trim().toUpperCase(),exact=exactAssets.get(scanned);
+ const scanned=q.value.trim().toUpperCase(),exact=matchingAssetKeys(scanned);
  if(sel<0 && mmgDugaldRiver && exact){
    if(exact.size===1)it.find(b=>exact.has(b.dataset.assetItem))?.click();
- }else if(sel>=0 || !mmgDugaldRiver || ![...exactAssets.keys()].some(ref=>ref.includes(scanned))){
+ }else if(sel>=0 || !mmgDugaldRiver || ![...exactAssetIndex().keys()].some(ref=>ref.includes(scanned))){
    it[Math.max(sel,0)].click();
  }
 }});
@@ -4709,6 +4758,10 @@ function initStocktake(st) {
     $('#st-cat-title').textContent=round===1?'Close-out by category':'Coverage by category';
     $('#st-cat-progress-label').hidden=round!==1;
     $('#st-cat-sub').textContent=round===1?'Pick up where we left off. Each tool asset or consumable stock line counts once. Categories with recent counts appear first.':basis?'Opening inventory accepted by carry-forward. Select a category to see its covered lines.':scope(round)+' · Select a category to see its stock lines and shift activity.';
+    if(STATIC)renderPrintCategories();
+    categories();
+  }
+  function renderPrintCategories(){
     if(carry){
       const printCategories=ordered(new Map([...cats,...baselineCats]).values());
       $('#st-print-categories').innerHTML=table(['Category','Item type','Opening covered / total','Close-out checked / total','Still to check','Latest close-out count'],printCategories.map(c=>{
@@ -4721,7 +4774,6 @@ function initStocktake(st) {
         const n=coverage.get(c.key);return `<tr><td>${esc(c.name)}</td><td>${noun(c.kind)}</td><td>${fmt(n)} / ${fmt(c.total)}</td><td>${fmt(c.total-n)}</td><td>${pct(n,c.total)}</td></tr>`;
       }).join(''));
     }
-    categories();
   }
   function categories(){
     const q=$('#st-cat-q').value,type=$('#st-cat-kind').value,selected=$('#st-cat-filter').value;
@@ -4922,6 +4974,7 @@ function initStocktake(st) {
     const field=id==='st-inventory-title'?$('#st-q'):id==='st-cat-title'?$('#st-cat-q'):$('#st-mode');
     field.focus({preventScroll:true});
   };
+  if(!STATIC)addEventListener('beforeprint',renderPrintCategories);
   update();
   $('#st-live-status').textContent=baseline+(STATIC||!location.protocol.startsWith('http')?' Open the live report for subsequent counts.':' Checking for newer portal counts…');
   if(!STATIC){
@@ -5015,23 +5068,29 @@ function refreshSectionOptions(){
 }
 refreshSectionOptions();
 sectionPicker.addEventListener('change',()=>show(sectionPicker.value));
+function positionTabInk(button,reveal){
+  const left=button.offsetLeft,width=button.offsetWidth,viewport=tabs.clientWidth;
+  const centered=reveal && tabs.scrollWidth>viewport ? left+(width-viewport)/2 : null;
+  if(centered!==null)tabs.scrollTo({left:centered,behavior:'instant'});
+  ink.style.width=width+'px';ink.style.transform=`translateX(${left}px)`;
+}
 function show(id,quiet=false){
   const selected=tabFor.get(id);
   const view=selected?.isConnected&&!selected.hidden?document.getElementById('v-'+id):views[0];
   id=view.id.slice(2);
   if(activeView===view)return;
+  // Read the tab strip before replacing a potentially large report panel.
+  const button=tabFor.get(id);
+  positionTabInk(button,true);
+  if(!quiet && window.scrollY)scrollTo({top:0,behavior:'instant'});
   if(activeView)activeView.classList.remove('on','go');
   activeView=view;sectionPicker.value=id;view.classList.add('on');prepareView(view);
-  const button=tabFor.get(id);
   for(const b of tabFor.values()){
     const current=b===button;
     b.classList.toggle('on',current);b.setAttribute('aria-selected',String(current));b.tabIndex=current?0:-1
   }
-  ink.style.width=button.offsetWidth+'px';ink.style.transform=`translateX(${button.offsetLeft}px)`;
-  if(tabs.scrollWidth>tabs.clientWidth)tabs.scrollTo({left:button.offsetLeft-tabs.clientWidth/2+button.offsetWidth/2,behavior:'instant'});
   requestAnimationFrame(()=>{if(activeView===view){view.classList.add('go');$$('[data-n]',view).forEach(formatReading)}});
   if(!quiet){
-    scrollTo({top:0,behavior:'instant'});
     if(location.hash!=='#'+id){try{history.pushState(null,'','#'+id)}catch(e){location.hash=id}}
   }
 }
@@ -5100,7 +5159,7 @@ const refreshLast=async()=>{
 };
 tab.addEventListener('click',refreshLast);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.hash==='#upload')refreshLast()});
-const list=()=>{$('#up-list').innerHTML=KS.map(k=>`<div class="${files[k]?'got':''}"><i></i>${KN[k]}<small>${files[k]?esc(files[k].name):'keeps the last upload'}</small></div>`).join('');const n=KS.filter(k=>files[k]).length;person.disabled=busy;go.disabled=busy||!n||(names.length>0&&!person.value);$('#up-sub').textContent=n&&names.length&&!person.value?'Select your name to update the report.':n?`${n} ${n==1?'file':'files'} ready. Anything not ticked stays as it was.`:'Choose at least one file to start.'};list();person.onchange=list;
+const list=()=>{$('#up-list').innerHTML=KS.map(k=>`<div class="${files[k]?'got':''}"><i></i>${KN[k]}<small>${files[k]?esc(files[k].name):'keeps the last upload'}</small></div>`).join('');const n=KS.filter(k=>files[k]).length;$('#v-upload').toggleAttribute('data-report-draft',busy||n>0);person.disabled=busy;go.disabled=busy||!n||(names.length>0&&!person.value);$('#up-sub').textContent=n&&names.length&&!person.value?'Select your name to update the report.':n?`${n} ${n==1?'file':'files'} ready. Anything not ticked stays as it was.`:'Choose at least one file to start.'};list();person.onchange=list;
 const take=fl=>{if(busy)return;const odd=[];for(const f of fl){const k=kind(f.name);if(k&&/\.xlsx$/i.test(f.name))files[k]=f;else odd.push(f.name)}list();bar.hidden=true;
 if(odd.length)say('bad',`<b>Files skipped</b>${esc(odd.join(', '))}\nChoose an .xlsx file beginning with ${KS.join(', ')}.`);else msg.hidden=true};
 drop.onclick=()=>pick.click();drop.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();pick.click()}};pick.onchange=()=>{take(pick.files);pick.value=''};
@@ -5125,10 +5184,10 @@ const x=await (await fetch('/upload/status',{headers:H})).json();if(x.state=='ru
 if(names.length&&x.last_upload?.batch!==headers['X-Upload-Batch'])throw new Error('A later upload has completed. See the last successful upload below.');
 prog(1,1,'Reports updated');const kept=(x.kept||[]).map(k=>KN[k]).join(', ');
 say('ok',`<b>Uploaded. The data is now updated.</b>SiteIQ pull ${esc(x.pull||'')} · ${Object.keys(x.files||{}).map(k=>KN[k]).join(', ')} updated${kept?`\nKept from the last upload: ${esc(kept)}`:''}\nThe report, the on-hire Excel and both PDFs have been rebuilt.<br><button id="up-see">Show the updated report</button>`);
-$('#up-see').onclick=()=>{location.hash='#overview';location.reload()};busy=false;person.value='';for(const k of KS)delete files[k];list();last(x);break}}catch(e){fail(e)}};
+$('#up-see').onclick=()=>{location.hash='#overview';location.reload()};busy=false;person.value='';for(const k of KS)delete files[k];list();last(x);window.dispatchEvent(new Event('mmg:report-published'));break}}catch(e){fail(e)}};
 })();
 if(STATIC){views.forEach(v=>{v.classList.add('on','go');prepareView(v)});$$('[data-n]').forEach(formatReading)}
-else{show((location.hash||'#overview').slice(1),1);addEventListener('resize',()=>{const b=$('.tab.on');if(b){ink.style.width=b.offsetWidth+'px';ink.style.transform=`translateX(${b.offsetLeft}px)`}});
+else{show((location.hash||'#overview').slice(1),1);addEventListener('resize',()=>{const b=$('.tab.on');if(b)positionTabInk(b,false)});
 addEventListener('hashchange',()=>show(location.hash.slice(1),1));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>dispatchEvent(new Event('resize')))}
 
@@ -5226,7 +5285,7 @@ function createReadingMotion(){
       .filter(el=>el.closest(hosts)===host):[host];
     const readings=leaves.map(leaf).filter(Boolean);
     if(!gauge&&!readings.length){finish(host);return}
-    const delay=getComputedStyle(host).getPropertyValue('--reading-delay').trim();
+    const delay=host.style.getPropertyValue('--reading-delay').trim();
     const ms=/^[\d.]+ms$/.test(delay)?parseFloat(delay):150;
     const job={gauge,readings,start:performance.now()+Math.min(ms,900)};
     running.set(host,job);paint(host,job,0);
@@ -5239,7 +5298,7 @@ function createReadingMotion(){
     }
   });
   function register(node,add){
-    if(node.nodeType!==1)return;
+    if(node.nodeType!==1 || (add && (preference.matches||printing.matches)))return;
     const elements=node.matches(selector)?[node,...node.querySelectorAll(selector)]:node.querySelectorAll(selector);
     for(const el of elements){
       if(!el.matches(hosts)&&el.closest(hosts))continue;
@@ -5293,7 +5352,7 @@ if(!STATIC){
   }
   const newMetrics=new MutationObserver(changes=>{
     for(const change of changes){
-      change.removedNodes.forEach(n=>registerMetrics(n,false));
+      change.removedNodes.forEach(n=>{if(!n.isConnected)registerMetrics(n,false)});
       change.addedNodes.forEach(n=>registerMetrics(n,true));
     }
   });
@@ -5317,4 +5376,5 @@ document.addEventListener('pointermove',e=>{const el=e.target.closest&&e.target.
 if(el!==cur){cur=el;tip.innerHTML=el.dataset.tip;tip.classList.add('on')}
 const r=tip.getBoundingClientRect();let x=e.clientX+14,y=e.clientY+16;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-12;tip.style.left=Math.max(8,x)+'px';tip.style.top=Math.max(8,y)+'px'},{passive:true});
 document.addEventListener('pointerleave',()=>tip.classList.remove('on'))}
-</script></body></html>
+</script>
+<script data-report-updates>/*__REPORT_UPDATES_JS__*/</script></body></html>

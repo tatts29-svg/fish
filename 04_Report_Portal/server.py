@@ -52,7 +52,7 @@ import upload_receipt
 import qr_roster
 import qr_work_notes
 import worker_register
-from report_delivery import ReportCache, accepts_gzip
+from report_delivery import ReportCache, accepts_gzip, publication_revision
 from mobile_brand import MOBILE_HEAD, MOBILE_FILES, public_asset
 from upload_policy import uploaders, check_workbook, is_mmg, is_mmg_pack
 from rebuild import Stop, import_history, archive_stocktake, mmg_daily_kind, MMG_DAILY_KINDS, KINDS
@@ -432,6 +432,7 @@ function show(s){
    const who=submittedBatch&&audit?.name?esc(audit.name)+' · ':'';
    say('ok','<b>Your upload is published.</b>'+who+when(submittedBatch?audit.finished:s.finished));
    submitted=false;submittedBatch='';
+   try{const updates=new BroadcastChannel('mmg-report-publication');updates.postMessage('published');updates.close()}catch{}
    if(busy)st.insertAdjacentHTML('beforeend','<br>Another report rebuild is in progress.');
    return busy;
  }
@@ -638,7 +639,7 @@ class Handler(BaseHTTPRequestHandler):
     def _ip(self):
         return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
 
-    def _role(self, page=False, cookie=False):
+    def _role(self, page=False, cookie=False, read_cookie=False):
         """'client', 'manager' or None; sends the 401/429 (or, for a browser page, the way to sign in) itself when None."""
         ip = self._ip()
         if _blocked(ip):
@@ -659,11 +660,14 @@ class Handler(BaseHTTPRequestHandler):
             if role is None:
                 self._redirect("/login")
                 return None
-        elif cookie and self.headers.get("X-Portal") == "1":     # the upload page's own requests
+        elif read_cookie or (cookie and self.headers.get("X-Portal") == "1"):
             role = _session_role(self.headers.get("Cookie"))
         if role is None:
             self.send_response(401)
-            self.send_header("WWW-Authenticate", 'Basic realm="Tool store report", charset="UTF-8"')
+            # A background poll must let an expired page sign in through the
+            # portal, without interrupting the user with a browser Basic prompt.
+            if not read_cookie:
+                self.send_header("WWW-Authenticate", 'Basic realm="Tool store report", charset="UTF-8"')
             self._common()
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -716,10 +720,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, b"Picture not found", "text/plain")
         if path == "/":
             headers = [("Vary", "Accept-Encoding")]
-            body = report.html
-            if accepts_gzip(self.headers.get("Accept-Encoding", "")):
-                headers.append(("Content-Encoding", "gzip"))
-                body = report.gzip
+            coding, body = report.wire_body(self.headers.get("Accept-Encoding", ""))
+            if coding:
+                headers.append(("Content-Encoding", coding))
             return self._send(200, body, FILES["report.html"], headers=headers)
 
         key = path.removeprefix("/report-media/")
@@ -797,6 +800,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/upload/status":
                 return self._send(200, json.dumps(_status(role)).encode(), "application/json")
             return self._send(200, _upload_page(role), "text/html; charset=utf-8")
+        if path == "/report-revision" and is_mmg(JOB_DIR):
+            if not self._role(read_cookie=True):
+                return
+            payload = {"revision": publication_revision(DATA_DIR)}
+            return self._send(200, json.dumps(payload).encode(), "application/json")
         if path == "/" or path.startswith("/report-media/"):
             return self._report_page(path)
         name = path[1:]

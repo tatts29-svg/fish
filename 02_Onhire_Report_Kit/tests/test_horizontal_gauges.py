@@ -159,13 +159,13 @@ assert.ok(!zero.includes('no-reading') && missing.includes('no-reading'));
     def test_consumable_stock_gauges_keep_signed_unknown_and_zero_readings(self):
         catalogue = Path(__file__).resolve().parents[1] / "consumables_catalogue.js"
         self.run_js(self.stock_row_checks + r"""
-const window={matchMedia:()=>({matches:false,addEventListener(){}})};
+const window={addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}})};
 const Option=class {};
 """ + catalogue.read_text(encoding="utf-8") + r"""
 const fields=new Map();
 function field(id) {
   if (!fields.has(id)) fields.set(id,{
-    value:'', add(){}, addEventListener(){}, focus(){}, scrollIntoView(){}
+    value:'', add(){}, addEventListener(type,listener){this[type]=listener;}, focus(){}, scrollIntoView(){}
   });
   return fields.get(id);
 }
@@ -186,8 +186,13 @@ function metricSection() {
   const html=field('#cn-catalogue-list').innerHTML;
   assert.match(html,/data-open="stockline:0"/);
   assert.doesNotMatch(html,/data-(?:measure|metric)="credited"|>Credited(?: back)?</i);
-  assert.match(html,/<th scope="col">Shutdown<\/th><th scope="col">Quantity issued<\/th><th scope="col">Net usage<\/th>/);
-  const historyRows=new Map([...html.matchAll(/<tr data-period="([^"]+)">(.*?)<\/tr>/g)]
+  assert.doesNotMatch(html,/<table data-product-history/);
+  let table='';
+  const detail={open:true,dataset:{historyProduct:'0'},matches:()=>true,querySelector:()=>table,
+    insertAdjacentHTML(position,markup){table+=markup;}};
+  field('#cn-catalogue-list').toggle({target:detail});
+  assert.match(table,/<th scope="col">Shutdown<\/th><th scope="col">Quantity issued<\/th><th scope="col">Net usage<\/th>/);
+  const historyRows=new Map([...table.matchAll(/<tr data-period="([^"]+)">(.*?)<\/tr>/g)]
     .map(([,id,cells])=>[id,cells]));
   assert.match(historyRows.get('previous'),/data-metric="issued">5<\/td><td data-metric="net">-3 <small>net returns<\/small><\/td>/);
   assert.match(historyRows.get('missing-net'),/data-metric="issued">6<\/td><td data-metric="net">—<\/td>/);
