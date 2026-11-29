@@ -173,6 +173,9 @@ def check(browser, fixture, personal):
         for section in ("#current-holders summary", ".sp-holder-list"):
             expect(page.locator(section + " .store-use-days")).to_have_text("Store use frequency unconfirmed")
         expect(page.locator(".holder-unconfirmed .store-use-days")).to_have_count(0)
+    page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+    expect(page.locator("#onhire-print .store-use-days")).to_have_count(0)
+    page.evaluate("window.dispatchEvent(new Event('afterprint'))")
     expect(page.locator(".sp-trace,.sp-activity-link")).to_have_count(0)
     expect(page.locator(".sp-motion-pending")).to_have_count(0)
     expect(rating.locator(".rating-face").first).to_have_css("animation-name", "none")

@@ -574,11 +574,12 @@
       list.append(group);
     }
   }
-  function storeFrequency(record,compact=false) {
+  function storeFrequency(record,display="screen") {
     const days=record?.active_days;
     if (!Number.isSafeInteger(days) || days<1) {
-      return compact ? null : el("small","store-use-days","Store use frequency unconfirmed");
+      return display==="screen" ? el("small","store-use-days","Store use frequency unconfirmed") : null;
     }
+    const compact=display==="holder-print";
     const gap=record.mean_gap_days, hasGap=days>1 && finite(gap) && gap>=1;
     const label=compact ? "Store use · "+units(days,"day") : "Store use recorded on "+units(days,"operating day")+" this shutdown";
     const cadence=hasGap ? (compact ? " · avg gap "+units(gap,"day") : " · "+units(gap,"day")+" apart on average") : "";
@@ -1515,8 +1516,9 @@
     const identityLine=personal ? [r.company, r.assigned_number && "Badge no. "+r.assigned_number].filter(Boolean) : [];
     header.append(el("p","", [...identityLine, rentalSnapshot(r)].join(" · ")));
     const groups=personal ? r.hires : holderGroups(r);
-    if (personal && Number.isSafeInteger(r.store_frequency?.active_days) && r.store_frequency.active_days>0) {
-      header.append(storeFrequency(r.store_frequency));
+    if (personal) {
+      const use=storeFrequency(r.store_frequency,"print");
+      if (use) header.append(use);
     } else if (groups.some(g=>!g.unconfirmed && g.storeFrequency?.active_days>0)) {
       header.append(el("p","print-use-key","Store use counts recorded operating days this shutdown. The average gap is measured between those days."));
     }
@@ -1543,7 +1545,7 @@
           if (!personal) {
             const worker=row.insertCell();
             worker.textContent=group.name;
-            const use=index===0 && !group.unconfirmed && storeFrequency(group.storeFrequency,true);
+            const use=index===0 && !group.unconfirmed && storeFrequency(group.storeFrequency,"holder-print");
             if (use) worker.append(use);
           }
           row.insertCell().textContent=personal ? group.name : asset.name || "Equipment";
