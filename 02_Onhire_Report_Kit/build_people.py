@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """People profiles for the report page: a returns rating and consumable flags.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
     python build_people.py OUT.json --pair "TRANSACTIONS.xlsx=SALES_STOCK.xlsx" ...
 

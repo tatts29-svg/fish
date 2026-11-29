@@ -15,6 +15,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont, TTFError
 from reportlab.platypus import CondPageBreak, Flowable, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from portal_design import DESIGN_CREDIT, DESIGN_ID, DESIGNER
 from qr_palette import PRINT_INKS
 
 SLATE = HexColor("#2A313C")
@@ -27,8 +28,7 @@ ORANGE_INK = HexColor("#A23F0F")
 ISSUED = HexColor(PRINT_INKS["issued"])
 RETURNED = HexColor(PRINT_INKS["returned"])
 PEAK = HexColor(PRINT_INKS["peak"])
-COPYRIGHT = ("Designed and built by Andrew Fisher · © 2026 Andrew Fisher. All rights reserved. "
-             "Not to be copied or reproduced without permission.")
+COPYRIGHT = "Report design © 2026 Andrew Fisher. All rights reserved."
 WIDTH, HEIGHT = A4
 MARGIN = 36
 CONTENT = WIDTH - 2 * MARGIN - 12  # SimpleDocTemplate frame includes 6pt padding on either side.
@@ -223,7 +223,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         title = "End-of-shift return list"
     doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN,
                             topMargin=85, bottomMargin=59, title=f"{name} | {title}",
-                            author="Andrew Fisher", subject=COPYRIGHT, creator="Coates MMG Dugald River Tool Store")
+                            author=DESIGNER, subject=COPYRIGHT, keywords=DESIGN_ID, creator="Coates MMG Dugald River Tool Store")
 
     def para(value, size=9, face=None, colour=INK, **kwargs):
         style = ParagraphStyle("report", fontName=face or normal, fontSize=size,
@@ -269,7 +269,7 @@ def render_pdf(report, *, job_dir=None, returns_only=False):
         canvas.line(MARGIN, 47, WIDTH - MARGIN, 47)
         canvas.setFillColor(MUTED)
         canvas.setFont(normal, 7.3)
-        canvas.drawString(MARGIN, 36, "Author: Andrew Fisher | POWERED BY SITEIQ")
+        canvas.drawString(MARGIN, 36, DESIGN_CREDIT)
         canvas.drawRightString(WIDTH - MARGIN, 36, f"SiteIQ pull {issue_time}   ·   Page {document.page}")
         canvas.setFont(normal, 6.7)
         canvas.drawString(MARGIN, 20, COPYRIGHT)

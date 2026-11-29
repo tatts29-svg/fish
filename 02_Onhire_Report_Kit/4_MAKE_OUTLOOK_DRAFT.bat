@@ -1,7 +1,7 @@
 @echo off
 rem =====================================================================
 rem  COATES | MAKE A NATIVE OUTLOOK DRAFT
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Designed by Andrew Fisher
 rem
 rem  Optional. The .eml in Reports\<today>\ opens as a draft on its own.
 rem  Press me instead when you want the SAME email saved as a NATIVE

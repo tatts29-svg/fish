@@ -1,5 +1,5 @@
 COATES | ON-HIRE REPORT KIT - BRIEF FOR AN INDEPENDENT REVIEWER
-Author: Andrew Fisher | POWERED BY SITEIQ
+Designed by Andrew Fisher
 
 WHAT THIS IS
   An offline Python kit. It turns the SiteIQ exports in Data_SiteIQ\

@@ -1,7 +1,7 @@
 @echo off
 rem =====================================================================
 rem  COATES | _RUN.bat - THE SHARED LAUNCHER
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Designed by Andrew Fisher
 rem
 rem  Every button calls me instead of guessing at Python. On my own I do
 rem  nothing - press 1_CHECK_THIS_LAPTOP.bat or 2_MAKE_THE_REPORT.bat.

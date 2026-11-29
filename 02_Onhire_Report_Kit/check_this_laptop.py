@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # =====================================================================
 #  COATES | CHECK THIS LAPTOP - will the on-hire report run here?
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Designed by Andrew Fisher
 #
 #  This changes NOTHING. It looks at the computer and the folder and
 #  answers one question in plain words: will the report run here, and if
@@ -145,7 +145,7 @@ def project_of(path):
 def main():
     out("=" * 68)
     out(" COATES | WILL THE ON-HIRE REPORT RUN ON THIS LAPTOP?")
-    out(" Author: Andrew Fisher | POWERED BY SITEIQ")
+    out(" Designed by Andrew Fisher")
     out("=" * 68)
     out()
     out(" Computer : {}".format(platform.node() or "(no name)"))
@@ -193,7 +193,7 @@ def main():
                   "Extract the zip again - a file in _lib didn't make it.")
 
     # ---- 3. is the kit whole? --------------------------------------
-    missing = [f for f in ("build_onhire_workbook.py", "coates_pdf.py", "JOB.txt",
+    missing = [f for f in ("build_onhire_workbook.py", "coates_pdf.py", "design_credit.py", "JOB.txt",
                            "_RUN.bat")
                if not os.path.isfile(os.path.join(HERE, f))]
     if missing:

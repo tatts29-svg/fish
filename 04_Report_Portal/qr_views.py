@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from portal_design import DESIGN_META
 from mobile_brand import ICON_LINKS
 from qr_brand import ACCESS_SURFACE_CSS, lockup
 from qr_palette import STOCK_PALETTE_CSS
@@ -61,7 +62,7 @@ def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
         preview_assets += '<script defer src="qr_story_equipment.js"></script>'
 
     return f'''<!doctype html>
-<html lang="en-AU"{preview_layout}><head><meta charset="utf-8">
+<html lang="en-AU"{preview_layout}><head><meta charset="utf-8">{DESIGN_META}
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 {ICON_LINKS}
 <meta name="theme-color" content="#101419"><meta name="referrer" content="no-referrer">
@@ -103,8 +104,8 @@ def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
 <div class="direction-strap" id="direction-strap"></div></div><div id="story-body"></div></details>
 <div class="finish-actions screen-only"><button id="share" type="button">Share PDF</button><button id="finish-report" type="button">Finish and clear</button></div></article>
 </main><footer class="frame foot hq-footer"><p id="pull">SiteIQ pull time available with the report.</p>
-<p>Author: Andrew Fisher <span aria-hidden="true">·</span> <strong>Powered by SiteIQ</strong></p>
-<small>Designed and built by Andrew Fisher · © 2026 Andrew Fisher. All rights reserved. Not to be copied or reproduced without permission.</small></footer>
+<p>Designed by Andrew Fisher</p>
+<small>Report design © 2026 Andrew Fisher. All rights reserved.</small></footer>
 <dialog id="idle-dialog" role="alertdialog" aria-labelledby="idle-title" aria-describedby="idle-description">
 <h2 id="idle-title">Still using this screen?</h2><p id="idle-description">Your details will clear within a minute.</p>
 <div class="dialog-actions"><button id="keep-open" class="primary" type="button" autofocus>Keep open</button>

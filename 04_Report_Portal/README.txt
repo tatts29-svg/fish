@@ -1,5 +1,5 @@
 Report portal - a login-protected home for one client report page.
-Author: Andrew Fisher | POWERED BY SITEIQ
+Designed by Andrew Fisher
 
 server.py serves the report page built by 02_Onhire_Report_Kit/build_showcase.py
 to people who sign in. The report is uploaded by a Manager and kept on the

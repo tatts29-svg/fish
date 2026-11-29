@@ -17,6 +17,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, TableStyle
 
+from design_credit import DESIGN_ID
 from stock_palette import PRINT_INKS
 
 
@@ -119,6 +120,8 @@ def coverage_sources(periods):
 def write_excel(path, data):
     wb = Workbook()
     wb.properties.title = TITLE
+    wb.properties.creator = "Andrew Fisher"
+    wb.properties.keywords = DESIGN_ID
     ws = wb.active
     ws.title = "Usage and handback"
     periods = data.get("history", [])
@@ -151,6 +154,7 @@ def write_excel(path, data):
         sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
         sheet.page_setup.fitToWidth, sheet.page_setup.fitToHeight = 1, 0
         sheet.oddFooter.left.text = "MyGear HQ  |  Coates · MMG Dugald River"
+        sheet.oddFooter.center.text = "Designed by Andrew Fisher"
         sheet.oddFooter.right.text = "Page &P of &N"
 
     def line(sheet, rowno, text, columns):
@@ -384,6 +388,8 @@ def write_pdf(path, data, logo=None):
         pagesize=A4,
         title=TITLE,
         author="Coates · MMG Dugald River",
+        creator="MyGear HQ · Designed by Andrew Fisher",
+        keywords=[DESIGN_ID],
         leftMargin=margin,
         rightMargin=margin,
         topMargin=62,
@@ -444,7 +450,7 @@ def write_pdf(path, data, logo=None):
         canvas.line(margin, 29, width - margin, 29)
         canvas.setFillColor(colour(DIM))
         canvas.setFont("Helvetica", 8)
-        canvas.drawString(margin, 16, "Consumables usage and MMG handback")
+        canvas.drawString(margin, 16, "Consumables usage and MMG handback  |  Designed by Andrew Fisher")
         canvas.drawRightString(width - margin, 16, f"Page {canvas.getPageNumber()}")
         canvas.restoreState()
 

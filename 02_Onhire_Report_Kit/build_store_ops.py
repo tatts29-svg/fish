@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """How the store runs on an average shut day, from past shuts' SiteIQ pulls.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
     python build_store_ops.py OUT.json --pair "TRANSACTIONS.xlsx=SALES_STOCK.xlsx" ...
                               [--sales SALES_STOCK.xlsx ...]

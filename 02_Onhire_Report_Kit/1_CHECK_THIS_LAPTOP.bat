@@ -1,7 +1,7 @@
 @echo off
 rem =====================================================================
 rem  COATES | CHECK THIS LAPTOP
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Designed by Andrew Fisher
 rem
 rem  Press me FIRST on a laptop that has never run the kit, and press me
 rem  any time somebody says "it doesn't work".

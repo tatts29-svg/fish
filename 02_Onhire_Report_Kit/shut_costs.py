@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The shut's labour roster and charges, day by day, for the report page.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
 Reads a small typed file (kept outside git - it carries names and rates):
 

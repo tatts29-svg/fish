@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # =====================================================================
 #  COATES | PULL SITEIQ EXPORTS - Downloads -> Data_SiteIQ, safely
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Designed by Andrew Fisher
 #
 #  SiteIQ downloads land in Downloads with long names and a time stamp
 #  (RENTAL_STOCK_06_11_2026_11_37_PM.xlsx, TRANSACTIONS06_11_2026_...),

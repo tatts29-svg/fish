@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tooling holding levels from past shuts' SiteIQ TRANSACTIONS pulls.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
     python build_tool_holding.py OUT.xlsx CURRENT_RENTAL_STOCK.xlsx \
         --shut "Feb-Mar 2026=PATH" --shut "July 2026=PATH" [--part "Oct 2025=PATH"]
@@ -15,6 +15,8 @@ import argparse
 import collections
 import datetime as dt
 import sys
+
+from design_credit import DESIGN_ID
 
 import openpyxl
 from openpyxl.formatting.rule import FormulaRule
@@ -144,7 +146,7 @@ def build(out, rental, shuts, parts, buffer=0.2):
         ws["A1"].font = F(size=14, bold=True, color="FFFFFF")
         ws["A2"] = sub
         ws["A2"].font = F(size=9, bold=True, color="FFFFFF")
-        ws["A3"] = "Author: Andrew Fisher | POWERED BY SITEIQ   ·   On site: SiteIQ pull {}   ·   Shuts (TRANSACTIONS windows): {}".format(asat, src)
+        ws["A3"] = "Designed by Andrew Fisher   ·   On site: SiteIQ pull {}   ·   Shuts (TRANSACTIONS windows): {}".format(asat, src)
         ws["A3"].font = F(size=8, italic=True, color="5A6270")
         ws.row_dimensions[1].height = 26
 
@@ -243,8 +245,9 @@ def build(out, rental, shuts, parts, buffer=0.2):
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
     ws.print_title_rows = "5:5"
-    ws.oddFooter.center.text = "Author: Andrew Fisher | POWERED BY SITEIQ   ·   Page &P of &N"
+    ws.oddFooter.center.text = "Designed by Andrew Fisher   ·   Page &P of &N"
     wb.properties.creator = "Andrew Fisher"
+    wb.properties.keywords = DESIGN_ID
     wb.save(out)
     return [(n, part, d["from"], d["to"], len(d["peaks"]), sum(t for _, t in d["peaks"].values())) for n, d, part in data]
 

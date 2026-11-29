@@ -1,6 +1,6 @@
 ======================================================================
  COATES | ON-HIRE REPORT KIT - WHAT'S NEW (makeover, 04 Nov 2026)
- Author: Andrew Fisher | POWERED BY SITEIQ
+ Designed by Andrew Fisher
 ======================================================================
 
  Extract this zip into a NEW folder and carry across your JOB.txt,
@@ -431,7 +431,7 @@
    in white; every company section starts with a charcoal band - the
    company's mark in orange, its name in white, the date, and the
    age-of-what-is-out bar - and every page ends in a near-black
-   footer band with COATES, POWERED BY SITEIQ and the page number.
+   footer band with COATES, the designer credit and the page number.
    White tiles, white tables and white charts sit between the dark
    bands, so the eye lands on the numbers first.
 

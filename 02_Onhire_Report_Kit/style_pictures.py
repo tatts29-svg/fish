@@ -2,7 +2,7 @@
 """Put product photos into the Coates picture look used on the tooling packs:
 black studio background, warm orange light on the floor, a soft reflection
 and a thin orange frame.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
     python style_pictures.py IN_FOLDER OUT_FOLDER
 

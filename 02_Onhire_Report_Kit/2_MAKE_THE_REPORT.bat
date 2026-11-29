@@ -1,7 +1,7 @@
 @echo off
 rem =====================================================================
 rem  COATES | MAKE THE ON-HIRE REPORT
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Designed by Andrew Fisher
 rem
 rem  1. Put today's SiteIQ exports in the Data_SiteIQ folder, straight
 rem     over the top of yesterday's: RENTAL_STOCK, SALES_STOCK,

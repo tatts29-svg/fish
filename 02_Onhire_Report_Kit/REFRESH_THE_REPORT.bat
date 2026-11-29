@@ -1,7 +1,7 @@
 @echo off
 rem =====================================================================
 rem  COATES | REFRESH_THE_REPORT.bat - THE OLD NAME, STILL WORKS
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Designed by Andrew Fisher
 rem
 rem  The button is now called 2_MAKE_THE_REPORT.bat, so the folder reads
 rem  in the order you press it: 1 check, 2 make, 3 only if 1 tells you.

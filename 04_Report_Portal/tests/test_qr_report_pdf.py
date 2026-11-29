@@ -72,7 +72,7 @@ class ScopedPdfTests(unittest.TestCase):
         r["hires"][0]["items"][0]["holder"] = "Scoped Holder"
         pdf = self.output(r)
         for field in [b"Company on-hire report", b"Creek & Valley", b"Impact socket", b"ITEM-0000", b"ITEM-0001",
-                      b"Scoped Holder", b"Unconfirmed", b"26 Nov 2026", b"08:45", b"28 Nov 2026 05:39 AEST", b"Page 1", b"POWERED BY SITEIQ"]:
+                      b"Scoped Holder", b"Unconfirmed", b"26 Nov 2026", b"08:45", b"28 Nov 2026 05:39 AEST", b"Page 1", b"Designed by Andrew Fisher"]:
             self.assertIn(field, pdf)
         self.assertNotIn(b"PRIVATE", pdf)
         self.assertNotIn(b"Return activity", pdf)
@@ -197,7 +197,7 @@ class ScopedPdfTests(unittest.TestCase):
         page_count = len(re.findall(rb"/Type /Page\b", pdf))
         self.assertGreater(page_count, 2)
         self.assertEqual(pdf.count(b"Date hired".upper()), page_count)
-        self.assertEqual(pdf.count(b"POWERED BY SITEIQ"), page_count)
+        self.assertEqual(pdf.count(b"Designed by Andrew Fisher"), page_count)
         self.assertEqual(pdf.count(b"SiteIQ pull 28 Nov 2026 05:39 AEST"), page_count)
         for i in range(155):
             self.assertEqual(pdf.count(row(i)["item"].encode()), 1)

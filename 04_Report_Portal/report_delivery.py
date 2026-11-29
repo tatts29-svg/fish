@@ -18,6 +18,7 @@ except ImportError:  # Minimal/offline installations can still serve gzip.
 import upload_receipt
 import qr_product_art
 from stocktake_store import QUEENSLAND, report_version
+from portal_design import upgrade_saved_dashboard
 from mobile_brand import web_report_html
 from qr_brand import PORTAL_MASTHEAD_CSS, portal_masthead, public_mmg_logo
 
@@ -172,7 +173,7 @@ class ReportCache:
                         if mmg_job is not None:
                             # Management-only fields stay inside the private version on disk.
                             html = upload_receipt.STAMP.sub(b"", html, count=1)
-                            html = _report_masthead(web_report_html(html), logo, receipt)
+                            html = _report_masthead(web_report_html(upgrade_saved_dashboard(html)), logo, receipt)
                             meta = f'<meta name="mmg-report-version" content="{report_version(stat)}">'.encode()
                             html = html.replace(b"</head>", meta + b'<meta name="mmg-onhire-exports" content="enabled"></head>', 1)
                         self.report = WebReport(html)

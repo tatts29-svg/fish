@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tool names in the Coates house style, for a person to check.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
     python draft_tool_names.py REPORT.html OUT.csv [--approved INDEX.csv] [--keep EXISTING.csv]
 

@@ -1,6 +1,6 @@
 # ==========================================================================
 #  COATES | MAKE A NATIVE OUTLOOK DRAFT
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Designed by Andrew Fisher
 #
 #  Turns today's report email into a NATIVE Outlook draft - saved straight
 #  into your Outlook Drafts folder, where the To field has full address

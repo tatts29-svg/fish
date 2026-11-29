@@ -18,6 +18,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
+from portal_design import DESIGN_META
 from mobile_brand import ICON_LINKS
 from report_delivery import accepts_gzip, encode_report_json, publication_revision
 from publication_lock import published_files
@@ -66,7 +67,7 @@ p{margin:.75rem 0 0;color:#c9cfd7}
 
 def invitation(scope, job_dir):
     title = "Company on-hire report" if scope == "company" else "Personal on-hire report"
-    return f"""<!doctype html><html lang="en-AU"><head><meta charset="utf-8">
+    return f"""<!doctype html><html lang="en-AU"><head><meta charset="utf-8">{DESIGN_META}
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101519"><meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer"><title>{title} · MyGear HQ</title>

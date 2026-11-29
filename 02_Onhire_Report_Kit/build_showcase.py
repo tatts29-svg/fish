@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MMG tool store showcase - one self-contained, animated web page built
 from the same SiteIQ exports (and the same naming rules) as the on-hire
-kit. Author: Andrew Fisher | POWERED BY SITEIQ.
+kit. Designed by Andrew Fisher.
 
     python build_showcase.py KIT_FOLDER OUT.html [--reference REF.json]
                              [--minmax MINMAX.xlsx] [--history HISTORY.json]
@@ -25,6 +25,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from design_credit import DESIGN_ID
 import catalogue  # noqa: E402
 import consumable_usage  # noqa: E402
 import historical_cards
@@ -859,7 +860,7 @@ def write_onhire(data, folder):
                 f"{night_shift:%A} night crew · Return by {night} at {plan['night_store_finish']} {plan['timezone']}.",
                 f"The {collection:%A} day crew demobilises the tool store and collects any late tools. The shift deadlines still apply.",
             ]
-    head = "Author: Andrew Fisher | POWERED BY SITEIQ   ·   SiteIQ pull " + data["asat"] + "   ·   © 2026 Andrew Fisher. All rights reserved."
+    head = "Designed by Andrew Fisher   ·   SiteIQ pull " + data["asat"] + "   ·   © 2026 Andrew Fisher. All rights reserved."
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "On hire"
@@ -949,6 +950,7 @@ def write_onhire(data, folder):
     for col, w in zip("ABC", (28, 16, 12)):
         w2.column_dimensions[col].width = w
     wb.properties.creator = "Andrew Fisher"
+    wb.properties.keywords = DESIGN_ID
     wb.properties.description = "Designed and built by Andrew Fisher. (c) 2026 Andrew Fisher. All rights reserved."
     wb.save(os.path.join(folder, "onhire.xlsx"))
     esc = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;")
@@ -962,7 +964,7 @@ def write_onhire(data, folder):
     for co, rs in by.items():
         body += "<h2>{} <span>{} on hire</span></h2><table><tr><th>Person</th><th>Description</th><th>{}</th><th>Owner</th><th>Date of hire</th><th>Time</th><th>Days on hire</th><th>Test tag</th></tr>".format(esc(co), len(rs), id_heading)
         body += "".join("<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(esc(r["who"]), esc(r["desc"]), esc(asset_number(r)), esc(r["own"]), r["date"], r["time"], esc(asset_age(r)["hire_age_label"]), esc(tagword(r))) for r in rs) + "</table>"
-    page = ("<!doctype html><html lang=\"en-AU\"><meta charset=\"utf-8\"><title>On-hire report</title><style>"
+    page = ("<!doctype html><html lang=\"en-AU\"><meta charset=\"utf-8\"><meta name=\"mygear-design-id\" content=\"" + DESIGN_ID + "\"><title>On-hire report</title><style>"
             "@page{size:A4;margin:14mm}body{font-family:Inter,Arial,sans-serif;color:#1B2028;font-size:10.5px}"
             ".top{background:#2A313C;color:#fff;padding:14px 18px;border-bottom:4px solid #F26222}.top b{color:#F26222;letter-spacing:.18em}"
             "h1{font-size:20px;margin:6px 0 2px}.sub{color:#cfd6df;font-size:11px}h2{font-size:14px;margin:18px 0 6px;border-bottom:2px solid #F26222;padding-bottom:3px}"
@@ -971,7 +973,7 @@ def write_onhire(data, folder):
             ".handback{border-left:3px solid #F26222;padding:7px 12px;margin:10px 0;break-inside:avoid}.handback h2{margin:0 0 5px;border:0}.handback p{margin:3px 0}"
             "tr{break-inside:avoid}.ft{margin-top:18px;color:#5A6270;font-size:9.5px}</style>"
             "<div class=\"top\"><b>COATES</b><h1>@T · On-hire report</h1><div class=\"sub\">@N items on hire to @C companies · SiteIQ pull @A</div></div>@B"
-            "<div class=\"ft\">Author: Andrew Fisher | POWERED BY SITEIQ · SiteIQ pull @A · © 2026 Andrew Fisher. All rights reserved.</div></html>")
+            "<div class=\"ft\">Designed by Andrew Fisher · SiteIQ pull @A · © 2026 Andrew Fisher. All rights reserved.</div></html>")
     for k_, v_ in (("@T", esc(data["job"]["title"])), ("@N", str(len(rows))), ("@C", str(len(by))), ("@A", data["asat"]), ("@B", body)):
         page = page.replace(k_, v_)
     with open(os.path.join(folder, "onhire.html"), "w", encoding="utf-8") as f:
@@ -1051,7 +1053,7 @@ def render(data, fonts, logo=None, client="MMG"):
             with open(os.path.join(HERE, filename), encoding="utf-8") as asset:
                 page = page.replace(f"/*__{marker}__*/", asset.read())
     return (page.replace("__CONTACTS__", contact_cards(data.get("contacts", []))).replace("__FONTS__", face).replace("__CLIENT__", client)
-            .replace("__LOGO__", logo or "").replace("__SNAPSHOT_VALUE__", value, 1)
+            .replace("__DESIGN_ID__", DESIGN_ID, 1).replace("__LOGO__", logo or "").replace("__SNAPSHOT_VALUE__", value, 1)
             .replace("<!--__REPORT_SNAPSHOT__-->", snapshot, 1))
 
 

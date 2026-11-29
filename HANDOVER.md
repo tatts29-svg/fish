@@ -15,7 +15,7 @@ customer and internal reports out of SiteIQ exports, and serves a page
 called **My Gear** that lets any worker on site see the gear signed out
 in their name from their phone.
 
-Branding on every output: `POWERED BY SITEIQ`, `Author: Andrew Fisher`.
+Credit the MyGear report design to Andrew Fisher. Identify SiteIQ exports as the data source wherever the figures need attribution.
 Coates orange is `#F26222`, near-black is `#1D1D1B`.
 
 ---
@@ -414,9 +414,8 @@ Traps met on 06 Nov 2026:
 - The client view must change the **file names**, not just the figures —
   the first test overwrote the internal set. `report_stem()` is the one
   place names are made; keep it that way.
-- The fixed-page layout check finds the footer by its text; the position
-  page's author line also says POWERED BY SITEIQ, so the footer must be
-  picked from the bottom 15% of the page.
+- The position page repeats the design credit. The fixed-page layout check
+  looks for the footer text in the bottom 15% of the page.
 - SiteIQ caps one TRANSACTIONS export's period, so the year arrives in halves.
   `siteiq_tx.py` reads every `TRANSACTIONS*.xlsx` in `Data\SiteIQ` as one log
   (one row per TRANSACTION_ID, later period wins); button 12 files each half

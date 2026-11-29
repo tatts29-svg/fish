@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Categories and sizes for a tool store's stock, read off SiteIQ descriptions.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
 Every tool and every consumable line is put in one category, and inside it
 grouped by kind (the description with its size taken out) with the sizes in

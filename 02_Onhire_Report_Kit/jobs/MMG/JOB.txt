@@ -1,6 +1,6 @@
 # =====================================================================
 #  WHICH JOB THIS FOLDER IS FOR
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Designed by Andrew Fisher
 #
 #  Leave the names blank and the report reads the job straight off the
 #  exports. Fill them in when the SiteIQ project name is not what you

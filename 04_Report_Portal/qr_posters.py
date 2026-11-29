@@ -18,6 +18,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont, TTFError
 from reportlab.pdfgen import canvas
 
+from portal_design import DESIGN_CREDIT, DESIGN_ID, DESIGNER
 from qr_brand import wordmark
 from qr_wordmark import draw_coates
 
@@ -26,8 +27,7 @@ TITLE = {
     "company": "Company on-hire report",
     "personal": "Personal on-hire report",
 }
-AUTHOR = "Andrew Fisher"
-CREDIT = "Designed and built by Andrew Fisher · © Andrew Fisher. For printing and display at MMG Dugald River. Other reproduction requires permission."
+CREDIT = "Poster design © Andrew Fisher. For printing and display at MMG Dugald River. Other reproduction requires permission."
 SLATE = "#2A313C"
 INK = "#1B2028"
 ORANGE = "#F26222"
@@ -129,7 +129,8 @@ def build_poster(kind: str, scoped_url: str) -> bytes:
     buffer = BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4, invariant=1, pageCompression=1)
     pdf.setTitle(TITLE[kind] + " | MMG Dugald River tool store")
-    pdf.setAuthor(AUTHOR)
+    pdf.setAuthor(DESIGNER)
+    pdf.setKeywords(DESIGN_ID)
     pdf.setSubject(CREDIT)
     pdf.setCreator("MyGear HQ | Coates | MMG Dugald River tool store")
     pdf.setViewerPreference("PrintScaling", "None")
@@ -228,12 +229,12 @@ def build_poster(kind: str, scoped_url: str) -> bytes:
     ), regular, 12, 17, INK)
 
     _rule(pdf, left, right, HEIGHT-756, line_colour, .6)
-    _text(pdf, left, HEIGHT-776, "Author: Andrew Fisher | POWERED BY SITEIQ", bold, 8, SLATE)
+    _text(pdf, left, HEIGHT-776, DESIGN_CREDIT, bold, 8, SLATE)
     pdf.setFont(regular, 8)
     pdf.setFillColor(HexColor(key_colour))
     pdf.drawRightString(right, HEIGHT-776, "Each report shows the latest SiteIQ update.")
     _lines(pdf, left, 793, (
-        "Designed and built by Andrew Fisher · © Andrew Fisher. For printing and display at MMG Dugald River.",
+        "Poster design © Andrew Fisher. For printing and display at MMG Dugald River.",
         "Other reproduction requires permission.",
     ), regular, 7.4, 11, key_colour)
     pdf.showPage()

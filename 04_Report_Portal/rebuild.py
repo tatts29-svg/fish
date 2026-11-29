@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Rebuild the report from freshly uploaded SiteIQ exports.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
     python rebuild.py JOB_DIR DATA_DIR
 
@@ -28,6 +28,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from portal_design import save_browser_pdf
 import upload_receipt
 from publication_lock import published_files
 from upload_policy import check_workbook, is_mmg, MMG_SCHEDULE, uploaders
@@ -310,15 +311,17 @@ def pdfs(out):
         asat = pg.eval_on_selector("#asat", "x => x.textContent")
         title = pg.title()
         foot = ('<div style="width:100%;font-family:Arial,sans-serif;font-size:7.5px;color:#5A6472;padding:0 9mm;display:flex;justify-content:space-between">'
-                '<span>Author: Andrew Fisher | POWERED BY SITEIQ · © 2026 Andrew Fisher. All rights reserved.</span><span>{} · SiteIQ pull {}</span>'
+                '<span>Designed by Andrew Fisher · Report design © 2026 Andrew Fisher.</span><span>{} · SiteIQ pull {}</span>'
                 '<span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>').format(title, asat)
-        pg.pdf(path=os.path.join(out, "report.pdf"), format="A4", landscape=True, print_background=True, scale=0.64,
+        report = pg.pdf(format="A4", landscape=True, print_background=True, scale=0.64,
                display_header_footer=True, header_template="<span></span>", footer_template=foot,
                margin={"top": "9mm", "bottom": "13mm", "left": "8mm", "right": "8mm"})
+        save_browser_pdf(Path(out) / "report.pdf", report)
         q = b.new_page(viewport={"width": 1000, "height": 1300})
         q.goto(page_url + "?static&ohreport")
         q.wait_for_timeout(900)
-        q.pdf(path=os.path.join(out, "onhire.pdf"), print_background=True, prefer_css_page_size=True)
+        onhire = q.pdf(print_background=True, prefer_css_page_size=True)
+        save_browser_pdf(Path(out) / "onhire.pdf", onhire)
         b.close()
     return asat
 

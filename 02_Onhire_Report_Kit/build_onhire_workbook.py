@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # =====================================================================
 #  COATES | ON-HIRE WORKBOOK - every tab, built from today's exports
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Designed by Andrew Fisher
 #
 #  The shutdown on-hire workbook, rebuilt from the SiteIQ exports for
 #  whichever job this computer is running (57_SWITCH_JOB.bat).
@@ -73,6 +73,7 @@ from copy import copy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from design_credit import DESIGN_ID
 
 #  The Excel library travels WITH the kit, in _lib. Nothing to install,
 #  no internet, no pip, no admin rights, no company proxy to argue with.
@@ -993,9 +994,19 @@ except Exception:
     _RICH = False
 
 
+DESIGN_CREDIT = "Designed by Andrew Fisher"
+
+
+def report_credit(author):
+    """Keep the designer and any separate report preparer correctly identified."""
+    if author and author.strip().casefold() != "andrew fisher":
+        return DESIGN_CREDIT + " | Prepared by " + author.strip()
+    return DESIGN_CREDIT
+
+
 def band(ws, title, ncols):
     """The title strip across the top of every tab: COATES in orange on
-    near-black, the job and report name in white, POWERED BY SITEIQ on
+    near-black, the job and report name in white, the designer credit on
     the end, and an orange rule along the bottom."""
     ncols = max(ncols, 1)
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=ncols)
@@ -1011,14 +1022,14 @@ def band(ws, title, ncols):
                                      color=WHITE), title),
                 TextBlock(InlineFont(rFont="Calibri", sz=9, b=True,
                                      color=argb("9AA2AC")),
-                          "          POWERED BY "),
+                          "          Designed by "),
                 TextBlock(InlineFont(rFont="Calibri", sz=9, b=True,
-                                     color=ORANGE), "SITEIQ"),
+                                     color=ORANGE), "Andrew Fisher"),
             )
         except Exception:
-            c.value = "COATES    |    {}          POWERED BY SITEIQ".format(title)
+            c.value = "COATES    |    {}          {}".format(title, DESIGN_CREDIT)
     else:
-        c.value = "COATES    |    {}          POWERED BY SITEIQ".format(title)
+        c.value = "COATES    |    {}          {}".format(title, DESIGN_CREDIT)
     c.font = TITLE_FONT
     c.alignment = Alignment(vertical="center", indent=1)
     for i in range(1, ncols + 1):
@@ -1189,7 +1200,7 @@ def tidy_print(ws, ncols, landscape=True, name=""):
                                                            _PRINT["asat"])
         ws.oddHeader.right.size = 8
         ws.oddHeader.right.color = "5B6472"
-    ws.oddFooter.left.text = "POWERED BY SITEIQ  |  Author: Andrew Fisher"
+    ws.oddFooter.left.text = DESIGN_CREDIT
     ws.oddFooter.left.size = 8
     ws.oddFooter.left.color = "5B6472"
     ws.oddFooter.center.text = "Tool store record, not a live feed"
@@ -1682,6 +1693,7 @@ def _build(base=HERE, when=None):
     wb.properties.title = "{} - On-Hire Workbook - {}".format(
         s.short or s.customer or "Shutdown", when.strftime("%d %b %Y"))
     wb.properties.creator = s.author or "Andrew Fisher"
+    wb.properties.keywords = DESIGN_ID
     wb.properties.subject = s.header_line
 
     # ---- the pieces every tab is cut from -----------------------------
@@ -4925,9 +4937,7 @@ def cover(wb, s, when, asat, tabs, sources, base, headline, pack=None, extra=Non
     band(ws, "{}  |  Shutdown Tool Store  |  On-Hire Report".format(
         s.short or s.customer or "Shutdown"), NC)
     merge(2, 1, NC)
-    put(2, 1, "POWERED BY SITEIQ     ·     Author: {}     ·     "
-              "Operational record of the tool store - built from today's "
-              "SiteIQ exports".format(s.author or "Andrew Fisher"),
+    put(2, 1, "Operational record of the tool store - built from today's SiteIQ exports",
         Font(name="Calibri", size=8.5, bold=True, color=MUTED),
         align=Alignment(vertical="center", indent=1))
     paint_row(2, 1, NC, fill=SOFT, border=Border(bottom=hair))
@@ -5179,9 +5189,9 @@ def cover(wb, s, when, asat, tabs, sources, base, headline, pack=None, extra=Non
                    "carry none.", fill=TINT)
     r = gap(r, 6)
     r = wrapped(r, "Figures are the tool store's own record as at {}, not a live "
-                   "feed.   POWERED BY SITEIQ  ·  Author: {}".format(
+                   "feed.   {}".format(
                        asat.strftime("%d %b %Y %H:%M"),
-                       s.author or "Andrew Fisher"), SMALL)
+                       report_credit(s.author)), SMALL)
 
     #  The cover is the page people print and put on the wall, so it
     #  goes portrait while the data tabs go landscape.
@@ -5223,10 +5233,10 @@ def forecast_tab(wb, s, when, asat, fc):
         s.short or s.customer or "Shutdown", fc["job"]), NC)
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=NC)
     c = ws.cell(row=2, column=1, value=(
-        "POWERED BY SITEIQ     \u00b7     Author: {}     \u00b7     Roster off the Coates Labour "
+        "Roster off the Coates Labour "
         "tab, money off the Cost Breakdown tab, both as at {} - re-run after editing either"
         "     \u00b7     Internal: costs stay in this workbook".format(
-            s.author or "Andrew Fisher", asat.strftime("%d %b %Y %H:%M"))))
+            asat.strftime("%d %b %Y %H:%M"))))
     c.font = Font(name="Calibri", size=8.5, bold=True, color=MUTED)
     c.alignment = Alignment(vertical="center", indent=1)
     for i in range(1, NC + 1):
@@ -5514,10 +5524,9 @@ def dashboard(wb, s, when, asat, parts):
         ws.column_dimensions[get_column_letter(i)].width = 11.5
     band(ws, "{}  |  Shutdown Tool Store  |  Dashboard".format(short), NC)
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=NC)
-    c = ws.cell(row=2, column=1, value="POWERED BY SITEIQ     ·     Author: {}     "
-                "·     Charts are live - Excel draws them from the Chart Data tab at "
+    c = ws.cell(row=2, column=1, value="Charts are live - Excel draws them from the Chart Data tab at "
                 "the back     ·     As at {}".format(
-                    s.author or "Andrew Fisher", asat.strftime("%d %b %Y %H:%M")))
+                    asat.strftime("%d %b %Y %H:%M")))
     c.font = Font(name="Calibri", size=8.5, bold=True, color=MUTED)
     c.alignment = Alignment(vertical="center", indent=1)
     for i in range(1, NC + 1):
@@ -6194,15 +6203,14 @@ def _masthead(s, when, asat, story=None):
         + "<tr><td bgcolor=\"{soft}\" style=\"background:{soft};padding:9px 24px;"
           "border-bottom:1px solid {l};font-family:{f};font-size:8pt;"
           "font-weight:700;color:{m};letter-spacing:.8px;"
-          "text-transform:uppercase\">Powered by <span style=\"color:{o}\">"
-          "SiteIQ</span> &nbsp;&middot;&nbsp; Author: {who} &nbsp;&middot;&nbsp; "
+          "text-transform:uppercase\">{credit} &nbsp;&middot;&nbsp; "
           "Shutdown Tool Store &nbsp;&middot;&nbsp; Operational report &ndash; "
           "no costs</td></tr>"
         + "</table>"
     ).format(k=E_INK, f=E_FONT, o=E_ORANGE, d=when.strftime("%A %d %B %Y"),
              hdr=_esc(s.header_line), asat=asat.strftime("%d %b %Y  %H:%M"),
              demob=demob, soft=E_SOFT, l=E_LINE, m=E_MUTED,
-             who=_esc(s.author or "Andrew Fisher"),
+             credit=_esc(report_credit(s.author)),
              progress=_progress_html(story.get("progress") if story else None),
              hero=_hero_html(story.get("hero") if story else None))
 
@@ -6511,9 +6519,8 @@ def _footer(s, asat, parts, workbook=True):
         "{period}. Figures are the tool store's own record as at {asat}, not a "
         "live feed.<br>"
         "{costs}{fixed}<br>"
-        "<span style=\"color:#ffffff;font-weight:700\">POWERED BY "
-        "<span style=\"color:{o}\">SITEIQ</span></span>"
-        " &nbsp;|&nbsp; Author: {who} &nbsp;|&nbsp; Shutdown Tool Store"
+        "<span style=\"color:#ffffff;font-weight:700\">{credit}</span>"
+        " &nbsp;|&nbsp; Shutdown Tool Store"
         "</td></tr></table>".format(
             k=E_INK, f=E_FONT, o=E_ORANGE, src=_esc(parts["source_stamp"]),
             period=_esc(parts.get("period") or "the period of the export"),
@@ -6525,7 +6532,7 @@ def _footer(s, asat, parts, workbook=True):
             fixed=(" Fixed-rate engagement: no per-item charges appear in any of "
                    "it - commercials are per the agreement."
                    if (parts.get("story") or {}).get("fixed_rate") else ""),
-            who=_esc(s.author or "Andrew Fisher")))
+            credit=_esc(report_credit(s.author))))
 
 
 def email_html(s, when, asat, parts):
@@ -7142,7 +7149,7 @@ class _Pack(object):
     def __init__(self, s, when, asat, period, title):
         self.s, self.when, self.asat, self.period = s, when, asat, period
         self.doc = coates_pdf.Document(
-            title=title, author=s.author or "Andrew Fisher",
+            title=title, author=s.author or "Andrew Fisher", keywords=DESIGN_ID,
             subject="{} - {}".format(s.header_line, when.strftime("%d %b %Y")))
         self.W, self.H = coates_pdf.A4
         self.x0, self.x1 = P_M, self.W - P_M
@@ -7181,10 +7188,8 @@ class _Pack(object):
             x = self.x0
             x += d.text(x, self.H - 26, "COATES", size=7.5, bold=True,
                         colour=P_WHITE, tracking=1)
-            x += d.text(x, self.H - 26, "   |   POWERED BY ", size=7, colour="#9AA2AC")
-            x += d.text(x, self.H - 26, "SITEIQ", size=7, bold=True, colour=P_ORANGE)
-            d.text(x, self.H - 26, "   |   Author: {}".format(
-                self.s.author or "Andrew Fisher"), size=7, colour="#9AA2AC")
+            d.text(x, self.H - 26, "   |   " + report_credit(self.s.author),
+                   size=7, colour="#9AA2AC", max_w=self.x1 - x - 65)
             d.text(self.x1, self.H - 26, "Page {} of {}".format(i + 1, n),
                    size=7.5, bold=True, colour=P_WHITE, align="right")
             d.text(self.x0, self.H - 14,
@@ -8424,7 +8429,7 @@ class _Pack(object):
                    tracking=3, align="right")
             d.text(self.x1 - 16, self.y + 38, "EQUIPPED FOR ANYTHING", size=5.8, bold=True,
                    colour="#9AA2AC", tracking=1.5, align="right")
-            d.text(self.x1 - 16, self.y + 54, "POWERED BY SITEIQ", size=6.5, bold=True,
+            d.text(self.x1 - 16, self.y + 54, DESIGN_CREDIT, size=6.5, bold=True,
                    colour="#9AA2AC", tracking=1.2, align="right")
             self.y += h
         return idx
@@ -9022,8 +9027,7 @@ def email_text(s, when, parts):
     lines = ["COATES | ON-HIRE REPORT",
              s.header_line,
              "As at {}".format(when.strftime("%d %B %Y")),
-             "POWERED BY SITEIQ | Author: {}".format(
-                 s.author or "Andrew Fisher"),
+             report_credit(s.author),
              "",
              _greeting() + ",",
              ""]

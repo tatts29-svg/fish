@@ -1,7 +1,7 @@
 @echo off
 rem =====================================================================
 rem  COATES | MAKE ONE OUTLOOK DRAFT PER COMPANY
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Designed by Andrew Fisher
 rem
 rem  Optional. Button 2 writes, for every company that touched the
 rem  counter, an email draft (.eml) in Reports\<today>\By_Company with

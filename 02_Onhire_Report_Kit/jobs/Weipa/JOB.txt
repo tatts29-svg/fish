@@ -1,6 +1,6 @@
 # =====================================================================
 #  WHICH JOB THIS FOLDER IS FOR
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Designed by Andrew Fisher
 #
 #  YOU DO NOT HAVE TO FILL THIS IN.
 #

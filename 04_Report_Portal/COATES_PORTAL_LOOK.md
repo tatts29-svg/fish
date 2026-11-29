@@ -1,6 +1,6 @@
 # The Coates portal look
 
-Author: Andrew Fisher | POWERED BY SITEIQ
+Designed by Andrew Fisher
 
 One look for every job's portal and report. Each job has different data, so
 tabs and charts differ; the frame, colours, type, motion and manners below do
@@ -14,8 +14,8 @@ Copy from those files rather than re-drawing from this description.
 
 ## Rules that never change
 
-- "Author: Andrew Fisher | POWERED BY SITEIQ" and the SiteIQ pull time on every page and every PDF page.
-- "Designed and built by Andrew Fisher · © 2026 Andrew Fisher. All rights reserved. Not to be copied or reproduced without permission." in the footer, sign-in page, PDFs and file properties.
+- Credit the report design to Andrew Fisher. Show the SiteIQ pull time on reports that use the export.
+- Use the same designer credit on sign-in, report footers, PDFs and file properties. Attribute copyright to the portal or report design.
 - Real data only. A gap is shown as a gap and named; nothing is estimated unless it is labelled an estimate.
 - A sign-in before any real data. Nothing sends itself.
 - Cleaned-up names in the house style ("Socket - Impact - Long - 30mm - 3/4 Inch Drive"); the raw SiteIQ description is never shown, the product variant is.

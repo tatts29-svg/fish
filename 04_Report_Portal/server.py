@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A login-protected home for one client report page.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
 Serves the report a Manager uploads, to people who sign in. Nothing is
 served without a login, and the report itself is never in git: it lives in
@@ -52,6 +52,7 @@ import upload_receipt
 import qr_roster
 import qr_work_notes
 import worker_register
+from portal_design import DESIGN_META
 from publication_lock import published_files
 from report_delivery import ReportCache, accepts_gzip, publication_revision
 from mobile_brand import MOBILE_HEAD, MOBILE_FILES, public_asset
@@ -97,7 +98,7 @@ def _mobile_markup(page):
 
 SESSION_HOURS = 12
 LOGIN_TEMPLATE = """<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow"><meta name="author" content="Andrew Fisher"><meta name="copyright" content="(c) 2026 Andrew Fisher. All rights reserved."><title>Sign in · __LOGIN_TITLE__</title>__MOBILE_HEAD__<style>
+<meta name="robots" content="noindex,nofollow">__DESIGN_META__<meta name="copyright" content="(c) 2026 Andrew Fisher. All rights reserved."><title>Sign in · __LOGIN_TITLE__</title>__MOBILE_HEAD__<style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%}
 body{background:#07090D;color:#fff;font-family:Inter,Roboto,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;
  background-image:radial-gradient(90% 46% at 50% -6%,rgba(242,98,34,.20),rgba(242,98,34,0) 70%);background-repeat:no-repeat}
@@ -163,13 +164,13 @@ __LOGIN_HEADER__
 <button type="submit">Sign in</button>
 <p class="note">Trouble signing in? Ask your Coates tool store team.__INSTALL_LINK__</p></div>
 </form>
-<div class="foot">Author: Andrew Fisher<b>POWERED BY SITEIQ</b><small style="display:block;font-size:11.5px;line-height:1.5;margin-top:8px;color:#6B7583">Designed and built by Andrew Fisher · © 2026 Andrew Fisher.<br>All rights reserved. Not to be copied or reproduced without permission.</small></div>
+<div class="foot">Designed by Andrew Fisher<small style="display:block;font-size:11.5px;line-height:1.5;margin-top:8px;color:#6B7583">Portal design © 2026 Andrew Fisher. All rights reserved.</small></div>
 </div></body></html>"""
 
 
 def _login_template(title, heading, header, style="", *, group="PROJECT ACCESS",
                     intro="Enter your username and password to continue.", fields_title="", autofocus=True):
-    return (LOGIN_TEMPLATE.replace("__LOGIN_TITLE__", title).replace("__LOGIN_HEADING__", heading)
+    return (LOGIN_TEMPLATE.replace("__DESIGN_META__", DESIGN_META).replace("__LOGIN_TITLE__", title).replace("__LOGIN_HEADING__", heading)
             .replace("__LOGIN_HEADER__", header).replace("__LOGIN_STYLE__", style)
             .replace("__LOGIN_GROUP__", group).replace("__LOGIN_INTRO__", intro)
             .replace("__LOGIN_FIELDS_TITLE__", fields_title).replace("__LOGIN_AUTOFOCUS__", " autofocus" if autofocus else ""))

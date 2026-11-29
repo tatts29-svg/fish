@@ -1,7 +1,7 @@
 @echo off
 rem =====================================================================
 rem  COATES | GET PYTHON - NO ADMIN RIGHTS NEEDED
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Designed by Andrew Fisher
 rem
 rem  ONLY press me if 1_CHECK_THIS_LAPTOP.bat told you Python is missing
 rem  or too old. If it didn't, you don't need me.

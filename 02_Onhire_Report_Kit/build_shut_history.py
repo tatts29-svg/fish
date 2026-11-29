@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Utilisation history across past MMG shuts, for the report page.
-Author: Andrew Fisher | POWERED BY SITEIQ.
+Designed by Andrew Fisher.
 
     python build_shut_history.py OUT.json \
         --sales "Jun 2023=PATH" ... --tx "Jul 2026=PATH" ... [--min-days 3]
