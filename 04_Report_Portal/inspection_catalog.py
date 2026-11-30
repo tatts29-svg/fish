@@ -185,6 +185,11 @@ def _register_fields(asset, equipment):
     category = asset.get('category', '')
     name, family, product, variant = map(_words, (asset.get(k) for k in ('description', 'family', 'product', 'product_code')))
     recorded_type = asset.get('subtype') or ''
+    if category == 'other' and not equipment:
+        equipment = _equipment_group(recorded_type)
+        if not equipment:
+            category = next((key for key in (asset.get('registers') or ())
+                             if key in ('height', 'lifting', 'radio_battery', 'radio', 'battery')), category)
     subtype = equipment['subtype'] if equipment else recorded_type
     if not equipment and asset.get('scope') == 'Battery pack' and _words(subtype) not in PACK_TYPES:
         subtype = 'Battery pack'

@@ -61,6 +61,12 @@ class InspectionCatalogue(unittest.TestCase):
                                ('Corded grinder 240V', ['electrical']), ('Socket adaptor', [])]:
             with self.subTest(legacy_other=name):
                 self.assertEqual(register_memberships('other', name), expected)
+        for recorded, expected in [({'subtype': 'Fall-arrest harness'}, ['height']),
+                                   ({'registers': ['other', 'lifting']}, ['lifting']),
+                                   ({'registers': ['other', 'electrical']}, [])]:
+            with self.subTest(legacy_fields=recorded):
+                self.assertEqual(register_fields(dict(description='Model 54', category='other', **recorded))['registers'],
+                                 expected)
 
     def test_serial_policy_differentiates_powered_equipment_from_the_pack(self):
         for name, expected in [
