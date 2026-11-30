@@ -281,6 +281,7 @@
       const recorded=[stock.workbook_available!=null?stock.workbook_available+' available':'',stock.workbook_issued!=null?stock.workbook_issued+' issued':''].filter(Boolean);
       if (recorded.length) copy.append(el('small','Workbook · '+stamp(stock.workbook_stock_as_at)+' · '+recorded.join(' · ')));
     }
+    if (stock.photo_url && stock.photo_caption) copy.append(el('small',stock.photo_caption,'ir-photo-caption'));
     li.append(productPhoto(stock),copy);
     if (catalog.can_edit && (stock.category==='lifting' || stock.category==='height')) {
       li.append(action('Add physical item',()=>openEnrol(stock),true));

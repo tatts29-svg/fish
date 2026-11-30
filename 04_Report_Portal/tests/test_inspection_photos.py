@@ -1,5 +1,6 @@
 import base64
 import copy
+import hashlib
 import json
 import unittest
 
@@ -80,3 +81,55 @@ class InspectionPhotos(unittest.TestCase):
         self.data['job']['title'] = 'Another site'
         attach(result, self.web().inspection_pictures)
         self.assertNotIn('photo_url', result['asset'])
+
+    def test_offline_coates_reference_for_saved_and_current_registers(self):
+        name = 'Leaf/Debris Blower - Battery - Greener Choice'
+        base = {'id': 'rental:blower', 'source_ref': 'BLOWER', 'description': name, 'owner': 'Coates'}
+
+        def resolved(**changes):
+            web = self.web()
+            row = {**base, **changes}
+            attach({'asset': row}, web.inspection_pictures)
+            return row, web
+
+        # A saved dashboard may have no variant record for the asset.
+        row, web = resolved(description=name.lower())
+        for field in ('photo_url', 'photo_detail_url'):
+            key = row[field].removeprefix('/report-media/')
+            mime, data = web.images[key]
+            self.assertEqual(mime, 'image/webp')
+            self.assertEqual(key, hashlib.sha256(data).hexdigest() + '.webp')
+        self.assertIn('Coates', row['photo_caption'])
+        for changes in ({'owner': 'MMG'}, {'description': 'Leaf/Debris Blower - Battery'},
+                        {'description': name + ' kit'}, {'id': 'site:123'},
+                        {'source_ref': 'RAD-01', 'id': 'rental:rad-01'}):
+            self.assertNotIn('photo_url', resolved(**changes)[0])
+
+        group = {'name': name, 'assets': [{'id': 'BLOWER'}], 'pic': None}
+        self.data['utilisation']['variants'].append(group)
+        self.assertEqual(resolved()[0]['photo_url'], row['photo_url'])
+        group['pic'] = 0
+        self.assertNotEqual(resolved()[0]['photo_url'], row['photo_url'])
+        group['picture_conflict'] = True
+        self.assertNotIn('photo_url', resolved()[0])
+        self.data['job']['title'] = 'Another site'
+        self.assertNotIn('photo_url', resolved()[0])
+
+    def test_range_photo_note_requires_distinct_sling_skus_with_the_same_image(self):
+        self.data['cpics'].extend([picture('one-tonne sling'), picture('another sling')])
+        self.data['clines'].extend([
+            {'sku': 'S-02', 'name': 'Sling, endless, 1 tonne, 3 m', 'cp': 1},
+            {'sku': 'B-01', 'name': 'Sling bag', 'cp': 0},
+            {'sku': 'S-03', 'name': 'Sling, endless, 2 tonnes, 2 m', 'cp': 2},
+            {'sku': 'S-03', 'name': 'Sling, endless, 2 tonnes, 2 m', 'cp': 2}])
+        result = {'stock_lines': [{'source_ref': line['sku'], 'description': line['name']}
+                                  for line in self.data['clines']],
+                  'assets': [{'id': 'site:new', 'source_ref': 'S-01', 'description': 'SLING,ENDLESS,1T'}]}
+        attach(result, self.web().inspection_pictures)
+        first, second, bag, unique, duplicate = result['stock_lines']
+        self.assertEqual(first['photo_url'], second['photo_url'])
+        self.assertIn('Check the sling tag', first['photo_caption'])
+        self.assertEqual(first['photo_caption'], second['photo_caption'])
+        self.assertEqual(first['photo_caption'], result['assets'][0]['photo_caption'])
+        for other in (bag, unique, duplicate):
+            self.assertNotIn('photo_caption', other)

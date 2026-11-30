@@ -386,6 +386,9 @@ class ReportCache:
                             html = html.replace(b"</head>", meta + b'<meta name="mmg-onhire-exports" content="enabled"></head>', 1)
                             html = html.replace(b"</body>", _WORKER_LABELS + b"</body>", 1)
                         self.report = WebReport(html)
+                        if mmg_job is not None:
+                            # A browser can request a register picture on a freshly restarted worker.
+                            self.report.images.update(inspection_photos.packaged_references()[1])
                         self.version = version
                     return self.report
 

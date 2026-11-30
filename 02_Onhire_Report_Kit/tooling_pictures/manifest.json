@@ -1,4 +1,16 @@
 {
+  "d:COATES|LEAF/DEBRIS BLOWER - BATTERY - GREENER CHOICE": {
+    "thumbnail": "battery-leaf-blower-tile.webp",
+    "detail": "battery-leaf-blower.webp",
+    "register_description": "Leaf/Debris Blower - Battery - Greener Choice",
+    "register_owner": "Coates",
+    "reference": "Coates catalogue photo",
+    "supplier": "Coates",
+    "caption": "Coates catalogue product 24675, battery leaf and debris blower.",
+    "source_url": "https://www.coates.com.au/hire/landscaping/lawn-care-leaf-blowers/leaf-debris-blower-battery",
+    "image_url": "https://images1.cmp.optimizely.com/assets/LeafDebris+Blower+-+Battery+-+Greener+Choice_24675.webp/Zz1hZDIxMjA1MjMxNTUxMWYwYjc5ODg2ZWYyN2ZhMmUwYw==",
+    "source_sha256": "1fd222495cf269f70764980cd1c1cac3a7b5d3ea32e73e02816f637efd0033a5"
+  },
   "d:COATES|RETRACTABLE LANYARD 2.5M 140KG": {
     "thumbnail": "retractable-lanyard-2-5m-140kg-tile.webp",
     "detail": "retractable-lanyard-2-5m-140kg.webp",

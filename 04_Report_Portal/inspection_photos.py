@@ -1,7 +1,17 @@
 """Exact product photos from the signed-in MMG tooling and consumables catalogues."""
 from collections import defaultdict
+from functools import lru_cache
+import hashlib
+import json
+import os
+from pathlib import Path
 
+from inspection_catalog import classify
 from qr_product_art import media_key, published_mmg_snapshot
+
+
+PACK = Path(os.environ.get('KIT_CODE') or Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit') / 'tooling_pictures'
+_CONFLICT = object()
 
 
 def _name(value):
@@ -10,6 +20,46 @@ def _name(value):
 
 def _rows(items):
     return (row for row in items if isinstance(row, dict)) if isinstance(items, list) else ()
+
+
+@lru_cache(maxsize=1)
+def packaged_references():
+    """Offline manufacturer references for approved rental descriptions."""
+    references, images = {}, {}
+    try:
+        manifest = json.loads((PACK / 'manifest.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return references, images
+
+    def image(name):
+        if not isinstance(name, str) or Path(name).name != name or not name.endswith('.webp'):
+            return None
+        try:
+            data = (PACK / name).read_bytes()
+        except OSError:
+            return None
+        if data[:4] != b'RIFF' or data[8:12] != b'WEBP':
+            return None
+        key = hashlib.sha256(data).hexdigest() + '.webp'
+        images[key] = ('image/webp', data)
+        return '/report-media/' + key
+
+    if not isinstance(manifest, dict):
+        return references, images
+    for entry in manifest.values():
+        if not isinstance(entry, dict):
+            continue
+        owner, name = _name(entry.get('register_owner')), _name(entry.get('register_description'))
+        if not owner or not name:
+            continue
+        thumb = image(entry.get('thumbnail'))
+        if thumb:
+            key = 'product reference', owner, name
+            caption = ' · '.join(entry[field] for field in ('reference', 'supplier', 'caption')
+                                 if isinstance(entry.get(field), str) and entry[field])
+            picture = thumb, image(entry.get('detail')), caption
+            references[key] = picture if references.get(key, picture) == picture else _CONFLICT
+    return references, images
 
 
 def _picture(web, data, index, *, stock=False):
@@ -29,8 +79,12 @@ def _picture(web, data, index, *, stock=False):
 
 
 def catalogue(web):
-    data = published_mmg_snapshot(web) or {}
-    index = {}
+    data = published_mmg_snapshot(web)
+    if not data:
+        return {}
+    references, images = packaged_references()
+    web.images.update(images)
+    index = dict(references)
 
     def add(kind, reference, names, picture):
         if not reference:
@@ -40,7 +94,7 @@ def catalogue(web):
             previous_names, previous_picture = index[key]
             names = names | previous_names
             if previous_picture != picture:
-                picture = None
+                picture = _CONFLICT
         index[key] = names, picture
 
     def remember_tool(item, names, picture):
@@ -54,9 +108,11 @@ def catalogue(web):
     descriptions = defaultdict(set)
     for asset in assets:
         item, desc = asset.get('i'), asset.get('dk')
-        tool = tools.get(desc) if isinstance(desc, str) and isinstance(tools, dict) else None
-        if isinstance(tool, dict) and isinstance(item, str):
-            descriptions[item].update((_name(desc), _name(tool.get('name'))))
+        if isinstance(item, str) and isinstance(desc, str):
+            descriptions[item].add(_name(desc))
+            tool = tools.get(desc) if isinstance(tools, dict) else None
+            if isinstance(tool, dict):
+                descriptions[item].add(_name(tool.get('name')))
 
     covered = set()
     usage = data.get('utilisation') or {}
@@ -64,7 +120,7 @@ def catalogue(web):
         names = {_name(group.get('name'))}
         if isinstance(group.get('aliases'), list):
             names.update(_name(alias) for alias in group['aliases'])
-        photo = None if group.get('picture_conflict') else _picture(web, data, group.get('pic'))
+        photo = _CONFLICT if group.get('picture_conflict') else _picture(web, data, group.get('pic'))
         for asset in _rows(group.get('assets')):
             item = asset.get('id')
             if isinstance(item, str) and item:
@@ -92,6 +148,22 @@ def catalogue(web):
         if isinstance(sku, str) and sku:
             names = stock_names[sku] | {_name(line.get('name'))}
             add('stock', sku, names, _picture(web, data, line.get('cp'), stock=True))
+
+    sling_photos = defaultdict(list)
+    for key, entry in index.items():
+        if key[0] != 'stock':
+            continue
+        names, picture = entry
+        if picture and picture is not _CONFLICT and any(
+                'sling' in name and (classify(name) or {}).get('subtype') in ('Lifting sling', 'Endless round sling')
+                for name in names):
+            sling_photos[picture[0]].append(key)
+    for keys in sling_photos.values():
+        if len(keys) > 1:
+            note = 'Range photo shared across sling products. Check the sling tag for length and working load limit.'
+            for key in keys:
+                names, (thumb, detail, caption) = index[key]
+                index[key] = names, (thumb, detail, ' · '.join(filter(None, (caption, note))))
     return index
 
 
@@ -108,9 +180,14 @@ def attach(result, index):
             candidate = index.get(('stock', ref), index.get(('tool name', name)))
         else:
             candidate = index.get(('asset', ref), index.get(('tool name', name)))
-        if not name or not candidate or name not in candidate[0] or not candidate[1]:
+        if not name or (candidate and (name not in candidate[0] or candidate[1] is _CONFLICT)):
             return
-        thumb, detail, caption = candidate[1]
+        picture = candidate[1] if candidate else None
+        if not picture and not stock_line and str(row.get('id', '')).startswith('rental:'):
+            picture = index.get(('product reference', _name(row.get('owner')), name))
+        if not picture or picture is _CONFLICT:
+            return
+        thumb, detail, caption = picture
         row['photo_url'] = thumb
         if detail:
             row['photo_detail_url'] = detail
