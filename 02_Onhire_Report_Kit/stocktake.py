@@ -747,7 +747,7 @@ def shift_analysis(st, roster=None, recorded_entries=None, ledger_asat=None, *, 
             first_close.setdefault(r['key'],r['time'])
     approved = st.get('approved_completions', ()) if approved_completions is None else approved_completions
     approved_keys = {(a['kind'], str(a['item_id']).casefold()) for a in approved
-                     if a.get('reason') in ('zero_available', 'failed_baseplan')}
+                     if a.get('reason') in ('zero_available', 'failed_baseplan', 'returned_on_30_nov')}
     completed = first_close.keys() | (register.keys() & approved_keys)
     pending = register.keys() - completed
     shifts = []

@@ -4613,7 +4613,7 @@ function initStocktake(st) {
   let round=carry?1:-1,page=0,logPage=0,groupPage=0,categoryPage=0,groupFilter='',manual=st.recorded_entries||[],staff=[],canRecord=false,target=null,sequence=0;
   let requestId='',busy=false,intent='',events=[],checks=new Map(),coverage=new Map(),closeByCategory=new Map();
   let reviewLog=null,reviewInventory=null;
-  const approvalReasons={zero_available:'Available stock is zero',failed_baseplan:'Failed Baseplan'};
+  const approvalReasons={zero_available:'Available stock is zero',failed_baseplan:'Failed Baseplan',returned_on_30_nov:'Returned on 30 Nov 2026 (AEST)'};
   const approvalFilter=new Option('Completed from stock records','approved');
   $('#st-progress').add(approvalFilter);
   let approved=new Map(),approvalCount=0;
@@ -4621,12 +4621,15 @@ function initStocktake(st) {
     approved=new Map();
     for(const row of records||[]){
       const id=key(row.kind,row.item_id);
-      if(byKey.has(id)&&Object.hasOwn(approvalReasons,row.reason)) approved.set(id,row.reason);
+      if(!byKey.has(id)||!Object.hasOwn(approvalReasons,row.reason))continue;
+      if(!approved.has(id))approved.set(id,new Set());
+      approved.get(id).add(row.reason);
     }
   }
   setApprovals(st.approved_completions);
   const acceptsApproval=()=>round!==0;
-  const approvedReason=(kind,id)=>acceptsApproval()?approved.get(key(kind,id)):'';
+  const approvedReasons=(kind,id)=>acceptsApproval()?approved.get(key(kind,id)):null;
+  const approvalText=reasons=>reasons?Array.from(reasons,code=>approvalReasons[code]).join(' · '):'';
   const arrival=st.arrival||st.rounds[0]?.start||'';
   const scope=r=>r<0?'Since arrival':r===0?'Opening':'Close-out';
   $('#st-mode').add(new Option('Physical counts since arrival','since-arrival'),1);
@@ -4683,7 +4686,10 @@ function initStocktake(st) {
     dutyRibbon.innerHTML=['day','night'].map(k=>{const s=D.shifts&&D.shifts[k];return s?`<span>Standard ${esc(s.name.toLowerCase())} · <strong>${esc(s.who||'Unassigned')}</strong> · ${esc(s.hours)}</span>`:''}).join('');
   }
   function imported(r){
-    return {row:byKey.get(key(r.kind,r.key))||r,round:r.who&&Number.isInteger(r.round)?r.round:null,time:r.sighted||'',who:r.who||'',quantity:r.quantity,shift:readShift(r.shift,r.sighted),shift_date:r.shift_date,shift_source:r.shift_source,source:r.action||'SiteIQ physical count',expected:null,origin:'SiteIQ'};
+    const registered=byKey.get(key(r.kind,r.key));
+    // Each registered tool is one asset. Consumable balances change between snapshots.
+    const expected=registered?.kind==='tool'?registered.expected:null;
+    return {row:registered||r,round:r.who&&Number.isInteger(r.round)?r.round:null,time:r.sighted||'',who:r.who||'',quantity:r.quantity,shift:readShift(r.shift,r.sighted),shift_date:r.shift_date,shift_source:r.shift_source,source:r.action||'SiteIQ physical count',expected,origin:'SiteIQ'};
   }
   function compile(){
     // site records are deduplicated by the importer. Older bundles provide
@@ -4863,22 +4869,22 @@ function initStocktake(st) {
     approvalFilter.hidden=!acceptsApproval()||!approved.size;
     const matches=(basis?baselineRows:rows).filter(r=>{
       const e=checks.get(key(r.kind,r.key));
-      const reason=approvedReason(r.kind,r.key);
-      return (!reviewInventory||reviewInventory.ids.has(key(r.kind,r.key)))&&(!type||r.kind===type)&&(!picked||catKey(r)===picked)&&(!state||state==='done'&&(basis||e||reason)||state==='approved'&&reason&&!e||state==='open'&&!basis&&!e&&!reason||state==='variance'&&difference(e))
-       &&(exact?r.kind==='tool' && exact.has(r.key):words([r.name,r.key,r.kind==='tool'?equipmentBarcode(r.key,r.barcode,r.owner):r.barcode,r.owner,r.status,approvalReasons[reason],category(r),r.family,r.storage_unit,r.product,r.tool_store].join(' '),q));
+      const reasons=approvedReasons(r.kind,r.key);
+      return (!reviewInventory||reviewInventory.ids.has(key(r.kind,r.key)))&&(!type||r.kind===type)&&(!picked||catKey(r)===picked)&&(!state||state==='done'&&(basis||e||reasons)||state==='approved'&&reasons&&!e||state==='open'&&!basis&&!e&&!reasons||state==='variance'&&difference(e))
+       &&(exact?r.kind==='tool' && exact.has(r.key):words([r.name,r.key,r.kind==='tool'?equipmentBarcode(r.key,r.barcode,r.owner):r.barcode,r.owner,r.status,approvalText(reasons),category(r),r.family,r.storage_unit,r.product,r.tool_store].join(' '),q));
     });
     $('#st-inventory-title').textContent=scope(round)+' inventory';
     $('#st-category-log').hidden=!picked;
     const reviewNote=$('#st-review-inventory');reviewNote.hidden=!reviewInventory;
     if(reviewInventory){reviewNote.innerHTML=esc(reviewInventory.label)+' · <button type="button" class="btn ghost">Clear review filter</button>';reviewNote.querySelector('button').onclick=()=>{reviewInventory=null;page=0;inventory()}}
     const body=matches.slice(page*pageSize,(page+1)*pageSize).map(r=>{
-      const e=checks.get(key(r.kind,r.key)),reason=approvedReason(r.kind,r.key),diff=difference(e);
-      const label=basis?'Carried forward':reason?'Completed':e?(diff?'Quantity difference':'Checked'):'Awaiting count';
-      const registerStatus=reason==='failed_baseplan'?'Failed Baseplan':r.status||'Status unavailable';
+      const e=checks.get(key(r.kind,r.key)),reasons=approvedReasons(r.kind,r.key),diff=difference(e);
+      const label=basis?'Carried forward':reasons?'Completed':e?(diff?'Quantity difference':'Checked'):'Awaiting count';
+      const registerStatus=reasons?.has('failed_baseplan')?'Failed Baseplan':r.status||'Status unavailable';
       const dataKey=esc(key(r.kind,r.key));
       return `<tr><td><b>${esc(r.name)}</b><small class="st-row-meta">${noun(r.kind)} · ${esc(category(r))} · ${esc(stocktakeReference(r))}${r.storage_unit?' · '+esc(r.storage_unit):''}</small></td>
         <td data-label="${basis?'Opening register':'Current register'}">${r.kind==='tool'?esc(registerStatus):r.expected!=null?fmt(r.expected)+' available':'Quantity unavailable'}</td>
-        <td data-label="Progress"><span class="st-chip ${diff&&!reason?'diff':basis||e||reason?'checked':''}">${label}</span>${reason&&!e?`<small>${esc(approvalReasons[reason])} · stock record</small>`:''}${reason&&diff?'<small class="st-chip diff">Quantity difference</small>':''}${e?`<small>Counted ${fmt(e.quantity)}${e.expected!=null?' · expected '+fmt(e.expected):''}</small>`:''}</td>
+        <td data-label="Progress"><span class="st-chip ${diff&&!reasons?'diff':basis||e||reasons?'checked':''}">${label}</span>${reasons?`<small>${esc(approvalText(reasons))} · stock record</small>`:''}${reasons&&diff?'<small class="st-chip diff">Quantity difference</small>':''}${e?`<small>Counted ${fmt(e.quantity)}${e.expected!=null?' · expected '+fmt(e.expected):''}</small>`:''}</td>
         <td data-label="Latest count">${e?esc(personName(e))+'<small>'+esc(timeText(e.time))+'</small>':'—'}</td>
         ${canEnter?`<td><button class="btn ghost" type="button" data-count="${dataKey}">${e?'Recount':'Count'}</button></td>`:''}</tr>`;
     }).join('');

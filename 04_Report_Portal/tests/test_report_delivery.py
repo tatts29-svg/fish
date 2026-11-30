@@ -153,11 +153,13 @@ class ReportDelivery(unittest.TestCase):
     def test_saved_mmg_register_uses_current_closeout_labels(self):
         source = (b'<script>const D={"stocktake":{"rows":[{"expected":0}]}};'
                   b'function stocktakeShiftReview(){}\n'
-                  b'function initStocktake(){setApprovals(data.approved_completions)}\n'
+                  b"function initStocktake(){new Option('Completed from stock records','approved');"
+                  b"const reasons={returned_on_30_nov:'Returned on 30 Nov 2026 (AEST)'}}\n"
                   b'if(!D.stocktake){};</script>')
         updated = report_delivery._upgrade_stocktake_closeout(source)
         self.assertIn(b'const D={"stocktake":{"rows":[{"expected":0}]}};', updated)
-        self.assertIn(b"new Option('Completed from stock records','approved')", updated)
+        self.assertIn(b"returned_on_30_nov:'Returned on 30 Nov 2026 (AEST)'", updated)
+        self.assertIn(b"const expected=registered?.kind==='tool'?registered.expected:null;", updated)
         self.assertEqual(report_delivery._upgrade_stocktake_closeout(updated), updated)
 
     def test_mmg_existing_and_rebuilt_reports_share_authenticated_brand_and_search_header(self):

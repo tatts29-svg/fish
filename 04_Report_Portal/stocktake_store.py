@@ -44,7 +44,8 @@ def _review_inputs(path, revision):
     stocktake = report.get("stocktake")
     if not stocktake or stocktake.get("schedule") != MMG_SCHEDULE:
         raise CountError("A published MMG stocktake is needed for shift review.", 409)
-    stamps = {"zero_available": report.get("sales_asat"), "failed_baseplan": report.get("asat")}
+    stamps = {"zero_available": report.get("sales_asat"), "failed_baseplan": report.get("asat"),
+              "transactions": (report.get("shift_movements") or {}).get("as_at")}
     return stocktake, (report.get("costs") or {}).get("roster", []), stamps
 
 
@@ -161,7 +162,11 @@ def _completions(data_dir, job_dir, report_path=None):
             return [], {}, {}
         if len(stocktake.get("rounds") or []) < 2 or not stocktake.get("rows"):
             return [], {}, stocktake
-        sources = stocktake_completions.eligible_sources(stocktake["rows"], stamps, Path(job_dir or root / "job"))
+        job = Path(job_dir or root / "job")
+        sources = stocktake_completions.eligible_sources(stocktake["rows"], stamps, job)
+        returns = stocktake_completions.returned_tools(stocktake, stamps.get('transactions'), job, path)
+        if returns is not None:
+            sources['returned_on_30_nov'] = returns
         if not sources:
             return [], {}, stocktake
         preview = report_path is not None

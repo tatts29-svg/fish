@@ -109,7 +109,8 @@ def reconcile(conn, sources, preview):
         if selected:
             approved_asat, total, active = selected
             captured[reason] = {'captured': total, 'source_asat': approved_asat, 'eligible': len(active)}
-            rows.extend({'kind': SOURCES[reason][0], 'item_id': names[key], 'reason': reason,
+            kind = 'tool' if reason == 'returned_on_30_nov' else SOURCES[reason][0]
+            rows.extend({'kind': kind, 'item_id': names[key], 'reason': reason,
                          'approved_on': APPROVED_ON, 'source_asat': approved_asat} for key in sorted(active))
     return rows, captured
 
@@ -137,12 +138,120 @@ def summary(completions, captured, stocktake, manual):
             observe(entry['kind'], entry['item_id'], entry['counted_at'], entry['quantity'], entry['expected_quantity'])
     result = {reason: dict(stats, approved_new=0, already_counted=0, physical_variance=0)
               for reason, stats in captured.items()}
+    completed = set()
     for item in completions:
         stats = result[item['reason']]
-        observation = latest.get((item['kind'], item['item_id'].casefold()))
+        key = item['kind'], item['item_id'].casefold()
+        observation = latest.get(key)
         if observation:
             stats['already_counted'] += 1
             stats['physical_variance'] += int(observation[1] is True)
+        elif key in completed:
+            stats['already_completed_by_other_rule'] = stats.get('already_completed_by_other_rule', 0) + 1
         else:
             stats['approved_new'] += 1
+        completed.add(key)
     return result
+
+
+@lru_cache(maxsize=2)
+def _transaction_returns(qr_path, qr_revision, workbook, workbook_revision, source_stamp):
+    """Read reconciled return receipts, bootstrapping pre-upgrade reports from the matching export."""
+    from qr_facts import rental_transactions
+    from stocktake_return_evidence import DAY, archive, local_stamp, record
+    from upload_policy import MMG_PROJECT
+    from variant_history import requested_time
+
+    def verified_items(receipts):
+        items = set()
+        for item, start, end in receipts.values():
+            at = local_stamp(end)
+            if (not item or at is None or at.date() != DAY or at > local_stamp(source_stamp)
+                    or start and (local_stamp(start) is None or start[:10] > end[:10]
+                                  or len(start) > 10 and len(end) > 10 and start > end)):
+                raise ValueError('Invalid rental return receipt')
+            items.add(item.strip().casefold())
+        return items
+
+    facts = {}
+    if qr_revision:
+        try:
+            facts = json.loads(qr_path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            facts = {}
+        if (not isinstance(facts, dict) or facts.get('project') != MMG_PROJECT or facts.get('schedule') != MMG_SCHEDULE or
+                (facts.get('transactions_asat') or '')[:16] != source_stamp[:16]):
+            facts = {}
+    receipts = facts.get('stocktake_return_receipts')
+    if isinstance(receipts, dict) and local_stamp(receipts.get('as_at')) == local_stamp(source_stamp):
+        try:
+            return verified_items(receipts['receipts'])
+        except (KeyError, ValueError, TypeError, AttributeError):
+            pass
+    # Handle pre-upgrade packages with positive, timed rental evidence. The
+    # dashboard publisher matched this QR file to the report's project and pull.
+    facts.pop('stocktake_return_receipts', None)
+    observed, conflicts = {}, set()
+    reference = {'requested': local_stamp(source_stamp)}
+    matching = False
+    if workbook_revision:
+        check_workbook(workbook)
+        book = load_workbook(workbook, read_only=True, data_only=True, keep_links=False)
+        try:
+            ws = book['REFERENCE_INFO']
+            ws.reset_dimensions()
+            headers = {str(v or '').strip().casefold() for v in next(ws.values)}
+            # Normal SiteIQ Transactions exports can omit PROJECT. In that
+            # case bind their exact schedule + pull to the matching published
+            # QR project's identity before using any asset IDs.
+            matching = (('project' in headers or bool(facts)) and
+                        requested_time(book).isoformat(timespec='minutes') == source_stamp[:16])
+        finally:
+            book.close()
+        if matching:
+            for row in rental_transactions(workbook, required={'TRANSACTION_ID', 'SKU/ITEM_NUMBER', 'PRODUCT_CATEGORY',
+                                                               'QUANTITY', 'TRAN_START_DATE', 'TRAN_END_DATE'}):
+                record(observed, conflicts, row)
+    prior = facts.get('shift_movement_archive') or {}
+    if not matching and not (prior.get('schedule') == MMG_SCHEDULE and local_stamp(prior.get('as_at')) == local_stamp(source_stamp)):
+        return None
+    return verified_items(archive(observed, conflicts, reference, facts)['receipts'])
+
+
+def _revision(path):
+    try:
+        s = path.stat()
+        return (s.st_ino, s.st_mtime_ns, s.st_size)
+    except FileNotFoundError:
+        return None
+
+
+def returned_tools(stocktake, tx_stamp, job, report):
+    from stocktake_return_evidence import DAY, local_stamp
+
+    ids, asats = set(), []
+    st_asat = local_stamp(stocktake.get('asat'))
+    if st_asat and st_asat.date() >= DAY:
+        asats.append(st_asat)
+        for event in stocktake.get('sightings', ()):
+            if event.get('kind') == 'tool' and str(event.get('action', '')).strip().casefold() == 'return':
+                at = local_stamp(event.get('sighted'))
+                if at and at.date() == DAY and at <= st_asat:
+                    ids.add(str(event['key']).strip().casefold())
+    tx = local_stamp(tx_stamp)
+    if tx and tx.date() >= DAY:
+        qr_path = report.with_name('qr-report-data.json')
+        workbook = job / 'kit/Data_SiteIQ/TRANSACTIONS.xlsx'
+        try:
+            revisions = _revision(qr_path), _revision(workbook)
+            tx_ids = _transaction_returns(qr_path, revisions[0], workbook, revisions[1], tx.isoformat())
+            if tx_ids is not None and revisions == (_revision(qr_path), _revision(workbook)):
+                ids.update(tx_ids)
+                asats.append(tx)
+        except (OSError, ValueError, TypeError, KeyError, BadZipFile, IndexError, StopIteration):
+            pass  # The independent stocktake return sightings are still available.
+    if not asats:
+        return None
+    return max(asats).isoformat(timespec='minutes'), {
+        row['key'].strip().casefold(): row['key'] for row in stocktake['rows']
+        if row['kind'] == 'tool' and row['key'].strip().casefold() in ids}

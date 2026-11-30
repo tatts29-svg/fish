@@ -49,15 +49,18 @@ def operator(shift, name):
 
 class ShiftAnalysisTests(unittest.TestCase):
     def test_approved_lines_complete_followup_without_changing_counter_activity(self):
-        st = model([stock("Checked"), stock("Missing"), stock("Shelf", "cons")],
-                   [scan("Checked", "08:10")], cutoff=at("12:00"))
+        st = model([stock("Checked"), stock("Returned"), stock("Missing"), stock("Shelf", "cons")],
+                   [scan("Checked", "08:10")], cutoff=at("12:00", "2026-11-30"))
         roster = [plan("A")]
         original = stocktake.shift_analysis(st, roster)
         approvals = [{"kind": "cons", "item_id": "Shelf", "reason": "zero_available"},
-                     {"kind": "tool", "item_id": "Checked", "reason": "failed_baseplan"}]
+                     {"kind": "tool", "item_id": "Checked", "reason": "failed_baseplan"},
+                     {"kind": "tool", "item_id": "Checked", "reason": "returned_on_30_nov"},
+                     {"kind": "tool", "item_id": "Returned", "reason": "returned_on_30_nov"},
+                     {"kind": "tool", "item_id": "RETURNED", "reason": "returned_on_30_nov"}]
         updated = stocktake.shift_analysis(st, roster, approved_completions=approvals)
         self.assertEqual(updated["follow_up"]["pending_ids"], [{"kind": "tool", "key": "Missing"}])
-        self.assertEqual(updated["follow_up"]["approved_count"], 1)
+        self.assertEqual(updated["follow_up"]["approved_count"], 2)
         self.assertEqual(original["trends"], updated["trends"])
         self.assertEqual(original["shifts"][0]["operators"], updated["shifts"][0]["operators"])
 

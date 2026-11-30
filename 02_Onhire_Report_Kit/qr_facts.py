@@ -131,11 +131,14 @@ def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_
         return_date, return_time = dates(row.get('RETURN_DATE'), row.get('RETURN_TIME'))
         draws.append(dict(who, name=cons_name(row.get('SKU_DESCRIPTION')) or 'Unnamed consumable', date=date,
                           time=time, quantity=issued, returned=returned, return_date=return_date, return_time=return_time))
+    from stocktake_return_evidence import archive as return_archive, record as record_return
     moves = {}
+    return_rows, return_conflicts, return_tabs = {}, set(), set()
     transaction_owners = defaultdict(set)
     conflicts = set()
     if transactions:
-        for row in rental_transactions(transactions):
+        for row in rental_transactions(transactions, source_tabs=return_tabs):
+            record_return(return_rows, return_conflicts, row)
             if text(row.get('PRODUCT_CATEGORY')).casefold() != 'rental':
                 continue
             tx_id, item = text(row.get('TRANSACTION_ID')), text(row.get('SKU/ITEM_NUMBER'))
@@ -171,6 +174,12 @@ def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_
     if stock_issue_archive and stock_issue_archive.get('as_at'):
         facts["stock_issue_archive"] = stock_issue_archive
     prior = json.loads(Path(prior_path).read_text(encoding='utf-8')) if prior_path else None
+    if transactions:
+        prior_returns = prior if (prior and prior.get('project') == facts['project']
+                                  and prior.get('schedule') == schedule) else None
+        facts['stocktake_return_receipts'] = return_archive(
+            return_rows, return_conflicts, tx_ref, prior_returns,
+            full_export={'TRANSACTION_CHARGES', 'TRANSACTION_WITHOUT_CHARGES'} <= return_tabs)
     if barcode_observations is not None:
         facts['mmg_asset_barcode_observations'] = barcode_observations
     reconcile(facts, prior, conflicts)
