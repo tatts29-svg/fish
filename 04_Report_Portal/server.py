@@ -325,10 +325,22 @@ def _session_role(cookie_header, now=None):
     return None
 
 
-def _login_page(err=""):
+def _register_query(path):
+    route, _, query = path.partition("?")
+    if route not in ("/", "/login") or not query:
+        return ""
+    category = urllib.parse.parse_qs(query).get("register", [])
+    if len(category) == 1 and category[0] in inspection_store.CATEGORIES and is_mmg(JOB_DIR):
+        return "?register=" + category[0]
+    return ""
+
+
+def _login_page(err="", *, register_query=""):
     name = html.escape(os.environ.get("PORTAL_NAME", "").strip() or "Tool Store Report")
     box = '<div class="err" role="alert">{}</div>'.format(html.escape(err)) if err else ""
     page = _mmg_shell() if is_mmg(JOB_DIR) else LOGIN
+    if register_query:
+        page = page.replace('action="/login"', 'action="/login' + register_query + '"', 1)
     return _mobile_markup(page.replace("__NAME__", name).replace("__ERR__", box)).encode("utf-8")
 
 
@@ -662,7 +674,7 @@ class Handler(BaseHTTPRequestHandler):
         elif page:
             role = _session_role(self.headers.get("Cookie"))
             if role is None:
-                self._redirect("/login")
+                self._redirect("/login" + _register_query(self.path))
                 return None
         elif read_cookie or (cookie and self.headers.get("X-Portal") == "1"):
             role = _session_role(self.headers.get("Cookie"))
@@ -794,9 +806,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             return self._send(200, b"ok", "text/plain")
         if path == "/login":
+            register_query = _register_query(self.path)
             if _session_role(self.headers.get("Cookie")):
-                return self._redirect("/")
-            return self._send(200, _login_page(), "text/html; charset=utf-8")
+                return self._redirect("/" + (register_query + "#registers" if register_query else ""))
+            return self._send(200, _login_page(register_query=register_query), "text/html; charset=utf-8")
         if path == "/logout":
             return self._redirect("/login", cookie="")
         if path in ("/upload", "/upload/status"):
@@ -848,7 +861,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
-        if path in ("/inspections/assets", "/inspections/records") and is_mmg(JOB_DIR):
+        if path in ("/inspections/assets", "/inspections/records", "/inspections/serial") and is_mmg(JOB_DIR):
             return self._inspections(path, write=True)
         if self.path == "/upload/mmg-asset-references" and is_mmg(JOB_DIR):
             return self._import_asset_references()
@@ -871,8 +884,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] != "/login":
             return self._send(404, b"Not found", "text/plain")
         ip = self._ip()
+        register_query = _register_query(self.path)
         if _blocked(ip):
-            return self._send(429, _login_page("Too many attempts. Try again in ten minutes."), "text/html; charset=utf-8")
+            return self._send(429, _login_page("Too many attempts. Try again in ten minutes.", register_query=register_query), "text/html; charset=utf-8")
         try:
             size = int(self.headers.get("Content-Length", ""))
         except ValueError:
@@ -883,8 +897,8 @@ class Handler(BaseHTTPRequestHandler):
         user, pw = form.get("username", [""])[0], form.get("password", [""])[0]
         if _check(user, pw) is None:
             _failed(ip)
-            return self._send(401, _login_page("That username or password is not right. Have another go."), "text/html; charset=utf-8")
-        self._redirect("/", cookie=_session(user))
+            return self._send(401, _login_page("That username or password is not right. Have another go.", register_query=register_query), "text/html; charset=utf-8")
+        self._redirect("/" + (register_query + "#registers" if register_query else ""), cookie=_session(user))
 
     def _qr_admin(self, *, add_only=False):
         write = self.command == "PUT"
@@ -1191,7 +1205,8 @@ class Handler(BaseHTTPRequestHandler):
                     payload = json.loads(body)
                 except (ValueError, UnicodeError):
                     raise inspection_store.RegisterError("Cannot read this register entry.") from None
-                kind = "asset" if path == "/inspections/assets" else "inspection"
+                kind = {"/inspections/assets": "asset", "/inspections/records": "inspection",
+                        "/inspections/serial": "serial"}[path]
                 result = inspection_store.submit(DATA_DIR, kind, payload)
             return self._stocktake_json(200, result)
         except inspection_store.RegisterError as exc:
@@ -1558,6 +1573,19 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     port = int(os.environ.get("PORT", "8080"))
+    if os.environ.get("MMG_NOVEMBER_REGISTER_DATA") and is_mmg(JOB_DIR):
+        # Keep deployment diagnostics at inventory-count level.
+        try:
+            register = inspection_store.view(DATA_DIR)
+            equipment = register["assets"]
+            groups = ("radio", "radio_battery", "battery")
+            counts = {group: sum(group in row["registers"] for row in equipment) for group in groups}
+            declared = sum(bool(row.get("coates_declaration")) for row in equipment)
+            print(f"MMG equipment registers ready: {len(equipment)} assets, {counts['radio']} radios, "
+                  f"{counts['radio_battery']} radio batteries, {counts['battery']} battery gear, "
+                  f"{declared} covered by Coates declarations.", flush=True)
+        except (OSError, sqlite3.Error, inspection_store.RegisterError):
+            print("MMG equipment registers could not be loaded at startup.", flush=True)
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
 
 

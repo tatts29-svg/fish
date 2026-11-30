@@ -126,6 +126,45 @@ class InspectionStore(unittest.TestCase):
             self.assertEqual(report["history"][0]["originally_entered_mark"], "COA~5428210")
             self.assertEqual(saved["latest"]["physical_ref"], "1225360")
 
+    def test_serial_correction_does_not_create_an_inspection_and_survives_a_backdated_report(self):
+        key = self.projection["assets"][0]["id"]
+        self.projection["assets"][0]["serial"] = "workbook-32"
+        update = {"request_id": str(uuid.uuid4()), "asset_id": key,
+                  "previous_serial": "workbook-32", "serial": "00071-ABC"}
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            results = list(pool.map(lambda _: store.submit(self.root, "serial", update), range(3)))
+        self.assertEqual(results, [{"asset_id": key}] * 3)
+        same_value = dict(update, request_id=str(uuid.uuid4()))
+        self.assertEqual(store.submit(self.root, "serial", same_value), {"asset_id": key})
+        saved = store.view(self.root, key)
+        self.assertEqual((saved["history"], saved["asset"]["serial"]), ([], "00071-ABC"))
+        self.assertEqual(len(saved["serial_changes"]), 1)
+        stale = dict(update, request_id=str(uuid.uuid4()), serial="stale")
+        with self.assertRaises(store.RegisterError) as error:
+            store.submit(self.root, "serial", stale)
+        self.assertEqual(error.exception.status, 409)
+        store.submit(self.root, "inspection", inspection(serial="old", physical_ref="SD009"))
+        self.projection["assets"].clear()
+        saved = store.view(self.root, key)
+        self.assertEqual((saved["asset"]["serial"], saved["asset"]["physical_ref"]), ("00071-ABC", "SD009"))
+        self.assertEqual(saved["history"][0]["serial"], "old")
+        self.assertEqual(saved["serial_changes"][0]["previous_serial"], "workbook-32")
+        for changes in ({"serial": "  "}, {"serial": "bo\ngus"}, {"asset_id": ""}, {"asset_id": "unknown"}):
+            with self.subTest(changes=changes), self.assertRaises(store.RegisterError):
+                store.submit(self.root, "serial", {**update, **changes, "request_id": str(uuid.uuid4())})
+
+    def test_manual_rigging_declaration_uses_original_enrolment_date_and_keeps_failed_inspection(self):
+        role = {"company": "Coates", "inspector": "Example Inspector", "month": "2026-11",
+                "category": "lifting", "label": "Coates compliant"}
+        self.projection["coates_declarations"] = {"lifting": role}
+        key = store.submit(self.root, "asset", enrollment(owner="COATES"))["asset_id"]
+        with patch.object(store, "_now", return_value=dt.datetime(2027, 1, 2, 7, 30, tzinfo=store.QUEENSLAND)):
+            store.submit(self.root, "inspection", inspection(asset_id=key, result="fail"))
+            later = store.submit(self.root, "asset", enrollment(owner="Coates", physical_ref="SL-111"))["asset_id"]
+            self.assertIsNone(store.view(self.root, later)["asset"]["coates_declaration"])
+        item = store.view(self.root, key)["asset"]
+        self.assertEqual((item["coates_declaration"], item["status"], item["inspection_count"]), (role, "failed", 1))
+
     def test_status_and_dates(self):
         for field, value in (("inspected_on", "2026-12-01"), ("inspected_on", "20261101"), ("inspector", " "),
                              ("due_on", "2026-11-18"), ("result", "unrecorded"), ("tag", 123)):
@@ -167,6 +206,18 @@ class InspectionAccess(PortalHTTPCase):
         self.assertGreater(int(head["Content-Length"]), 1000)
         (self.root / "job/kit/JOB.txt").write_text("customer: Other")
         self.assertEqual(self.request("GET", url, headers=cookie)[0], 404)
+
+    def test_serial_write_requires_edit_role_and_valid_portal_header(self):
+        url = "/inspections/serial"
+        payload = json.dumps({"request_id": str(uuid.uuid4()), "asset_id": "rental:native1",
+                              "serial": "RAD-007", "previous_serial": ""})
+        headers = {"Content-Type": "application/json", "X-Portal": "1"}
+        self.assertEqual(self.request("POST", url, body=payload, headers=headers)[0], 401)
+        self.assertEqual(self.request("POST", url, "client", payload, headers=headers)[0], 403)
+        self.assertEqual(self.request("POST", url, "store", payload, headers={"Content-Type": "application/json"})[0], 403)
+        self.assertEqual(self.request("POST", url, "store", payload, headers=headers)[0], 200)
+        data = json.loads(self.request("GET", "/inspections/history?asset_id=rental%3Anative1", "client")[2])
+        self.assertEqual((data["asset"]["serial"], data["asset"]["inspection_count"]), ("RAD-007", 0))
 
     def test_role_gates_history_and_retry(self):
         path = "/inspections/register"

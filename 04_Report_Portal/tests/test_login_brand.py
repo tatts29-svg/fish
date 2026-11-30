@@ -8,6 +8,17 @@ import server
 
 
 class LoginBrand(PortalHTTPCase):
+    def test_register_link_survives_sign_in(self):
+        url = "/login?register=radio_battery"
+        _, headers, _ = self.request("GET", "/?register=radio_battery")
+        self.assertEqual(headers["Location"], url)
+        _, _, form = self.request("GET", url)
+        self.assertIn(b'action="/login?register=radio_battery"', form)
+        _, headers, _ = self.request("POST", url, body="username=client&password=test-password")
+        self.assertEqual(headers["Location"], "/?register=radio_battery#registers")
+        _, headers, _ = self.request("GET", "/?register=unrecognised")
+        self.assertEqual(headers["Location"], "/login")
+
     def test_mmg_login_uses_fixed_job_logo_or_text_and_carries_login_errors(self):
         code, _, body = self.request("GET", "/login")
         self.assertEqual(code, 200)

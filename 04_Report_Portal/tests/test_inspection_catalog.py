@@ -3,11 +3,52 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from inspection_catalog import CatalogueError, catalogue, classify, project
+from inspection_catalog import CatalogueError, catalogue, classify, project, register_memberships, register_owner
 from upload_policy import MMG_SCHEDULE
 
 
 class InspectionCatalogue(unittest.TestCase):
+    def test_radio_and_battery_views_share_the_same_individual_asset(self):
+        report = {'stocktake': {'schedule': MMG_SCHEDULE, 'rows': [
+            {'kind': 'tool', 'key': 'ZINI-001', 'owner': 'MMG AUSTRALIA LIMITED', 'name': 'Motorola Radio'},
+            {'kind': 'tool', 'key': 'ZINI-002', 'owner': 'MMG', 'name': 'Motorola radio battery'},
+            {'kind': 'tool', 'key': 'ZINI-003', 'owner': 'MMG', 'name': 'Milwaukee Battery 5.0 AH Shutdown',
+             'family': 'Communication', 'product': 'Radio Battery'},
+            {'kind': 'tool', 'key': 'ZINI-004', 'owner': 'MMG', 'name': 'Milwaukee magnetic drill',
+             'family': 'Cordless Equipment', 'product': 'Magnetic Base Drill'},
+            {'kind': 'tool', 'key': 'A005', 'owner': 'Coates', 'name': 'Radio belt clip'},
+            {'kind': 'tool', 'key': 'A006', 'owner': 'Coates', 'name': 'Magnetic drill 38mm 240V'},
+            {'kind': 'cons', 'key': 'AA', 'owner': 'MMG', 'name': 'BATTERY,NONRCHG,1.5V,AA', 'expected': 20},
+        ]}, 'mmg_asset_barcodes': {'ZINI-001': 'SD001/007'}}
+        result = project(report)
+        assets = {r['source_ref']: r for r in result['assets']}
+        self.assertEqual(len(result['assets']), 6)
+        self.assertEqual(assets['ZINI-001']['registers'], ['electrical', 'radio', 'battery'])
+        self.assertEqual(assets['ZINI-002']['registers'], ['electrical', 'radio_battery', 'battery'])
+        self.assertEqual(assets['ZINI-003']['registers'], ['electrical', 'battery'])
+        self.assertEqual(assets['ZINI-004']['registers'], ['electrical', 'battery'])
+        self.assertEqual(assets['A005']['registers'], ['radio'])
+        self.assertEqual(assets['A006']['registers'], ['electrical'])
+        self.assertEqual(assets['ZINI-001']['physical_ref'], 'SD001/007')
+        self.assertEqual(assets['ZINI-001']['owner'], 'MMG')
+        self.assertEqual(assets['ZINI-002']['physical_ref'], '')
+        self.assertEqual(result['stock_lines'][0]['registers'], ['electrical', 'battery'])
+        self.assertEqual(result['stock_lines'][0]['available'], 20)
+        self.assertNotIn('id', result['stock_lines'][0])
+
+    def test_manual_radio_battery_keeps_membership_even_with_only_a_model_name(self):
+        self.assertEqual(register_memberships('radio_battery', 'PMNN4491'), ['radio_battery', 'battery'])
+        self.assertEqual(classify('Radio battery charger')['registers'], ['electrical', 'radio', 'battery'])
+        self.assertEqual(classify('PMNN4491', product='Radio Battery')['registers'], ['radio_battery', 'battery'])
+        self.assertEqual(classify('Motorola radio with battery')['registers'], ['electrical', 'radio', 'battery'])
+
+    def test_ownership_uses_an_explicit_record_or_marking(self):
+        self.assertEqual(register_owner('MMG Australia Ltd'), 'MMG')
+        self.assertEqual(register_owner('', 'Jobsite fan (MMG Owned)'), 'MMG')
+        self.assertEqual(register_owner('Dyno Nobel', 'Jobsite fan used on MMG site'), 'Dyno Nobel')
+        self.assertEqual(register_owner('', 'Jobsite fan at MMG'), '')
+        self.assertEqual(register_owner('COATES'), 'Coates')
+
     def test_equipment_scope_distinguishes_mains_fall_protection_and_tool_tethers(self):
         cases = [
             ('Earth Leakage Power Pack Device - 15A', 'electrical', 'primary'),

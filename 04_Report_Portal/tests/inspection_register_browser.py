@@ -1,9 +1,11 @@
 """Exercise the delivered MMG register, using real scoped HTTP requests and a temporary ledger."""
 import datetime as dt
 import json
+import os
 import re
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 from playwright.sync_api import expect, sync_playwright
 from staff_worker_numbers_browser import PortalHTTPCase, publish, server
 
@@ -21,7 +23,15 @@ def seed_report(root):
                    barcode='COA~0321' if kind=='tool' else '')
         inventory.append(row)
     append('tool', 'TEST-RG-301', 'Earth Leakage Power Pack Device - 15A')
+    append('tool', 'TEST-LEAD-202', 'Extension Lead - 240V')
+    inventory[-1]['barcode']=''
     append('cons', 'SLING-SKU', 'Sling - Endless - Round - 2T - 3M', 1)
+    append('tool', 'ZINI-TEST-RADIO', 'Motorola Radio')
+    inventory[-1].update(owner='MMG',barcode='')
+    data.setdefault('mmg_asset_barcodes', {})['ZINI-TEST-RADIO']='SD010/002'
+    append('tool', 'ZINI-TEST-PACK', 'Motorola Radio Battery')
+    inventory[-1].update(owner='MMG',barcode='')
+    data['mmg_asset_barcodes']['ZINI-TEST-PACK']='SD010/003'
     updated = html[:marker.start(2)] + json.dumps(data).replace('<',r'\u003c') + html[marker.end(2):]
     path.write_text(updated)
     return updated
@@ -71,6 +81,65 @@ def exercise(browser, host, role, width):
         dlg.get_by_role('button',name='Close asset details').click()
         expect(row).to_contain_text('Due date unrecorded')
         search.fill('')
+        expect(pane.locator('[data-ir="guide"]')).to_contain_text('Yellow tag')
+        expect(pane.locator('[data-ir="guide"]')).to_contain_text('November 2026')
+        search.fill('TEST-LEAD-202')
+        if role=='store':
+            expect(row.locator('.ir-pill')).to_have_text('Coates compliant')
+        expect(pane.locator('[data-ir="coates"]')).to_contain_text('Electrical test no.')
+        expect(pane.locator('[data-ir="coates"]')).to_contain_text('Test Register Controller')
+        row.click()
+        expect(dlg.locator('.ir-declaration')).to_contain_text('Coates compliant')
+        expect(dlg.get_by_role('heading',name='Workbook details')).to_be_visible()
+        expect(dlg.locator('.ir-facts')).to_contain_text('TEST-CHECK-18')
+        if role=='store':
+            expect(dlg).to_contain_text('No individual inspection result recorded.')
+            dlg.get_by_role('button',name='Record inspection').click()
+            dlg.get_by_label('Inspection date').fill(yesterday)
+            dlg.get_by_label('Inspection result').select_option('fail')
+            dlg.get_by_label('Inspected by').fill('Test Site Inspector')
+            dlg.get_by_role('button',name='Save inspection').click()
+            expect(dlg.get_by_role('status')).to_have_text('Inspection recorded.')
+        expect(dlg.locator('[data-ir="detail"] > .ir-pill')).to_have_text('Failed')
+        dlg.get_by_role('button',name='Close asset details').click()
+        expect(row.locator('.ir-pill')).to_have_text('Failed')
+        pane.get_by_role('button',name='Clear filters').click()
+        pane.get_by_role('button',name='Radios',exact=True).click()
+        expect(pane.locator('[data-ir="metrics"]')).to_contain_text('Serial to add')
+        search.fill('SD010/002')
+        expect(row).to_have_count(1)
+        row.click()
+        if role=='store':
+            dlg.get_by_role('button',name='Add serial number',exact=True).click()
+            dlg.get_by_label('Serial number on the equipment').fill('MOTOROLA-TEST-766')
+            dlg.get_by_role('button',name='Save serial number',exact=True).click()
+            expect(dlg.get_by_role('status')).to_have_text('Serial number saved.')
+        else:
+            expect(dlg.get_by_role('button',name='Edit serial number')).to_have_count(0)
+        expect(dlg).to_contain_text('MOTOROLA-TEST-766')
+        expect(dlg).to_contain_text('No individual inspection result recorded.')
+        dlg.get_by_role('button',name='Close asset details').click()
+        pane.get_by_role('button',name='Radio batteries',exact=True).click()
+        expect(row).to_have_count(0)
+        search.fill('SD010/003')
+        expect(row).to_have_count(1)
+        row.click()
+        if role=='store':
+            dlg.get_by_role('button',name='Add serial number',exact=True).click()
+            dlg.get_by_label('Serial number on the equipment').fill('PACK-TEST-17')
+            dlg.get_by_role('button',name='Save serial number',exact=True).click()
+            expect(dlg.get_by_role('status')).to_have_text('Serial number saved.')
+        expect(dlg).to_contain_text('PACK-TEST-17')
+        dlg.get_by_role('button',name='Close asset details').click()
+        pane.get_by_role('button',name='Battery gear',exact=True).click()
+        expect(row).to_contain_text('PACK-TEST-17')
+        search.fill('MOTOROLA-TEST-766')
+        pane.get_by_label('Serial number',exact=True).select_option('needed')
+        expect(row).to_have_count(0)
+        pane.get_by_label('Serial number',exact=True).select_option('recorded')
+        expect(row).to_have_count(1)
+        expect(row).to_contain_text('SD010/002')
+        pane.get_by_role('button',name='Clear filters').click()
         pane.get_by_role('button',name='Lifting and rigging',exact=True).click()
         if role=='store':
             line=pane.locator('.ir-stock-row').filter(has_text='SLING-SKU')
@@ -87,6 +156,15 @@ def exercise(browser, host, role, width):
         page.reload()
         expect(pane).to_be_visible()
         if role=='client':
+            for key,label in [('radio','Radios'),('radio_battery','Radio batteries'),('battery','Battery gear'),('constructor','Electrical test and tag')]:
+                page.goto(host+'/?register='+key+'#registers')
+                expect(pane.locator('[data-ir="title"]')).to_have_text(label)
+            context.clear_cookies()
+            page.goto(host+'/?register=radio_battery#registers')
+            page.locator('input[name="username"]').fill('client')
+            page.locator('input[name="password"]').fill('test-password')
+            page.locator('form[action^="/login"] button[type="submit"]').click()
+            expect(pane.locator('[data-ir="title"]')).to_have_text('Radio batteries')
             page.goto(host+'/?static=1#registers')
             expect(page.locator('#v-registers')).to_have_count(0)
         assert not errors, errors
@@ -99,13 +177,18 @@ if __name__=='__main__':
     case.setUp()
     try:
         original=seed_report(case.root)
+        fixture=case.root/'inspection-source.json'
+        fixture.write_text(json.dumps({'assets':{'rental:test-lead-202':{'category':'electrical','workbook_evidence':{'electrical_test_no':'TEST-CHECK-18','inspection_month':'2026-11'}}},
+                                       'stock_lines':{},'mmg_asset_ids':['rental:zini-test-radio'],
+                                       'coates_asset_ids':['rental:test-lead-202'],
+                                       'coates_declarations':{'electrical':{'label':'Coates compliant','category':'electrical','company':'Coates','inspector':'Test Register Controller','test_no':'TEST-CHECK-18','month':'2026-11'}}}))
         host='http://%s:%s' % case.httpd.server_address
-        with sync_playwright() as playwright:
+        with patch.dict(os.environ,{'MMG_REGISTER_WORKBOOK_FILE':str(fixture)}), sync_playwright() as playwright:
             browser=playwright.chromium.launch(executable_path=shutil.which('chromium'))
             exercise(browser,host,'store',390)
             exercise(browser,host,'client',1440)
             browser.close()
         assert (case.root/'report.html').read_text()==original
-        print('Mobile store submission, desktop client view, stock-line enrolment and saved-dashboard navigation passed.')
+        print('Mobile store and desktop client register checks passed, including dated evidence, shared radio/battery serials and sling enrolment.')
     finally:
         case.doCleanups()

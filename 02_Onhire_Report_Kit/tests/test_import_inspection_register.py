@@ -5,7 +5,7 @@ from unittest import TestCase
 
 from openpyxl import Workbook
 
-from import_inspection_register import SHEETS, plan, read_rows
+from import_inspection_register import BASELINE, OPTIONAL_SHEETS, SHEETS, plan, read_rows
 
 
 class InspectionImport(TestCase):
@@ -19,12 +19,15 @@ class InspectionImport(TestCase):
     catalogue = {"assets":[dict(id="rental:00003", category="electrical", source_ref="00003", physical_ref="00003")],
                  "stock_lines":[dict(source_ref="SLG-01", barcode="SLG-SKU")]}
 
-    def rows(self, values, title="Electrical", headers=None):
+    def rows(self, values, title="Electrical", headers=None, legacy_radios=False):
         with TemporaryDirectory() as folder:
             p = Path(folder) / "sheet.xlsx"
             b = Workbook(); b.remove(b.active)
             headers = headers or self.headers
-            for name in SHEETS:
+            sheets = {**SHEETS, **OPTIONAL_SHEETS} if title in OPTIONAL_SHEETS else SHEETS
+            for name in sheets:
+                if legacy_radios and name == 'Radio batteries':
+                    continue
                 s = b.create_sheet(name)
                 for i, h in enumerate(headers, 1):
                     s.cell(4, i, h)
@@ -84,3 +87,46 @@ class InspectionImport(TestCase):
         rows = self.rows([{**self.details,**self.baseline,"SiteIQ item number":"transposed"}])
         with self.assertRaisesRegex(ValueError,"could not uniquely match"):
             plan(rows,self.catalogue,lambda _:[])
+
+    def test_serial_only_from_related_register_preserves_inspections_and_checks_concurrent_edits(self):
+        headers = (*self.headers, BASELINE)
+        source = dict(self.baseline, **{'Serial number': '00123', BASELINE: ''})
+        entries = self.rows([source], "Radios", headers)
+        asset = dict(self.catalogue['assets'][0], registers=['electrical', 'radio', 'battery'], serial='')
+        def no_inspection_history(asset_id):
+            self.fail("Serial-only entry requested inspection history")
+        register = {'assets': [asset]}
+        adds, changes = plan(entries + entries, register, no_inspection_history)
+        self.assertFalse(adds)
+        self.assertEqual(len(changes), 1)
+        update = changes[0][1]
+        self.assertEqual((update['asset_id'], update['previous_serial'], update['serial']), ('rental:00003', '', '00123'))
+        self.assertNotIn('result', update)
+        self.assertNotIn('inspected_on', update)
+        self.assertEqual(plan(entries, {'assets': [dict(asset, serial='00123')]}, no_inspection_history), ({}, []))
+        with self.assertRaisesRegex(ValueError, "changed in the portal"):
+            plan(entries, {'assets': [dict(asset, serial='other')]}, no_inspection_history)
+        with self.assertRaisesRegex(ValueError, "different serial numbers"):
+            plan(entries + self.rows([dict(source, **{'Serial number': 'different'})], 'Battery gear', headers),
+                 register, no_inspection_history)
+        self.assertEqual(self.rows([dict(source, **{BASELINE: '00123'})], 'Battery gear', headers), [])
+
+    def test_full_inspection_from_battery_sheet_keeps_legacy_event_format(self):
+        record = {**self.baseline, **self.details, BASELINE: '', 'Serial number': '006'}
+        rows = self.rows([record], 'Battery gear', (*self.headers, BASELINE))
+        asset = dict(self.catalogue['assets'][0], registers=['electrical', 'battery'])
+        events = plan(rows, {'assets': [asset]}, lambda _: [])[1]
+        self.assertEqual(events[0][1]['serial'], '006')
+        self.assertNotIn('previous_serial', events[0][1])
+
+    def test_radio_battery_serial_from_previous_combined_or_new_separate_sheet(self):
+        headers = (*self.headers, BASELINE)
+        source = dict(self.baseline, **{'Serial number': '0090', BASELINE: ''})
+        current = dict(self.catalogue['assets'][0], registers=['electrical', 'radio_battery', 'battery'])
+        register = {'assets': [current]}
+        for sheet, old in [('Radio batteries', False), ('Radios', True)]:
+            rows = self.rows([source], sheet, headers, legacy_radios=old)
+            changes = plan(rows, register, lambda _: [])[1]
+            self.assertEqual((changes[0][1]['asset_id'], changes[0][1]['serial']), ('rental:00003', '0090'))
+        with self.assertRaisesRegex(ValueError, 'category points to a different asset'):
+            plan(self.rows([source], 'Radios', headers), register, lambda _: [])

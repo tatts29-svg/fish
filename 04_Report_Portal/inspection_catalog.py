@@ -21,7 +21,7 @@ def _classification(group, subtype, scope, priority='primary'):
     return {'category': group, 'subtype': subtype, 'scope': scope, 'priority': priority}
 
 
-def classify(description, family='', product='', variant=''):
+def _equipment_group(description, family='', product='', variant=''):
     """Identify register candidates by equipment type. Classification is independent of test results."""
     name = _words(description)
     family, product, variant = map(_words, (family, product, variant))
@@ -66,12 +66,12 @@ def classify(description, family='', product='', variant=''):
         return electrical('Lead support accessories', 'Unpowered accessory')
     if name.startswith('SCREWDRIVER') and 'INSULATED' in name:
         return electrical('Insulated hand tools', 'Unpowered hand tool')
-    if re.search(r'\bRADIO BATTER(?:Y|IES)\b', name):
+    if 'CHARGER' in name:
+        return electrical('Battery chargers', 'Mains' if re.search(r'\b(?:230|240) ?V\b|MAINS', name) else 'Confirm supply on unit')
+    if re.search(r'\b(?:RADIO BATTER(?:Y|IES)|BATTER(?:Y|IES) (?:FOR )?RADIO)\b', name):
         return electrical('Radio batteries', 'Battery pack')
     if name.startswith(('MOTOROLA RADIO', 'TWO WAY RADIO', 'HANDHELD RADIO')):
         return electrical('Two-way radios', 'Battery-powered electronics')
-    if 'CHARGER' in name:
-        return electrical('Battery chargers', 'Mains' if re.search(r'\b(?:230|240) ?V\b|MAINS', name) else 'Confirm supply on unit')
     if name.startswith('BATTERY ') or 'BATTERY PACK' in name or re.search(r'\bBATTERY \d+(?: \d+)? ?AH\b', name):
         return electrical('Power-tool batteries', 'Battery pack')
     if name.startswith('VERNIER DIGITAL') or 'ELECTRONIC LEVEL' in name or (name.startswith('LEVEL ') and 'ELECTRONIC' in name):
@@ -93,6 +93,67 @@ def classify(description, family='', product='', variant=''):
     if re.search(r'\b(?:ELECTRIC|230 ?V|240 ?V|415 ?V)\b', name) or re.search(r'(?:230|240|415)V', variant):
         return electrical('Ventilation fans' if 'FAN' in name else 'Corded power tools', 'Mains')
     return None
+
+
+def register_owner(owner, description=''):
+    """Display the recorded owner, or an explicit ownership mark when the owner field is empty."""
+    owner = str(owner or '').strip()
+    if is_mmg(owner) or _words(owner) in {'MMMG', 'MMG OWNED', 'MMG AUSTRALIA LTD'}:
+        return 'MMG'
+    if not owner and re.search(r'\b(?:MMG OWNED|OWNED BY MMG)\b', _words(description)):
+        return 'MMG'
+    return 'Coates' if owner.casefold() == 'coates' else owner
+
+
+def register_memberships(category, description, family='', product='', variant='', *, subtype=''):
+    """A single equipment identity can be tracked in several registers."""
+    if category == 'radio_battery':
+        return ['radio_battery', 'battery']
+    name, family, product, variant = map(_words, (description, family, product, variant))
+    keys = [category] if category else []
+    if category and not subtype:
+        group = _equipment_group(name, family, product, variant)
+        subtype = group['subtype'] if group else ''
+    # Seven Milwaukee power-tool packs are filed as 'Radio Battery' in SiteIQ.
+    # The actual item description takes precedence over that product grouping.
+    radio = bool(re.search(r'\b(?:RADIO(?:S)?|WALKIE TALKIE)\b', name))
+    if not radio and product in {'RADIO', 'HANDHELD RADIO', 'TWO WAY RADIO', 'RADIO BATTERY'}:
+        radio = not re.search(r'\b(?:MILWAUKEE|MAKITA|DEWALT|BOSCH|POWER TOOL)\b', name)
+    removable_accessory = re.search(r'\b(?:HOLSTER|BELT CLIP|CARRY (?:CASE|BAG)|BATTERY COVER|'
+                                    r'BATTERY DOOR|POUCH|ANTENNA|AERIAL|MICROPHONE)\b', name)
+    if radio:
+        pack = (subtype == 'Radio batteries' or product == 'RADIO BATTERY'
+                or re.search(r'\bBATTER(?:Y|IES)\b', name))
+        charger_or_handset = re.search(r'\b(?:CHARGER|CHARGING|BATTERY (?:POWERED|OPERATED)|WITH (?:A )?BATTER(?:Y|IES))\b', name)
+        separate_pack = pack and not removable_accessory and not charger_or_handset
+        register = 'radio_battery' if separate_pack else 'radio'
+        if separate_pack and 'radio' in keys:
+            keys.remove('radio')
+        if register not in keys:
+            keys.append(register)
+    battery = ('radio_battery' in keys or subtype in {'Power-tool batteries', 'Radio batteries', 'Two-way radios', 'Battery chargers',
+                           'Cordless power tools', 'Cordless lighting', 'Electronic measuring instruments',
+                           'Headlamps', 'Disposable batteries'}
+               or re.search(r'\b(?:BATTER(?:Y|IES)|CORDLESS|RECHARGEABLE|M12|M18)\b', name)
+               or 'CORDLESS' in family.split() or 'CORDLESS' in product.split()
+               or re.search(r'(?:CORDLESS|\d+MMBAT$)', variant)
+               or (radio and re.search(r'\b(?:HANDHELD|HAND HELD|PORTABLE|WALKIE TALKIE)\b', name)))
+    if battery and not removable_accessory and 'battery' not in keys:
+        keys.append('battery')
+    return keys
+
+
+def classify(description, family='', product='', variant=''):
+    group = _equipment_group(description, family, product, variant)
+    registers = register_memberships(group['category'] if group else '', description, family, product, variant,
+                                     subtype=group['subtype'] if group else '')
+    if not registers:
+        return None
+    if group is None:
+        primary = registers[0]
+        title = {'radio': 'Radio equipment', 'radio_battery': 'Radio batteries', 'battery': 'Battery equipment'}[primary]
+        group = _classification(primary, title, 'Equipment tracking')
+    return dict(group, registers=registers)
 
 
 def _supply(name):
@@ -125,7 +186,8 @@ def project(report):
         kind, key = row.get('kind'), str(row.get('key') or '').strip()
         if not key or kind not in ('tool', 'cons'):
             continue
-        name, owner = row.get('name', ''), row.get('owner', '')
+        name = row.get('name', '')
+        owner = register_owner(row.get('owner'), name)
         group = classify(name, row.get('family'), row.get('product'), variants.get(key)) if kind == 'tool' else _supply(name)
         if kind == 'cons' and group is None:
             candidate = classify(name)
@@ -135,6 +197,8 @@ def project(report):
             continue
         item = dict(group, description=name, owner=owner, location=row.get('storage_unit') or row.get('tool_store') or '',
                     source_ref=key)
+        if 'registers' not in item:
+            item['registers'] = register_memberships(item['category'], name, subtype=item['subtype'])
         if kind == 'tool':
             scan = row.get('barcode') or ''
             if scan.casefold() == key.casefold() or claims[scan.casefold()] != {('tool', key)}:

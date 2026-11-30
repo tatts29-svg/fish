@@ -6,13 +6,15 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
+import inspection_workbook_evidence
 from stocktake_store import QUEENSLAND
 
-CATEGORIES = {"electrical", "height", "lifting", "other"}
+CATEGORIES = {"electrical", "height", "lifting", "radio", "radio_battery", "battery", "other"}
 RESULTS = {"pass", "fail", "withdrawn"}
 EDIT_ROLES = {"store", "manager"}
 FIELDS = {
     "asset": {"category", "description", "physical_ref", "serial", "owner", "location", "subtype", "source_ref"},
+    "serial": {"asset_id", "serial", "previous_serial"},
     "inspection": {"asset_id", "inspected_on", "inspector", "result", "due_on", "tag", "notes", "physical_ref", "serial"},
 }
 
@@ -43,10 +45,15 @@ def _connect(data_dir):
 
 def _catalogue(data_dir):
     import inspection_catalog
+    workbook = inspection_workbook_evidence.source()
     try:
-        return inspection_catalog.catalogue(data_dir)
+        live = inspection_catalog.catalogue(data_dir)
     except inspection_catalog.CatalogueError as exc:
-        raise RegisterError(str(exc), 503) from exc
+        if (Path(data_dir) / "report.html").exists() or not workbook["assets"]:
+            raise RegisterError(str(exc), 503) from exc
+        live = {"as_at": "", "assets": [], "stock_lines": [],
+                "catalogue_notice": "Showing the November equipment register. The current stock inventory is temporarily unavailable."}
+    return inspection_workbook_evidence.attach(live, workbook)
 
 
 def _now():
@@ -86,6 +93,11 @@ def _input(kind, body):
             raise RegisterError("Choose a category and enter the equipment description and its individual marking.")
         if values["source_ref"] and _key(values["source_ref"]) == _key(values["physical_ref"]):
             raise RegisterError("Enter the marking unique to this physical item separately from its product reference.")
+    elif kind == "serial":
+        if not values["asset_id"] or not values["serial"] or "previous_serial" not in body:
+            raise RegisterError("Choose an asset and enter the serial number shown on the equipment.")
+        if any(ord(char) < 32 for char in values["serial"]):
+            raise RegisterError("Enter the serial number on a single line.")
     else:
         if not values["asset_id"] or values["result"] not in RESULTS or not values["inspector"]:
             raise RegisterError("Choose the asset, result and inspecting person.")
@@ -126,17 +138,34 @@ def _coates_asset_number(asset):
 
 
 def _assets(db, catalogue):
-    assets = {a["id"]: dict(a, in_inventory=True) for a in catalogue["assets"]}
-    for stored in db.execute("SELECT * FROM inspection_assets"):
+    import inspection_catalog
+    assets = {a["id"]: dict(a, in_inventory=a.get("in_inventory", True)) for a in catalogue["assets"]}
+    for stored in db.execute("""SELECT a.*, e.recorded_at AS enrolled_at FROM inspection_assets a
+                                LEFT JOIN inspection_events e ON e.request_id=substr(a.id,6)
+                                    AND e.asset_id=a.id AND e.kind='asset'"""):
         asset = assets.get(stored["id"])
         if asset is None:
             asset = dict(json.loads(stored["snapshot"]), in_inventory=False)
+            if stored["enrolled_at"] and catalogue.get("coates_declarations"):
+                if asset["category"] == "electrical" and not asset.get("scope"):
+                    classification = inspection_catalog.classify(asset["description"])
+                    if classification and classification["category"] == "electrical":
+                        asset["scope"] = classification["scope"]
+                asset["coates_declaration"] = inspection_workbook_evidence.coates_declaration(
+                    asset, catalogue["coates_declarations"], stored["enrolled_at"].startswith("2026-11"))
             assets[asset["id"]] = asset
         for field in ("physical_ref", "serial"):
             if stored[field]:
                 asset[field] = stored[field]
     for asset in assets.values():
         asset.setdefault("source", "rental")
+        asset["owner"] = inspection_catalog.register_owner(asset.get("owner", ""), asset["description"])
+        if "registers" not in asset:
+            asset["registers"] = inspection_catalog.register_memberships(
+                asset["category"], asset["description"], subtype=asset.get("subtype", ""))
+        asset.setdefault("workbook_evidence", {})
+        asset.setdefault("owner_testing", None)
+        asset.setdefault("coates_declaration", None)
         number = _coates_asset_number(asset)
         if number:
             # A saved legacy scan or a staff entry cannot displace Coates' asset number.
@@ -177,7 +206,10 @@ def view(data_dir, asset_id=None):
             rows = db.execute("""SELECT * FROM inspection_events WHERE asset_id=? AND kind='inspection'
                                  ORDER BY inspected_on DESC, rowid DESC""", (asset_id,))
             history = [_event(row, assets[asset_id]) for row in rows]
-            result = {"asset": _details(assets[asset_id], history[0] if history else None, len(history), today),
+            changes = db.execute("""SELECT payload, recorded_at FROM inspection_events WHERE asset_id=? AND kind='serial'
+                                    ORDER BY rowid DESC""", (asset_id,))
+            serial_changes = [dict(json.loads(row["payload"]), recorded_at=row["recorded_at"]) for row in changes]
+            result = {"serial_changes": serial_changes, "asset": _details(assets[asset_id], history[0] if history else None, len(history), today),
                       "history": history}
             if catalogue.get("catalogue_notice"):
                 result["catalogue_notice"] = catalogue["catalogue_notice"]
@@ -214,17 +246,32 @@ def submit(data_dir, kind, body):
         db.execute("BEGIN IMMEDIATE")
         prior = db.execute("SELECT * FROM inspection_events WHERE request_id=?", (request_id,)).fetchone()
         if prior:
-            if prior["kind"] != kind or prior["payload"] != encoded:
+            prior_kind = "serial" if prior["kind"] == "serial_confirmed" else prior["kind"]
+            if prior_kind != kind or prior["payload"] != encoded:
                 raise RegisterError("This submission ID was already used for a different entry.", 409)
             return {"asset_id": prior["asset_id"]}
 
         catalogue = _catalogue(data_dir)
+        if catalogue.get("catalogue_notice"):
+            raise RegisterError(catalogue["catalogue_notice"], 503)
         assets = _assets(db, catalogue)
         asset_id = "site:" + request_id if kind == "asset" else fields["asset_id"]
-        if kind == "inspection" and asset_id not in assets:
+        if kind != "asset" and asset_id not in assets:
             raise RegisterError("This asset could not be found. Refresh the register.", 404)
         asset = dict(fields, id=asset_id, source="site") if kind == "asset" else assets[asset_id]
-        mark = fields["physical_ref"]
+        if kind == "asset":
+            import inspection_catalog
+            asset["owner"] = inspection_catalog.register_owner(asset["owner"], asset["description"])
+            if asset["owner"] == "MMG" and _now().date().isoformat().startswith("2026-11"):
+                asset["owner_testing"] = inspection_workbook_evidence.OWNER_TESTING
+        elif kind == "serial":
+            current_serial = asset.get("serial", "")
+            if current_serial == fields["serial"]:
+                # Keep a retry receipt without logging an edit that never happened.
+                kind = "serial_confirmed"
+            elif current_serial != fields["previous_serial"]:
+                raise RegisterError("The serial number has been updated. Reopen the asset to see its current number.", 409)
+        mark = fields.get("physical_ref", "")
         number = _coates_asset_number(asset)
         if mark and number and _key(mark) != _key(number):
             raise RegisterError("The Coates asset number for this item is " + number + ". Keep the scan barcode separate.")
@@ -237,17 +284,18 @@ def submit(data_dir, kind, body):
         db.execute("""INSERT INTO inspection_assets(id,snapshot) VALUES(?,?)
                       ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot""",
                    (asset_id, json.dumps(snapshot, ensure_ascii=False)))
-        inspected_on = fields.get("inspected_on", "")
+        recorded_at = _now()
+        inspected_on = recorded_at.date().isoformat() if kind == "serial" else fields.get("inspected_on", "")
         db.execute("""INSERT INTO inspection_events(request_id,asset_id,kind,inspected_on,recorded_at,payload)
-                      VALUES(?,?,?,?,?,?)""", (request_id, asset_id, kind, inspected_on, _now().isoformat(), encoded))
-        if kind == "inspection" and (fields["physical_ref"] or fields["serial"]):
+                      VALUES(?,?,?,?,?,?)""", (request_id, asset_id, kind, inspected_on, recorded_at.isoformat(), encoded))
+        if kind == "serial" or (kind == "inspection" and (fields["physical_ref"] or fields["serial"])):
             # A historical inspection entered today must not supersede a newer marking.
-            rows = db.execute("""SELECT payload FROM inspection_events WHERE asset_id=? AND kind='inspection'
+            rows = db.execute("""SELECT payload FROM inspection_events WHERE asset_id=? AND kind IN ('serial','inspection')
                                  ORDER BY inspected_on DESC, rowid DESC""", (asset_id,))
             mark = serial = ""
             for row in rows:
                 past = json.loads(row["payload"])
-                mark = mark or past["physical_ref"]
+                mark = mark or past.get("physical_ref", "")
                 serial = serial or past["serial"]
                 if mark and serial:
                     break

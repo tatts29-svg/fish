@@ -21,9 +21,12 @@ from zipfile import BadZipFile
 from openpyxl import load_workbook
 
 SHEETS = {"Electrical": "electrical", "Height safety": "height", "Lifting": "lifting", "Other equipment": "other"}
+OPTIONAL_SHEETS = {"Radios": "radio", "Radio batteries": "radio_battery", "Battery gear": "battery"}
 MARK = "Physical asset ID / engraving"
 ITEM = "SiteIQ item number"
 PRODUCT = "Product / stock code"
+SERIAL = "Serial number"
+BASELINE = "Serial number at download"
 CORE = ("Inspection date", "Result", "Inspector")
 DETAILS = ("Location checked", "Test type / readings", "Inspection findings", "Lifting / inspection details",
            "Manufacturer / model", "Date manufactured", "Date first used", "WLL from stock (t)", "Length from stock (m)")
@@ -70,12 +73,15 @@ def read_rows(file):
     recorded = set()
     label = "Workbook"
     try:
-        for sheet, category in SHEETS.items():
+        for sheet, category in {**SHEETS, **OPTIONAL_SHEETS}.items():
             label = sheet
             if sheet not in book:
+                if sheet in OPTIONAL_SHEETS:
+                    continue
                 raise ValueError("missing register sheet")
             rows = book[sheet].iter_rows(min_row=4, values_only=True)
             headers = list(next(rows, ()))
+            legacy_radio_sheet = category == "radio" and "Radio batteries" not in book
             required = {*CORE, "Next due", MARK, ITEM, PRODUCT, "Equipment description", "Owner", "Serial number",
                         "Test tag / certificate no.", "Action / notes"}
             if not required.issubset(headers) or len(set(headers)) != len(headers):
@@ -83,10 +89,24 @@ def read_rows(file):
             for line, values in enumerate(rows, 5):
                 label = f"{sheet} row {line}"
                 row = {h: cell_text(v) for h, v in zip(headers, values)}
-                if not any(row.get(h) for h in INTENT):
+                inspection = any(row.get(h) for h in INTENT)
+                serial_changed = BASELINE in row and row[BASELINE] != row[SERIAL]
+                if not inspection and not serial_changed:
                     continue
                 if any(v.startswith("=") for v in row.values()):
                     raise ValueError("enter literal values for this inspection")
+                if serial_changed and not row[SERIAL]:
+                    raise ValueError("enter the new serial number or restore the serial number at download")
+                if not inspection:
+                    if not (row[ITEM] or row[MARK]):
+                        raise ValueError("a serial number needs an existing individual asset")
+                    if any(len(row[h]) > 300 or "\x00" in row[h] for h in (SERIAL, BASELINE)):
+                        raise ValueError("serial number exceeds the register's field limits")
+                    asset = {"category": category, "physical_ref": asset_mark(row["Owner"], row[ITEM], row[MARK])}
+                    if legacy_radio_sheet:
+                        asset["legacy_radio_sheet"] = True
+                    prepared.append((label, row[ITEM], asset, {"serial": row[SERIAL], "previous_serial": row[BASELINE]}))
+                    continue
                 if any(not row[k] for k in CORE):
                     raise ValueError("inspection date, result and inspector are required")
                 inspected = iso_date(row["Inspection date"])
@@ -109,6 +129,8 @@ def read_rows(file):
                 body = dict(inspected_on=inspected, due_on=due, inspector=row["Inspector"], result=result,
                             tag=row["Test tag / certificate no."], physical_ref=row[MARK], serial=row["Serial number"],
                             notes="\n".join(notes))
+                if BASELINE in row:
+                    body["previous_serial"] = row[BASELINE]
                 asset = dict(category=category, description=row["Equipment description"], physical_ref=row[MARK],
                              serial=row["Serial number"], owner=row["Owner"],
                              location=row.get("Location checked") or row.get("Storage location in export", ""),
@@ -116,6 +138,8 @@ def read_rows(file):
                 for field,value in {**asset, **body}.items():
                     if "\x00" in value or len(value) > (2400 if field == "notes" else 300):
                         raise ValueError(f"{field} exceeds the register's field limits")
+                if legacy_radio_sheet:
+                    asset["legacy_radio_sheet"] = True
                 entry = (key(row[ITEM] or row[MARK]), inspected, key(body["inspector"]), key(body["tag"]))
                 if entry in recorded:
                     raise ValueError("duplicate inspection for the same asset, date, inspector and tag")
@@ -138,7 +162,10 @@ def plan(rows, register, history):
             marks[key(asset["physical_ref"])].add(asset["id"])
     product_ids = {key(s[f]) for s in register.get("stock_lines", ()) for f in ("source_ref","barcode") if s.get(f)}
     additions, events, seen, histories = {}, [], set(), {}
+    serial_intents = {}
     for label, item, asset, body in rows:
+        asset = dict(asset)
+        legacy_radio_sheet = asset.pop("legacy_radio_sheet", False)
         mark = key(asset["physical_ref"])
         if mark in product_ids:
             raise ValueError(f"{label}: this marking belongs to a stock product")
@@ -147,11 +174,28 @@ def plan(rows, register, history):
             raise ValueError(f"{label}: could not uniquely match the rental item in this register")
         if matches:
             aid = next(iter(matches))
-            if assets[aid]["category"] != asset["category"] or (mark and (marks[mark] | numbers[mark]) - {aid}):
+            register_asset = assets[aid]
+            memberships = {register_asset['category'], *register_asset.get('registers', ())}
+            if legacy_radio_sheet and 'radio_battery' in memberships:
+                memberships.add('radio')
+            if asset["category"] not in memberships or (mark and (marks[mark] | numbers[mark]) - {aid}):
                 raise ValueError(f"{label}: the marking or category points to a different asset")
             if aid in additions and (key(additions[aid]["description"]) != key(asset["description"]) or
                                      key(additions[aid]["source_ref"]) != key(asset["source_ref"])):
                 raise ValueError(f"{label}: this marking is used on another entry with different equipment details")
+            current_serial = register_asset.get("serial") or ""
+            if "previous_serial" in body:
+                if current_serial not in (body["previous_serial"], body["serial"]):
+                    raise ValueError(f"{label}: the serial number has changed in the portal; download a fresh register")
+                if serial_intents.setdefault(aid, body["serial"]) != body["serial"]:
+                    raise ValueError(f"{label}: different serial numbers were entered for one asset across register sheets")
+                if "inspected_on" not in body:
+                    if current_serial != body["serial"]:
+                        action = ("serial", aid)
+                        if action not in seen:
+                            events.append((label, dict(body, asset_id=aid, request_id=str(uuid.uuid4()))))
+                            seen.add(action)
+                    continue
             native_owner = assets[aid].get("owner") or asset["owner"]
             current = assets[aid].get("physical_ref") or ""
             if item:
@@ -165,12 +209,15 @@ def plan(rows, register, history):
             if mark and current and current not in (mark, key(item)):
                 raise ValueError(f"{label}: the register already has a different physical marking")
         else:
+            if "inspected_on" not in body:
+                raise ValueError(f"{label}: could not match the serial number to an existing individual asset")
             if not mark or not asset["description"]:
                 raise ValueError(f"{label}: new equipment needs a physical marking and description")
             request = identifier("asset", mark)
             aid = "site:" + request
             additions[aid] = dict(asset, request_id=request)
             assets[aid] = asset
+        body = {k: v for k, v in body.items() if k != "previous_serial"}
         if mark:
             marks[mark].add(aid)
         fingerprint = (aid, body["inspected_on"], key(body["inspector"]), key(body["tag"]))
@@ -223,24 +270,25 @@ def main():
         p.error("--portal and --user must be supplied together, and are required for --apply")
     rows = read_rows(args.workbook)
     if not args.portal or not rows:
-        print(f"{len(rows)} completed inspection rows. No writes performed.")
+        print(f"{len(rows)} register updates. No writes performed.")
         return
     call = portal_api(args.portal, args.user)
     register = call("register")
     if args.apply and not register.get("can_edit"):
         raise ValueError("a store or manager account is required for this import")
     assets, events = plan(rows, register, lambda aid: call("history?"+urlencode({"asset_id":aid}))["history"])
-    print(f"{len(events)} inspections to record, {len(assets)} assets to enrol, {len(rows)-len(events)} already recorded.")
+    serials = sum("inspected_on" not in body for _, body in events)
+    print(f"{len(events)-serials} inspections to record, {serials} serial updates, {len(assets)} assets to enrol.")
     if args.apply:
         for expected, body in assets.items():
             if call("assets",body).get("asset_id") != expected:
                 raise ValueError("asset identity changed during enrolment; run the matching check again")
-        for label, body in events:
+        for label, body in sorted(events, key=lambda event: "inspected_on" in event[1]):
             try:
-                call("records", body)
+                call("records" if "inspected_on" in body else "serial", body)
             except (ValueError, OSError) as exc:
                 raise ValueError(f"{label}: {exc}. You can repeat the import after checking the register.") from exc
-        print(f"Recorded {len(events)} inspections.")
+        print(f"Recorded {len(events)-serials} inspections and {serials} serial updates.")
     else:
         print("Dry run. No writes performed.")
 
