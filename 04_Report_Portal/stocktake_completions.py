@@ -1,4 +1,4 @@
-"""The 30 November MMG closeout approval for stock lines identified in the current exports."""
+"""MMG closeout completion rules evaluated against the current stock exports."""
 import datetime as dt
 import json
 from functools import lru_cache
@@ -55,37 +55,27 @@ def _stamp(value, reason):
 
 
 def _approval(conn, reason, stamp, eligible, preview):
-    prior = conn.execute('SELECT * FROM closeout_approvals WHERE schedule=? AND reason=?',
-                         (MMG_SCHEDULE, reason)).fetchone()
-    if not prior:
-        if preview or not '2026-11-25' <= stamp[:10] <= APPROVED_ON:
-            return None
-        keys = json.dumps(sorted(eligible)) if eligible is not None else None
-        conn.execute('INSERT INTO closeout_approvals VALUES (?, ?, ?, ?, ?, ?, ?)',
-                     (MMG_SCHEDULE, reason, APPROVED_ON, stamp, keys, stamp, keys))
-        return (stamp, len(eligible), eligible) if eligible is not None else None
-    if eligible is None or stamp < prior['last_source_asat']:
+    if eligible is None:
         return None
-    if prior['approved_keys'] is None:
-        # A workbook can be changing during publication. Only the originally
-        # selected report may supply this reason's initial set on a retry.
-        if preview or stamp != prior['approved_source_asat']:
-            return None
+    prior = (conn.execute('SELECT last_source_asat,active_keys FROM closeout_approvals WHERE schedule=? AND reason=?',
+                          (MMG_SCHEDULE, reason)).fetchone() if conn is not None else None)
+    if prior and stamp < prior['last_source_asat']:
+        return None
+    if not preview:
         keys = json.dumps(sorted(eligible))
-        conn.execute('UPDATE closeout_approvals SET approved_keys=?,active_keys=? WHERE schedule=? AND reason=?',
-                     (keys, keys, MMG_SCHEDULE, reason))
-        return stamp, len(eligible), eligible
-    active = set(json.loads(prior['active_keys']))
-    keep = active & eligible
-    if not preview and (stamp != prior['last_source_asat'] or keep != active):
-        conn.execute('''UPDATE closeout_approvals SET last_source_asat=?, active_keys=?
-                        WHERE schedule=? AND reason=?''',
-                     (stamp, json.dumps(sorted(keep)), MMG_SCHEDULE, reason))
-    return prior['approved_source_asat'], len(json.loads(prior['approved_keys'])), keep
+        if prior is None:
+            conn.execute('INSERT INTO closeout_approvals VALUES (?, ?, ?, ?, ?, ?, ?)',
+                         (MMG_SCHEDULE, reason, APPROVED_ON, stamp, keys, stamp, keys))
+        elif (stamp, keys) != (prior['last_source_asat'], prior['active_keys']):
+            # Keep the first approval for audit. Eligibility follows the current
+            # verified workbook, including newly eligible and requalifying items.
+            conn.execute('UPDATE closeout_approvals SET last_source_asat=?, active_keys=? WHERE schedule=? AND reason=?',
+                         (stamp, keys, MMG_SCHEDULE, reason))
+    return stamp, len(eligible), eligible
 
 
 def eligible_sources(rows, stamps, job):
-    """Match each report source against the exact original export before allowing the closeout exception."""
+    """Match each published inventory to its own verified stock export."""
     sources = {}
     for reason, (kind, sheet, _, _) in SOURCES.items():
         path = job / 'kit' / 'Data_SiteIQ' / (sheet + '.xlsx')
@@ -107,8 +97,7 @@ def eligible_sources(rows, stamps, job):
         # The raw export above retains the exact SiteIQ status.
         eligible = {row['key'].strip().casefold(): row['key'] for row in rows
                     if row['kind'] == kind and row['key'].strip().casefold() in keys and
-                    (type(row.get('expected')) is int and row['expected'] == 0 if reason == 'zero_available'
-                     else (row.get('status') or '').casefold() in {'available for hire', 'failed baseplan'})}
+                    (reason != 'zero_available' or (type(row.get('expected')) is int and row['expected'] == 0))}
         sources[reason] = stamp, eligible
     return sources
 

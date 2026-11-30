@@ -3,7 +3,7 @@ import datetime as dt
 import json
 import sqlite3
 import uuid
-from contextlib import closing
+from contextlib import closing, contextmanager
 from functools import lru_cache
 from pathlib import Path
 
@@ -132,6 +132,23 @@ def connect(data_dir):
     return conn
 
 
+@contextmanager
+def _approval_ledger(root, preview):
+    if not preview:
+        with closing(connect(root)) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            yield conn
+        return
+    path = root / "stocktake.sqlite3"
+    if not path.is_file():
+        yield None
+        return
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        has_approvals = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='closeout_approvals'").fetchone()
+        yield conn if has_approvals else None
+
+
 def _completions(data_dir, job_dir, report_path=None):
     from publication_lock import published_files
 
@@ -147,10 +164,9 @@ def _completions(data_dir, job_dir, report_path=None):
         sources = stocktake_completions.eligible_sources(stocktake["rows"], stamps, Path(job_dir or root / "job"))
         if not sources:
             return [], {}, stocktake
-        with closing(connect(root)) as conn, conn:
-            if report_path is None:
-                conn.execute("BEGIN IMMEDIATE")
-            rows, captured = stocktake_completions.reconcile(conn, sources, preview=report_path is not None)
+        preview = report_path is not None
+        with _approval_ledger(root, preview) as conn:
+            rows, captured = stocktake_completions.reconcile(conn, sources, preview)
     return rows, captured, stocktake
 
 

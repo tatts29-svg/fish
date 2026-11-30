@@ -183,7 +183,7 @@ def _upgrade_stocktake_chart(page):
 
 def _upgrade_stocktake_closeout(page):
     """Refresh the register views in saved reports while preserving their submitted inventory."""
-    if b'setApprovals(data.approved_completions)' in page:
+    if b"new Option('Completed from stock records','approved')" in page:
         return page
     begin, end = b'function stocktakeShiftReview(', b'\nif(!D.stocktake)'
     start = page.rfind(begin)

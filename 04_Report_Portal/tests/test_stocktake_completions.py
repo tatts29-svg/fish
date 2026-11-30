@@ -21,11 +21,11 @@ class StocktakeCompletionTests(unittest.TestCase):
         self.workbooks.mkdir(parents=True)
         self.stamp = dt.datetime(2026, 11, 30, 7, 15)
         self.sales = [('zero', 0, ''), ('movement only', 0, 'Company'), ('zero', 4, 'Company'),
-                      ('positive', 5, ''), ('missing', None, ''), ('conflict', 0, ''), ('conflict', 5, '')]
+                      ('positive', 5, ''), ('negative', -1, ''), ('missing', None, ''), ('conflict', 0, ''), ('conflict', 5, '')]
         self.tools = [('failed', 'failed BASEPLAN'), ('mixed', 'Failed Baseplan'), ('mixed', 'On Hire'),
                       ('okay', 'Available for Hire'), ('other', 'Failed inspection')]
         self.data = [{'kind': 'cons', 'key': name, 'name': name, 'expected': qty, 'checks': []}
-                     for name, qty in [('zero', 0), ('movement only', 0), ('positive', 5), ('missing', 0), ('conflict', 0)]]
+                     for name, qty in [('zero', 0), ('movement only', 0), ('positive', 5), ('negative', -1), ('missing', 0), ('conflict', 0)]]
         self.data.extend({'kind': 'tool', 'key': name, 'name': name, 'expected': 1, 'status': 'Available for Hire'}
                          for name in ('failed', 'okay', 'mixed', 'other'))
 
@@ -60,7 +60,7 @@ class StocktakeCompletionTests(unittest.TestCase):
     def selected(self, path=None):
         return {row['item_id'] for row in store.approved_completions(self.root, report_path=path)}
 
-    def test_pin_verified_current_items_and_keep_physical_variance(self):
+    def test_verify_current_items_and_keep_physical_variance(self):
         self.data[0]['checks'] = [{'round': 1, 'quantity': 2, 'sighted': '2026-11-30T07:13'}]
         self.publish()
         self.assertEqual(self.selected(), {'zero', 'failed'})
@@ -72,7 +72,7 @@ class StocktakeCompletionTests(unittest.TestCase):
         self.assertEqual(figures['failed_baseplan']['approved_new'], 1)
         self.assertEqual(self.selected(), {'zero', 'failed'})
 
-    def test_staged_changes_only_retire_after_publication(self):
+    def test_newly_eligible_and_requalifying_lines_follow_each_verified_publication(self):
         self.publish()
         self.assertEqual(self.selected(), {'zero', 'failed'})
         self.data[0]['expected'] = 4
@@ -80,22 +80,46 @@ class StocktakeCompletionTests(unittest.TestCase):
         self.tools[0] = ('failed', 'Available for Hire')
         self.tools.append(('new tool', 'Failed Baseplan'))
         self.data.append({'kind': 'tool', 'key': 'new tool', 'status': 'Failed Baseplan'})
+        self.sales.append(('new sku', '0', ''))
+        self.data.append({'kind': 'cons', 'key': 'new sku', 'expected': 0})
         staged = self.root / 'staged-report.html'
         self.publish(1, staged)
-        self.assertEqual(self.selected(staged), set())
+        self.assertEqual(self.selected(staged), {'new sku', 'new tool'})
         self.workbook('SALES_STOCK', self.stamp, [('zero', 0, '')])
         self.workbook('RENTAL_STOCK', self.stamp, [('failed', 'Failed Baseplan')])
         self.assertEqual(self.selected(), {'zero', 'failed'})
         self.publish(1)
-        self.assertEqual(self.selected(), set())
+        self.assertEqual(self.selected(), {'new sku', 'new tool'})
         self.data[0]['expected'] = 0
         self.sales[0] = ('zero', 0, '')
         self.tools[0] = ('failed', 'Failed Baseplan')
         self.publish(2)
+        self.assertEqual(self.selected(), {'zero', 'failed', 'new sku', 'new tool'})
+        self.assertEqual(store.completion_summary(self.root)['zero_available']['eligible'], 2)
+        self.publish(1)
         self.assertEqual(self.selected(), set())
-        self.assertEqual(store.completion_summary(self.root)['zero_available']['captured'], 1)
 
-    def test_unverifiable_source_waits_for_original_pull_only(self):
+    def test_preview_evaluates_first_publication_without_creating_ledger(self):
+        draft = self.root / 'staged-report.html'
+        self.publish(path=draft)
+        self.assertEqual(self.selected(draft), {'zero', 'failed'})
+        self.assertFalse((self.root / 'stocktake.sqlite3').exists())
+
+    def test_dashboard_upgrade_reopens_an_existing_frozen_approval_list(self):
+        self.publish()
+        stamp = self.stamp.isoformat(timespec='minutes')
+        conn = store.connect(self.root)
+        try:
+            with conn:
+                for reason in ('zero_available', 'failed_baseplan'):
+                    conn.execute('INSERT INTO closeout_approvals VALUES (?,?,?,?,?,?,?)',
+                                 (store.MMG_SCHEDULE, reason, '2026-11-30', stamp, '[]', stamp, '[]'))
+        finally:
+            conn.close()
+        self.assertEqual(self.selected(), {'zero', 'failed'})
+        self.assertEqual(store.all_entries(self.root), [])
+
+    def test_unverifiable_source_waits_for_current_matching_workbook(self):
         self.publish()
         self.workbook('RENTAL_STOCK', self.stamp, self.tools, schedule='Other shutdown')
         self.assertEqual(self.selected(), {'zero'})
@@ -103,15 +127,13 @@ class StocktakeCompletionTests(unittest.TestCase):
         self.assertEqual(self.selected(), {'zero', 'failed'})
         self.workbook('RENTAL_STOCK', self.stamp + dt.timedelta(minutes=1), self.tools)
         self.assertEqual(self.selected(), {'zero'})
+        self.publish(1)
+        self.assertEqual(self.selected(), {'zero', 'failed'})
 
-    def test_first_future_or_wrong_schedule_cannot_receive_approval(self):
+    def test_later_pull_of_same_shutdown_can_qualify_new_lines_after_approval_day(self):
         self.publish()
         (self.workbooks / 'RENTAL_STOCK.xlsx').unlink()
         self.assertEqual(self.selected(), {'zero'})
-        self.publish(1)
-        self.assertEqual(self.selected(), {'zero'})
-        with tempfile.TemporaryDirectory() as new_root:
-            self.root = Path(new_root)
-            self.stamp = dt.datetime(2026, 12, 1, 7, 15)
-            self.publish()
-            self.assertEqual(store.approved_completions(self.root, job_dir=self.workbooks.parents[1]), [])
+        self.stamp = dt.datetime(2026, 12, 1, 7, 15)
+        self.publish()
+        self.assertEqual(self.selected(), {'zero', 'failed'})

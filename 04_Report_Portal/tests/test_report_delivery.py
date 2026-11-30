@@ -150,6 +150,16 @@ class ReportDelivery(unittest.TestCase):
         original = report_delivery.ReportCache().load(self.path)
         self.assertIn(b'<h3>Tested by Coates</h3>', original.html)
 
+    def test_saved_mmg_register_uses_current_closeout_labels(self):
+        source = (b'<script>const D={"stocktake":{"rows":[{"expected":0}]}};'
+                  b'function stocktakeShiftReview(){}\n'
+                  b'function initStocktake(){setApprovals(data.approved_completions)}\n'
+                  b'if(!D.stocktake){};</script>')
+        updated = report_delivery._upgrade_stocktake_closeout(source)
+        self.assertIn(b'const D={"stocktake":{"rows":[{"expected":0}]}};', updated)
+        self.assertIn(b"new Option('Completed from stock records','approved')", updated)
+        self.assertEqual(report_delivery._upgrade_stocktake_closeout(updated), updated)
+
     def test_mmg_existing_and_rebuilt_reports_share_authenticated_brand_and_search_header(self):
         job = self.root / "job"
         (job/"kit").mkdir(parents=True)
