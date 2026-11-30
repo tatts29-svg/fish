@@ -5,37 +5,29 @@ from html import escape
 from pathlib import Path
 
 
+@lru_cache(maxsize=1)
 def wordmark():
-    # Same mark and lettering as app/hq.py's shared header in MyGear HQ.
-    return (
-        '<span class="mk"><svg viewBox="0 0 32 32" width="32" height="32" '
-        'aria-hidden="true" shape-rendering="geometricPrecision">'
-        '<defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1">'
-        '<stop offset="0" stop-color="#FF7A3D"/><stop offset="1" stop-color="#E2531A"/>'
-        '</linearGradient></defs><rect width="32" height="32" rx="7" fill="url(#mg)"/>'
-        '<path d="M8 23V9h4l4 7 4-7h4v14h-4v-7l-4 6-4-6v7z" fill="#fff"/></svg></span>'
-        '<span class="wm">My<span>Gear</span> <i>HQ</i></span>'
-    )
+    return Path(__file__).with_name("mygear-hq-wordmark.svg").read_text(encoding="utf-8").strip()
 
-# Kept inline on the two unauthenticated entry screens. They can show both marks
-# without downloading the authenticated report styles, fonts or media.
-LOCKUP_CSS = """
-.brand-lockup{display:inline-flex;align-items:center;gap:12px;vertical-align:middle}
-.brand-lockup .logo{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;
-color:#f5f6f8;font:700 19px/1.1 system-ui,sans-serif;letter-spacing:normal;text-transform:none}
-.brand-lockup .mk svg{width:32px;height:32px;display:block;border-radius:8px;
-box-shadow:0 0 0 1px rgba(255,255,255,.1),0 0 9px rgba(242,98,34,.19)}
-.brand-lockup .wm span{color:#ff7a3d}.brand-lockup .wm i{font-size:14px;
-font-style:normal;font-weight:600;color:#aab4c0}.brand-divider{height:28px;width:1px;
-background:#414951}.brand-client{display:inline-flex;align-items:center;color:#f5f6f8;
-font:700 17px/1 system-ui,sans-serif}.brand-client img{display:block;width:auto;height:34px}
-@media screen and (prefers-reduced-motion:no-preference){
-  .brand-lockup .mk{position:relative;isolation:isolate;overflow:hidden;border-radius:7px}
-  .brand-lockup .mk::after{content:"";position:absolute;inset:0;border-radius:7px;pointer-events:none;
-    background:linear-gradient(110deg,transparent 25%,#ffeed62e 50%,transparent 75%);
-    animation:hqMarkLight .6s ease-out both}
-  @keyframes hqMarkLight{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+
+WORDMARK_CSS = """
+.brand-lockup .logo>svg{display:block;width:8.5rem;max-width:100%;height:auto}
+@media(max-width:620px){.brand-lockup .logo>svg{width:6.8rem}}
+@media print{
+ .brand-lockup .logo path[fill="#FAFAF9"]{fill:#202832}
+ .brand-lockup .logo path[fill="#F87032"]{fill:#AC451D}
+ .brand-lockup .logo path[fill="#B1BCCB"]{fill:#536172}
 }
+@media(forced-colors:active){.brand-lockup .logo path{fill:CanvasText}}
+"""
+
+# Inline branding also works on public entrances before a report session exists.
+LOCKUP_CSS = WORDMARK_CSS + """
+.brand-lockup{display:inline-flex;align-items:center;gap:12px;vertical-align:middle}
+.brand-lockup .logo{display:inline-flex;align-items:center;flex:none}
+.brand-divider{height:28px;width:1px;background:#414951}
+.brand-client{display:inline-flex;align-items:center;color:#f5f6f8;
+font:700 17px/1 system-ui,sans-serif}.brand-client img{display:block;width:auto;height:34px}
 """
 
 
@@ -74,8 +66,7 @@ PORTAL_MASTHEAD_CSS = LOCKUP_CSS + """
 font:600 .79rem/1.2 system-ui,sans-serif;white-space:nowrap}
 .portal-site b{color:#ff975e;letter-spacing:.1em;font-size:.68rem}
 @media(max-width:620px){.portal-masthead{gap:.55rem}.portal-masthead .brand-lockup{gap:7px}
-.portal-masthead .logo{gap:6px;font-size:16px}.portal-masthead .wm i{font-size:12px}
-.portal-masthead .mk svg{width:26px;height:26px}.portal-masthead .brand-client img{height:27px}}
+.portal-masthead .brand-client img{height:27px}}
 """
 
 # Used by the staff, install and poster entrances, including before a session exists.

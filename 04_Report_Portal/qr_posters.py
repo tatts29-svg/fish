@@ -11,7 +11,7 @@ import qrcode
 from reportlab.graphics import renderPDF
 from reportlab.graphics.shapes import Drawing
 from reportlab.graphics.svgpath import SvgPath
-from reportlab.lib.colors import HexColor, white
+from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
@@ -46,29 +46,23 @@ def _register_inter(fonts):
     return "PosterInter-Regular", "PosterInter-Bold"
 
 
-def _hq_lockup(pdf, x, y, bold):
-    """Draw the digital HQ mark as vector paths at print resolution."""
-    size = 30
-    symbol = ElementTree.fromstring("<root>" + wordmark() + "</root>").find(".//svg")
-    path = symbol.find("path")
-    art = Drawing(32, 32)
-    art.add(SvgPath(path.attrib["d"], fillColor=white, strokeColor=None))
-    colours = [HexColor(stop.attrib["stop-color"]) for stop in symbol.findall(".//stop")]
+def _hq_lockup(pdf, x, y):
+    """Draw the same approved outlines used in the portal header."""
+    svg = ElementTree.fromstring(wordmark())
+    left, top, width, height = map(float, svg.attrib["viewBox"].split())
+    print_width = 124
+    scale = print_width / width
     pdf.saveState()
-    tile = pdf.beginPath()
-    tile.roundRect(x, y, size, size, 6.5)
-    pdf.clipPath(tile, stroke=0)
-    pdf.linearGradient(x, y+size, x+size, y, colours)
-    pdf.translate(x, y+size)
-    pdf.scale(size/32, -size/32)
-    renderPDF.draw(art, pdf, 0, 0)
+    pdf.translate(x, y + (30 + height*scale)/2)
+    pdf.scale(scale, -scale)
+    pdf.translate(-left, -top)
+    for path in svg.findall("{*}path"):
+        dx, dy = map(float, path.attrib["transform"].removeprefix("translate(").removesuffix(")").split())
+        art = Drawing(width, height)
+        art.add(SvgPath(path.attrib["d"], fillColor=HexColor(path.attrib["fill"]), strokeColor=None))
+        renderPDF.draw(art, pdf, dx, dy)
     pdf.restoreState()
-
-    pen = x + size + 7
-    for text, colour, points in (("My", "#F5F6F8", 19), ("Gear", "#FF7A3D", 19), (" HQ", "#BBC3CE", 13)):
-        _text(pdf, pen, y+7, text, bold, points, colour)
-        pen += pdfmetrics.stringWidth(text, bold, points)
-    return pen
+    return x + print_width
 
 
 def _qr(pdf, url, left, bottom, size):
@@ -153,7 +147,7 @@ def build_poster(kind: str, scoped_url: str) -> bytes:
     # The same adjacent MyGear HQ and MMG marks used on both QR entry screens.
     pdf.setFillColor(HexColor("#141922"))
     pdf.rect(inside, HEIGHT-87, inside_width, 64, stroke=0, fill=1)
-    lockup_end = _hq_lockup(pdf, left, HEIGHT-69, bold)
+    lockup_end = _hq_lockup(pdf, left, HEIGHT-69)
     divider = lockup_end+13
     pdf.setStrokeColor(HexColor("#596470"))
     pdf.setLineWidth(.8)
