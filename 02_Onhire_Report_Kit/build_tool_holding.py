@@ -146,7 +146,7 @@ def build(out, rental, shuts, parts, buffer=0.2):
         ws["A1"].font = F(size=14, bold=True, color="FFFFFF")
         ws["A2"] = sub
         ws["A2"].font = F(size=9, bold=True, color="FFFFFF")
-        ws["A3"] = "Designed by Andrew Fisher   ·   On site: SiteIQ pull {}   ·   Shuts (TRANSACTIONS windows): {}".format(asat, src)
+        ws["A3"] = "Created by Andrew Fisher   ·   On site: SiteIQ pull {}   ·   Shuts (TRANSACTIONS windows): {}".format(asat, src)
         ws["A3"].font = F(size=8, italic=True, color="5A6270")
         ws.row_dimensions[1].height = 26
 
@@ -245,7 +245,7 @@ def build(out, rental, shuts, parts, buffer=0.2):
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
     ws.print_title_rows = "5:5"
-    ws.oddFooter.center.text = "Designed by Andrew Fisher   ·   Page &P of &N"
+    ws.oddFooter.center.text = "Created by Andrew Fisher   ·   Page &P of &N"
     wb.properties.creator = "Andrew Fisher"
     wb.properties.keywords = DESIGN_ID
     wb.save(out)

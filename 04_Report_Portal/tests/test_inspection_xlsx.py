@@ -6,6 +6,7 @@ from zipfile import ZipFile
 from openpyxl import load_workbook
 from PIL import Image
 from inspection_xlsx import build
+from portal_design import DESIGN_ID
 
 
 class InspectionWorkbook(unittest.TestCase):
@@ -25,6 +26,11 @@ class InspectionWorkbook(unittest.TestCase):
 
     def load(self):
         book = load_workbook(BytesIO(build(self.reg)))
+        self.assertEqual(book.properties.creator, "Andrew Fisher")
+        self.assertEqual(book.properties.keywords, DESIGN_ID)
+        for sheet in book:
+            self.assertIn("Created by Andrew Fisher", sheet["A2"].value)
+            self.assertEqual(sheet.oddFooter.center.text, "Created by Andrew Fisher")
         self.addCleanup(book.close)
         return book
 

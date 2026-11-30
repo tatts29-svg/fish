@@ -2,6 +2,9 @@
 from html import escape
 
 
+from portal_design import DESIGN_CREDIT, DESIGN_META
+
+
 def _milestones(notes):
     items = []
     for note in notes:
@@ -45,7 +48,7 @@ def page(role, roster, notes=(), *, mmg_logo=None, register_updated=None):
       </details>""" if role == "manager" else ""
     return ("""<!doctype html>
 <html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>QR reports and posters · MMG Dugald River</title>
+<meta name="robots" content="noindex,nofollow">""" + DESIGN_META + """<title>QR reports and posters · MMG Dugald River</title>
 <style>
 *{box-sizing:border-box}html{color-scheme:dark;font:100%/1.5 system-ui,sans-serif;background:#101621;color:#f1f4f7}body{margin:0}
 header{border-bottom:2px solid #ff792c;background:#17202c}header div,main{max-width:62rem;margin:auto;padding:1rem clamp(1.1rem,4vw,2.5rem)}
@@ -61,7 +64,7 @@ summary{cursor:pointer}details{margin-top:.75rem}#result:empty{display:none}#res
 <div class="posters"><article><h2>Company on-hire report</h2><p>Scan the poster, choose a company and see its equipment and work history.</p><a class="button" href="/upload/report-qr/company.pdf">Download company poster</a></article>
 <article class="personal"><h2>Personal on-hire report</h2><p>Workers scan the poster and enter their own barcode to see their gear and tool-store history.</p><a class="button" href="/upload/report-qr/personal.pdf">Download personal poster</a></article></div>
 <section><h2>Worker barcode access</h2><p class="roster-state" id="roster-state">""" + escape(status) + """</p>""" + register_link + manager_form + """</section>""" + (_milestones(notes) if role == "manager" else "") + """
-<p class="footer"><a href="/upload">Return to Update data</a></p></main>
+<p class="footer"><a href="/upload">Return to Update data</a></p><p class="footer">""" + DESIGN_CREDIT + """</p></main>
 <script>
 const milestones=document.getElementById('milestones');
 if(milestones)milestones.addEventListener('click',async event=>{

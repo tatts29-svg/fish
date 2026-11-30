@@ -18,7 +18,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from portal_design import DESIGN_META
+from portal_design import DESIGN_CREDIT, DESIGN_META
 from mobile_brand import ICON_LINKS
 from report_delivery import accepts_gzip, encode_report_json, publication_revision
 from publication_lock import published_files
@@ -74,7 +74,7 @@ def invitation(scope, job_dir):
 {ICON_LINKS}
 <style>{PORTAL_MASTHEAD_CSS}{ACCESS_SURFACE_CSS}{_ENTRY_STYLE}</style></head><body><header><div class="bar">{portal_masthead(public_mmg_logo(job_dir))}</div></header><main class="entry hq-surface" aria-busy="true"><h1>{title}</h1>
 <p id="status" role="status">Opening your report…</p>
-<noscript>Enable JavaScript and scan the printed QR code again.</noscript></main>
+<noscript>Enable JavaScript and scan the printed QR code again.</noscript><p class="muted">{DESIGN_CREDIT}</p></main>
 <script src="enter.js"></script></body></html>""".encode("utf-8")
 
 

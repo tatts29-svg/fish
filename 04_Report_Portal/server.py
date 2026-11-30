@@ -173,7 +173,7 @@ __LOGIN_HEADER__
 <button type="submit">Sign in</button>
 <p class="note">Trouble signing in? Ask your Coates tool store team.__INSTALL_LINK__</p></div>
 </form>
-<div class="foot">Designed by Andrew Fisher<small style="display:block;font-size:11.5px;line-height:1.5;margin-top:8px;color:#6B7583">Portal design © 2026 Andrew Fisher. All rights reserved.</small></div>
+<div class="foot">Created by Andrew Fisher<small style="display:block;font-size:11.5px;line-height:1.5;margin-top:8px;color:#6B7583">Portal design © 2026 Andrew Fisher. All rights reserved.</small></div>
 </div></body></html>"""
 
 

@@ -385,11 +385,11 @@ class ReportCache:
                         version += (receipt and receipt["name"], receipt and receipt["finished"])
                     if version != self.version:
                         source.seek(0)
-                        html = source.read()
+                        html = upgrade_saved_dashboard(source.read())
                         if mmg_job is not None:
                             # Management-only fields stay inside the private version on disk.
                             html = upload_receipt.STAMP.sub(b"", html, count=1)
-                            html = _upgrade_handback_view(upgrade_saved_dashboard(html))
+                            html = _upgrade_handback_view(html)
                             html = _upgrade_stocktake_closeout(_upgrade_stocktake_chart(html))
                             html = _upgrade_people_ratings(html)
                             html = _upgrade_onhire_print_actions(html)

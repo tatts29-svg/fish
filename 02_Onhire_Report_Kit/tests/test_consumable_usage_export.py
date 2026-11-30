@@ -74,7 +74,9 @@ class ConsumableExportTests(unittest.TestCase):
             w = load_workbook(root / "consumables-usage.xlsx")
             self.addCleanup(w.close)
             self.assertEqual(w.properties.keywords, DESIGN_ID)
-            self.assertEqual(w.active.oddFooter.center.text, "Designed by Andrew Fisher")
+            self.assertEqual(w.properties.creator, "Andrew Fisher")
+            self.assertIn("Created by Andrew Fisher", w.active["A2"].value)
+            self.assertEqual(w.active.oddFooter.center.text, "Created by Andrew Fisher")
             self.assertEqual(w.active["A8"].data_type, "s")
             self.assertEqual(
                 list(w.active.values)[7],
@@ -98,8 +100,9 @@ class ConsumableExportTests(unittest.TestCase):
             self.assertEqual(w["Historical issues"]["F5"].font.color.rgb[-6:], PRINT_INKS["issued"][1:])
             self.assertEqual(w["Additional observations"]["H5"].font.color.rgb[-6:], PRINT_INKS["issued"][1:])
             pdf = (root / "consumables-usage.pdf").read_bytes()
+            self.assertIn(b"/Author (Andrew Fisher)", pdf)
             self.assertIn(b"/Keywords (" + DESIGN_ID.encode("ascii") + b")", pdf)
-            self.assertIn(b"Designed by Andrew Fisher", pdf)
+            self.assertIn(b"Created by Andrew Fisher", pdf)
             # Match the PDF fill and text within the same emitted paragraph.
             self.assertIn(b"Net usage", pdf)
             self.assertNotIn(b"Credited /", pdf)

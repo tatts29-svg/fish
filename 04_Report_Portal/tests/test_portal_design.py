@@ -11,6 +11,7 @@ from test_qr_report_pdf import projection
 from test_swms import PortalHTTPCase
 from portal_design import DESIGN_CREDIT, DESIGN_ID, DESIGNER, save_browser_pdf, upgrade_saved_dashboard
 import qr_access
+import qr_admin
 from qr_posters import build_poster
 from qr_report_pdf import render_pdf
 from qr_views import page
@@ -60,27 +61,38 @@ class ReportDesign(unittest.TestCase):
             link = pdf.pages[0].get("/Annots")[0].get_object()
             self.assertEqual(link["/A"]["/URI"], "https://example.test/official-source")
 
+    def test_saved_report_authorship_is_restored_once_without_changing_source_evidence(self):
+        header = b"<head><meta content='Operator' name='author'><meta name='author' content='Other'></head>"
+        body = b'<body><p>Prepared by Example Supervisor</p><p>SiteIQ rental stock</p></body>'
+        actual = upgrade_saved_dashboard(header + body)
+        self.assertEqual(actual.count(b'<meta name="author" content="Andrew Fisher">'), 1)
+        self.assertNotIn(b"Operator", actual)
+        self.assertTrue(actual.endswith(body))
+        self.assertEqual(upgrade_saved_dashboard(actual), actual)
+
     def test_older_report_credit_migration_preserves_original_record_text(self):
-        old = b"Author: Andrew Fisher | " + b"POWERED BY " + b"SITEIQ"
-        literal = b'{"raw":"<footer><div><b>' + old + b'"}'
-        for snapshot in (b'<script type="text/plain" id="report-snapshot">const D='+literal+b'</script>',
-                         b'<script>const D='+literal+b', LOGO="", CLIENT="MMG";</script>'):
-            doc = b'<html><head></head><body><span class="au">'+old+b'</span>'+snapshot+b'<footer><div><b>'+old+b'</b></div></footer></body></html>'
-            upgraded = upgrade_saved_dashboard(doc)
-            self.assertIn(literal, upgraded)
-            self.assertEqual(upgraded.count(old), 1)
-            self.assertEqual(upgraded.count(DESIGN_CREDIT.encode()), 2)
-            self.assertEqual(upgraded.count(DESIGN_ID.encode()), 1)
-            self.assertEqual(upgrade_saved_dashboard(upgraded), upgraded)
+        for old in (b"Designed by Andrew Fisher", b"Author: Andrew Fisher | " + b"POWERED BY " + b"SITEIQ"):
+            literal = b'{"raw":"<footer><div><b>' + old + b'"}'
+            for snapshot in (b'<script type="text/plain" id="report-snapshot">const D='+literal+b'</script>',
+                             b'<script>const D='+literal+b', LOGO="", CLIENT="MMG";</script>'):
+                doc = b'<html><head></head><body><span class="au">'+old+b'</span>'+snapshot+b'<footer><div><b>'+old+b'</b></div></footer></body></html>'
+                upgraded = upgrade_saved_dashboard(doc)
+                self.assertIn(literal, upgraded)
+                self.assertEqual(upgraded.count(old), 1)
+                self.assertEqual(upgraded.count(DESIGN_CREDIT.encode()), 2)
+                self.assertEqual(upgraded.count(DESIGN_ID.encode()), 1)
+                self.assertEqual(upgrade_saved_dashboard(upgraded), upgraded)
 
 
 class PortalDesignSurfaces(PortalHTTPCase):
     def test_portal_and_scoped_html_credit_the_template(self):
         login = self.request("GET", "/login")[2]
-        views = [login]
+        views = [login, qr_admin.page("manager", {"workers": [], "companies": []})]
         for scope in ("personal", "company"):
             views.extend([qr_access.invitation(scope,self.root/"job"), page(scope).encode(),page(scope,story_preview=True).encode()])
         for html in views:
+            self.assertIn(b"Created by Andrew Fisher", html)
+            self.assertIn(b'<meta name="author" content="Andrew Fisher">', html)
             self.assertIn(b'<meta name="designer" content="Andrew Fisher">', html)
             self.assertEqual(html.count(DESIGN_ID.encode()), 1)
             self.assertNotIn(b"powered by siteiq", html.lower())

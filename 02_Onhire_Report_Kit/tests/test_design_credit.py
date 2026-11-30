@@ -29,7 +29,7 @@ class DesignMeta(HTMLParser):
 
 class DesignCredit(unittest.TestCase):
     def test_customer_outputs_credit_designer_and_preserve_preparer_and_source(self):
-        credit = 'Designed by Andrew Fisher'
+        credit = 'Created by Andrew Fisher'
         preparer = 'Example Report Preparer'
         with temporary_site() as base:
             fixture(base)
@@ -38,15 +38,18 @@ class DesignCredit(unittest.TestCase):
             directory = run(base)
             workbook = load_workbook(next(directory.glob('*.xlsx')))
             try:
-                self.assertEqual(workbook.properties.creator, preparer)
+                self.assertEqual(workbook.properties.creator, "Andrew Fisher")
                 self.assertEqual(workbook.properties.keywords, DESIGN_ID)
                 self.assertIn(credit, str(workbook['Cover']['A1'].value))
                 self.assertEqual(workbook['Cover'].oddFooter.left.text, credit)
             finally:
                 workbook.close()
             pdf = next(directory.glob('*.pdf')).read_bytes()
+            self.assertIn(b'/Author (Andrew Fisher)', pdf)
             self.assertIn(b'/Keywords (' + DESIGN_ID.encode('ascii') + b')', pdf)
             message = BytesParser(policy=policy.default).parsebytes(next(directory.glob('*.eml')).read_bytes())
+            self.assertEqual(message["X-Report-Author"], "Andrew Fisher")
+            self.assertEqual(str(message["X-MyGear-Design-ID"]).strip(), DESIGN_ID)
             for kind in ('plain', 'html'):
                 body = message.get_body(preferencelist=(kind,)).get_content()
                 self.assertIn(credit, body)
