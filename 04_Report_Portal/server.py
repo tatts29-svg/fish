@@ -42,6 +42,14 @@ import time
 import urllib.parse
 import zipfile
 import sqlite3
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# The container launches this script directly. Make the sibling report kit
+# available before importing portal modules that share its asset definitions.
+kit_code = os.environ.get("KIT_CODE") or os.path.join(os.path.dirname(HERE), "02_Onhire_Report_Kit")
+if kit_code not in sys.path:
+    sys.path.append(kit_code)
+
 import inspection_store
 import stocktake_store
 import sds_library
@@ -72,7 +80,6 @@ MMG_EXPORTS = {"consumables-usage.pdf": FILES["onhire.pdf"], "consumables-usage.
 MAGIC = {".html": b"<!doctype html", ".pdf": b"%PDF", ".xlsx": b"PK"}
 MAX_PACK = 120 * 1024 * 1024
 JOB_DIR = os.path.join(DATA_DIR, "job")
-HERE = os.path.dirname(os.path.abspath(__file__))
 _build_lock = threading.Lock()
 _web_report = ReportCache()
 FAIL_LIMIT, FAIL_WINDOW = 10, 600

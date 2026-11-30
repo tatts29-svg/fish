@@ -7,6 +7,7 @@ from the terminal or MMG_INSPECTION_PASSWORD. An interrupted run can be repeated
 import argparse
 import base64
 from collections import defaultdict
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 import getpass
 import http.client
@@ -68,10 +69,17 @@ def iso_date(value):
 
 
 def read_rows(file):
-    book = load_workbook(file, read_only=True, data_only=False)
+    source = open(file, "rb") if isinstance(file, (str, bytes, os.PathLike)) else nullcontext(file)
+    with source as stream:
+        return _read_stream(stream)
+
+
+def _read_stream(stream):
+    book = load_workbook(stream, read_only=True, data_only=False)
     prepared = []
     recorded = set()
     label = "Workbook"
+    rows = None
     try:
         for sheet, category in {**SHEETS, **OPTIONAL_SHEETS}.items():
             label = sheet
@@ -148,6 +156,8 @@ def read_rows(file):
     except ValueError as exc:
         raise ValueError(f"{label}: {exc}") from exc
     finally:
+        if rows is not None:
+            rows.close()
         book.close()
     return prepared
 

@@ -2,8 +2,9 @@ import datetime as dt
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from import_inspection_register import BASELINE, OPTIONAL_SHEETS, SHEETS, plan, read_rows
 
@@ -38,9 +39,12 @@ class InspectionImport(TestCase):
             return read_rows(p)
 
     def test_empty_and_incomplete_workbook(self):
-        self.assertEqual(self.rows([self.baseline]), [])
-        with self.assertRaisesRegex(ValueError, "Electrical row 5"):
-            self.rows([dict(self.baseline, Result="Fail")])
+        with patch("import_inspection_register.load_workbook", wraps=load_workbook) as opened:
+            self.assertEqual(self.rows([self.baseline]), [])
+            self.assertTrue(opened.call_args.args[0].closed)
+            with self.assertRaisesRegex(ValueError, "Electrical row 5"):
+                self.rows([dict(self.baseline, Result="Fail")])
+            self.assertTrue(opened.call_args.args[0].closed)
         with self.assertRaisesRegex(ValueError, "duplicate inspection"):
             self.rows([{**self.baseline, **self.details}]*2)
 
