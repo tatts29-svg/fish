@@ -188,14 +188,14 @@ def _register_fields(asset, equipment):
     subtype = equipment['subtype'] if equipment else recorded_type
     if not equipment and asset.get('scope') == 'Battery pack' and _words(subtype) not in PACK_TYPES:
         subtype = 'Battery pack'
+    if category in ('', 'other') and equipment:
+        category = equipment['category']
     tracking = _tracking_registers(category, name, family, product, variant, subtype)
     equipment_scope = equipment['scope'] if equipment else ''
     supply_recorded = asset.get('scope') == 'Mains' and equipment_scope in (
         '', 'Check both supply connections', 'Confirm supply on unit', 'Cordless family; check unit for alternate input')
     mains = equipment_scope == 'Mains' or supply_recorded
     registers = (['electrical'] if mains else []) + tracking
-    if not registers and category:
-        registers = ['other']
     pack = 'radio_battery' in registers or _words(subtype) in PACK_TYPES
     return {'category': registers[0] if registers else '', 'registers': registers, 'serial_applicable': not pack}
 
@@ -222,18 +222,21 @@ def classify(description, family='', product='', variant=''):
 
 def _supply(name):
     name = _words(name)
-    for prefix, subtype in (('BATTERY NONRCHG', 'Disposable batteries'), ('CABLE TIE', 'Cable management supplies'),
-                            ('CLEANER CONTACT', 'Electrical contact cleaner'), ('ELECTRODE', 'Arc welding electrodes'),
-                            ('LOCKOUT', 'Isolation accessories'), ('PADLOCK SAFETY LOCKOUT', 'Isolation accessories'),
-                            ('TAPE INS ELEC', 'Electrical insulation tape')):
-        if name.startswith(prefix):
-            category = 'battery' if subtype == 'Disposable batteries' else 'other'
-            return dict(_classification(category, subtype, 'Electrical supplies', 'related'),
-                        registers=[category], serial_applicable=False)
+    if name.startswith('BATTERY NONRCHG'):
+        return dict(_classification('battery', 'Disposable batteries', 'Electrical supplies', 'related'),
+                    registers=['battery'], serial_applicable=False)
     group = classify(name)
     if group and (not group['serial_applicable'] or group['category'] in ('height', 'lifting')):
         return dict(group, serial_applicable=False)
     return None
+
+
+def stock_memberships(row):
+    """Recover the register of a quantity-only record from a current or older stock sheet."""
+    if row.get('category') in ('height', 'lifting', 'battery', 'radio_battery'):
+        return register_fields(row)['registers']
+    group = _supply(row.get('description'))
+    return group['registers'] if group else []
 
 
 def project(report):

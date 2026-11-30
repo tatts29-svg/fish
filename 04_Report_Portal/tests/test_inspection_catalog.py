@@ -49,14 +49,18 @@ class InspectionCatalogue(unittest.TestCase):
             ('Radio battery charger USB 5V', ['radio', 'battery']),
             ('Dual power M18 tower light 240V', ['electrical', 'battery']),
             ('Dual power M18 tower light', ['battery']),
-            ('Cable hook - plastic', ['other']),
-            ('Welder electric', ['other']),
-            ('Extension lead 12V', ['other']),
-            ('Vacuum wet dry', ['other']),
         ]
         for name, expected in cases:
             with self.subTest(description=name):
                 self.assertEqual(classify(name)['registers'], expected)
+        for name in ('Cable hook - plastic', 'Welder electric', 'Extension lead 12V', 'Vacuum wet dry'):
+            with self.subTest(description=name):
+                self.assertIsNone(classify(name))
+                self.assertEqual(register_memberships('other', name), [])
+        for name, expected in [('Fall-arrest harness', ['height']), ('Chain block 2T', ['lifting']),
+                               ('Corded grinder 240V', ['electrical']), ('Socket adaptor', [])]:
+            with self.subTest(legacy_other=name):
+                self.assertEqual(register_memberships('other', name), expected)
 
     def test_serial_policy_differentiates_powered_equipment_from_the_pack(self):
         for name, expected in [
@@ -124,7 +128,7 @@ class InspectionCatalogue(unittest.TestCase):
         self.assertEqual(marked, {'rental:zini-a': 'SD0001/004', 'rental:zini-b': '', 'rental:a003': 'A003',
                                   'rental:d004': 'Verniers001'})
         self.assertEqual(next(r['barcode'] for r in result['assets'] if r['id'] == 'rental:a003'), '123')
-        self.assertEqual({r['source_ref']: r['available'] for r in result['stock_lines']}, {'S002': 0, 'T003': None})
+        self.assertEqual({r['source_ref']: r['available'] for r in result['stock_lines']}, {'S002': 0})
         self.assertFalse(any('id' in row or 'physical_ref' in row for row in result['stock_lines']))
         self.assertNotIn('Private test name', json.dumps(result))
         self.assertEqual(result['as_at'], '2026-11-29T07:00')

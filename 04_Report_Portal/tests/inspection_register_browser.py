@@ -59,6 +59,7 @@ def exercise(browser, host, role, width):
             page.get_by_role('tab',name='Registers',exact=True).click()
         pane=page.locator('#v-registers')
         expect(pane).to_be_visible()
+        expect(pane.locator('[data-category="other"]')).to_have_count(0)
         expect(pane.get_by_role('link',name='Download Excel')).to_have_attribute('href','/inspections/register.xlsx')
         search=pane.get_by_role('searchbox')
         search.fill('TEST-RG-301')
@@ -202,6 +203,7 @@ def exercise(browser, host, role, width):
             line=pane.locator('.ir-stock-row').filter(has_text='SLING-SKU')
             expect(line).to_be_visible()
             line.get_by_role('button',name='Add physical item').click()
+            expect(dlg.locator('select[name="category"] option[value="other"]')).to_have_count(0)
             dlg.get_by_label('Individual asset mark').fill('SLING-TAG-007')
             dlg.get_by_role('button',name='Add asset',exact=True).click()
             expect(dlg.get_by_role('status')).to_have_text('Asset added.')
@@ -213,6 +215,9 @@ def exercise(browser, host, role, width):
         page.reload()
         expect(pane).to_be_visible()
         if role=='client':
+            page.goto(host+'/?register=other#registers')
+            expect(pane.locator('[data-ir="title"]')).to_have_text('Electrical test and tag')
+            expect(page).to_have_url(host+'/?register=electrical#registers')
             for key,label in [('radio','Radios'),('radio_battery','Radio batteries'),('battery','Battery gear'),('constructor','Electrical test and tag')]:
                 page.goto(host+'/?register='+key+'#registers')
                 expect(pane.locator('[data-ir="title"]')).to_have_text(label)

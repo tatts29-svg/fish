@@ -28,7 +28,7 @@ class InspectionWorkbook(unittest.TestCase):
 
     def test_round_trip_does_not_duplicate_inspection_or_generate_stock_asset_ids(self):
         book = self.load()
-        self.assertEqual(book.sheetnames[:4], ['Electrical', 'Height safety', 'Lifting', 'Other equipment'])
+        self.assertEqual(book.sheetnames[:6], ['Electrical', 'Height safety', 'Lifting', 'Radios', 'Radio batteries', 'Battery gear'])
         gear = book['Electrical']
         self.assertEqual(gear['A4'].value, 'Equipment description')
         self.assertEqual((gear['A5'].value, gear['A5'].data_type), ('=SUM(1,2)', 's'))
@@ -58,8 +58,23 @@ class InspectionWorkbook(unittest.TestCase):
     def test_availability_notice_on_entry_and_stock_sheets(self):
         self.reg['catalogue_notice'] = 'Showing saved register records.'
         book = self.load()
-        for sheet in ('Electrical', 'Height safety', 'Lifting', 'Other equipment', 'Stock quantities'):
+        for sheet in ('Electrical', 'Height safety', 'Lifting', 'Radios', 'Radio batteries', 'Battery gear', 'Stock quantities'):
             self.assertEqual(book[sheet]['A3'].value, self.reg['catalogue_notice'])
+
+    def test_retired_equipment_is_absent_from_download_and_compliance_counts(self):
+        owner = {"company": "MMG", "month": "2026-11", "colour": "Yellow"}
+        asset = self.reg['assets'][0]
+        asset.update(category='other', registers=['other', 'radio', 'battery'], owner_testing=owner)
+        self.reg['assets'].append(dict(asset, id='rental:009', registers=['other'], description='Cable hook'))
+        self.reg['stock_lines'].append(dict(self.reg['stock_lines'][0], category='other', description='Cable ties'))
+        book = self.load()
+        self.assertNotIn('Other equipment', book.sheetnames)
+        self.assertEqual(book['Radios']['A5'].value, asset['description'])
+        self.assertEqual(book['Battery gear']['A5'].value, asset['description'])
+        self.assertEqual(book['Latest inspections'].max_row, 5)
+        self.assertEqual(book['Latest inspections']['A5'].value, 'Radios')
+        self.assertEqual(book['Stock quantities'].max_row, 5)
+        self.assertEqual(book['Compliance']['B5'].value, 1)
 
     def test_shared_radio_battery_and_mmg_evidence_stay_with_one_asset(self):
         asset = self.reg["assets"][0]

@@ -54,7 +54,13 @@ if (sheetsPane && registerCategories) {
 
 function show(id,quiet=false) {
   if (!siteRegisters) return showReportSection(id,quiet);
-  const url=new URL(location.href), category=url.searchParams.get('register');
+  const url=new URL(location.href);
+  if (url.searchParams.get('register')==='other') {
+    url.searchParams.set('register','electrical');
+    if (!url.hash) { url.hash='registers'; id='registers'; }
+    registerAddress(url,true);
+  }
+  const category=url.searchParams.get('register');
   const legacy=id==='sds', registers=legacy || id==='registers' || (quiet && !url.hash && category==='sds');
   const opening=Boolean(sheetsPane && registers && (legacy || category==='sds'));
   if (registers) {

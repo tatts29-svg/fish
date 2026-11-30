@@ -9,7 +9,7 @@ from pathlib import Path
 import inspection_workbook_evidence
 from stocktake_store import QUEENSLAND
 
-CATEGORIES = {"electrical", "height", "lifting", "radio", "radio_battery", "battery", "other"}
+CATEGORIES = {"electrical", "height", "lifting", "radio", "radio_battery", "battery"}
 RESULTS = {"pass", "fail", "withdrawn"}
 EDIT_ROLES = {"store", "manager"}
 FIELDS = {
@@ -89,7 +89,8 @@ def _input(kind, body):
             raise RegisterError("Check the " + field.replace("_", " ") + " field.")
         values[field] = value.strip()
     if kind == "asset":
-        if values["category"] not in CATEGORIES or not values["description"] or not values["physical_ref"]:
+        # Let older forms reach the retry check and resolve recognised equipment by description.
+        if values["category"] not in CATEGORIES | {"other"} or not values["description"] or not values["physical_ref"]:
             raise RegisterError("Choose a category and enter the equipment description and its individual marking.")
         if values["source_ref"] and _key(values["source_ref"]) == _key(values["physical_ref"]):
             raise RegisterError("Enter the marking unique to this physical item separately from its product reference.")
@@ -147,6 +148,7 @@ def _assets(db, catalogue):
         if asset is None:
             asset = dict(json.loads(stored["snapshot"]), in_inventory=False)
             if stored["enrolled_at"] and catalogue.get("coates_declarations"):
+                asset.update(inspection_catalog.register_fields(asset))
                 if asset["category"] == "electrical" and not asset.get("scope"):
                     classification = inspection_catalog.classify(asset["description"])
                     if classification and classification["category"] == "electrical":
@@ -160,7 +162,8 @@ def _assets(db, catalogue):
     for asset in assets.values():
         asset.setdefault("source", "rental")
         asset["owner"] = inspection_catalog.register_owner(asset.get("owner", ""), asset["description"])
-        if not asset["in_inventory"] or "serial_applicable" not in asset:
+        if (not asset["in_inventory"] or "serial_applicable" not in asset or
+                not asset.get("registers") or "other" in asset["registers"]):
             asset.update(inspection_catalog.register_fields(asset))
         asset.setdefault("workbook_evidence", {})
         asset.setdefault("owner_testing", None)
@@ -196,6 +199,7 @@ def _details(asset, latest, count, today):
 
 
 def view(data_dir, asset_id=None):
+    import inspection_catalog
     with closing(_connect(data_dir)) as db:
         db.execute("BEGIN")
         try:
@@ -208,7 +212,8 @@ def view(data_dir, asset_id=None):
         assets = _assets(db, catalogue)
         today = _now().date()
         if asset_id is not None:
-            if asset_id not in assets:
+            if asset_id not in assets or (not assets[asset_id]["registers"] and not db.execute(
+                    "SELECT 1 FROM inspection_assets WHERE id=?", (asset_id,)).fetchone()):
                 raise RegisterError("This asset could not be found in the inspection register.", 404)
             rows = db.execute("""SELECT * FROM inspection_events WHERE asset_id=? AND kind='inspection'
                                  ORDER BY inspected_on DESC, rowid DESC""", (asset_id,))
@@ -227,10 +232,17 @@ def view(data_dir, asset_id=None):
                    row_number() OVER (PARTITION BY asset_id ORDER BY inspected_on DESC,rowid DESC) AS position
             FROM inspection_events e WHERE kind='inspection'
         ) WHERE position=1""")
-        latest = {r["asset_id"]: (_event(r, assets[r["asset_id"]]), r["n"]) for r in current}
-        result = [_details(asset, *latest.get(asset["id"], (None, 0)), today) for asset in assets.values()]
+        latest = {r["asset_id"]: (_event(r, assets[r["asset_id"]]), r["n"]) for r in current
+                  if assets[r["asset_id"]]["registers"]}
+        result = [_details(asset, *latest.get(asset["id"], (None, 0)), today) for asset in assets.values()
+                  if asset["registers"]]
         result.sort(key=lambda a: (_key(a["category"]), _key(a["description"]), _key(a["physical_ref"]), a["id"]))
-        return {**catalogue, "assets": result}
+        stock = []
+        for row in catalogue.get("stock_lines", ()):
+            groups = inspection_catalog.stock_memberships(row)
+            if groups:
+                stock.append(dict(row, category=groups[0], registers=groups))
+        return {**catalogue, "assets": result, "stock_lines": stock}
 
 
 def _validate_mark(assets, stock, asset_id, mark):
@@ -263,13 +275,15 @@ def submit(data_dir, kind, body):
             raise RegisterError(catalogue["catalogue_notice"], 503)
         assets = _assets(db, catalogue)
         asset_id = "site:" + request_id if kind == "asset" else fields["asset_id"]
-        if kind != "asset" and asset_id not in assets:
+        if kind != "asset" and (asset_id not in assets or not assets[asset_id]["registers"]):
             raise RegisterError("This asset could not be found. Refresh the register.", 404)
         asset = dict(fields, id=asset_id, source="site") if kind == "asset" else assets[asset_id]
         if kind == "asset":
             import inspection_catalog
             asset["owner"] = inspection_catalog.register_owner(asset["owner"], asset["description"])
             asset.update(inspection_catalog.register_fields(asset))
+            if not asset["registers"]:
+                raise RegisterError("Choose equipment covered by a site register. For electrical equipment, include its mains input.")
             if asset["owner"] == "MMG" and _now().date().isoformat().startswith("2026-11"):
                 asset["owner_testing"] = inspection_workbook_evidence.OWNER_TESTING
         if fields.get("serial") and not asset["serial_applicable"]:

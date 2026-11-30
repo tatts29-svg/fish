@@ -92,6 +92,22 @@ class InspectionImport(TestCase):
         with self.assertRaisesRegex(ValueError,"could not uniquely match"):
             plan(rows,self.catalogue,lambda _:[])
 
+    def test_older_other_equipment_sheet_requires_an_existing_scoped_asset(self):
+        headers = (*self.headers, BASELINE)
+        asset = dict(self.catalogue["assets"][0], description=self.baseline["Equipment description"])
+        register = {"assets": [asset]}
+        edited = {**self.baseline, "Serial number": "00-S", BASELINE: ""}
+        for row in (edited, {**edited, **self.details}):
+            rows = self.rows([row], "Other equipment", headers)
+            adds, events = plan(rows, register, lambda _: [])
+            self.assertFalse(adds)
+            self.assertEqual(events[0][1]["asset_id"], asset["id"])
+            with self.assertRaisesRegex(ValueError, "Other equipment row 5: this asset is outside"):
+                plan(rows, {"assets": []}, lambda _: [])
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                plan(rows, {"assets": [dict(asset, description="Different equipment")]}, lambda _: [])
+        self.assertEqual(self.rows([self.baseline], "Other equipment", headers), [])
+
     def test_serial_only_from_related_register_preserves_inspections_and_checks_concurrent_edits(self):
         headers = (*self.headers, BASELINE)
         source = dict(self.baseline, **{'Serial number': '00123', BASELINE: ''})

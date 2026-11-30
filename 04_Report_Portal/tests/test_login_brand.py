@@ -16,6 +16,8 @@ class LoginBrand(PortalHTTPCase):
         self.assertIn(b'action="/login?register=radio_battery"', form)
         _, headers, _ = self.request("POST", url, body="username=client&password=test-password")
         self.assertEqual(headers["Location"], "/?register=radio_battery#registers")
+        _, headers, _ = self.request("GET", "/?register=other")
+        self.assertEqual(headers["Location"], "/login?register=electrical")
         _, headers, _ = self.request("GET", "/?register=unrecognised")
         self.assertEqual(headers["Location"], "/login")
 

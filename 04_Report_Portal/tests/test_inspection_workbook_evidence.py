@@ -9,7 +9,7 @@ import inspection_workbook_evidence as evidence
 
 def workbook():
     return {"assets": {"rental:sample-1": {
-        "category": "electrical", "description": "Portable light", "owner": "Coates",
+        "category": "electrical", "description": "Portable light", "scope": "Mains", "owner": "Coates",
         "source_ref": "SAMPLE-1", "physical_ref": "SAMPLE-1", "barcode": "COA~EXAMPLE",
         "workbook_evidence": {"electrical_test_no": "Example 15", "serial": "0007", "inspection_month": "2026-11"}},
         "rental:sample-2": {"category": "height", "description": "Fall-arrest harness", "owner": "MMG",

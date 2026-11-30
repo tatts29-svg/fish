@@ -11,14 +11,13 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
 
-CATEGORIES = {'electrical': 'Electrical', 'height': 'Height safety', 'lifting': 'Lifting', 'other': 'Other equipment',
+CATEGORIES = {'electrical': 'Electrical', 'height': 'Height safety', 'lifting': 'Lifting',
               'radio': 'Radios', 'radio_battery': 'Radio batteries', 'battery': 'Battery gear'}
 _BASE = ('Equipment description', 'Physical asset ID / engraving', 'Scan barcode', 'Serial number', 'Inspection date',
          'Result', 'Next due', 'Inspector', 'Test tag / certificate no.', 'Location checked', 'Equipment group', 'Owner')
 _EXTRA = {'electrical': ('Supply / equipment scope', 'Test type / readings'),
           'height': ('Date manufactured', 'Date first used', 'Inspection findings'),
           'lifting': ('WLL from stock (t)', 'Length from stock (m)', 'Lifting / inspection details'),
-          'other': ('Register category', 'Inspection findings'),
           'radio': ('Inspection findings',), 'radio_battery': ('Inspection findings',), 'battery': ('Inspection findings',)}
 _SOURCE = ('Manufacturer / model', 'Action / notes', 'Register source / stock status', 'Storage location in export',
            'SiteIQ item number', 'Product / stock code')
@@ -40,7 +39,7 @@ _IDENTIFIERS = {'Scan barcode', 'Physical asset ID / engraving', 'Serial number'
                 'Product / stock code', 'Stock barcode', 'Recorded electrical test ID', 'Electrical test ID', _SERIAL_BASELINE}
 _INPUT = {'Physical asset ID / engraving', 'Serial number', 'Inspection date', 'Result', 'Next due', 'Inspector',
           'Test tag / certificate no.', 'Location checked', 'Date manufactured', 'Date first used', 'Inspection findings',
-          'Lifting / inspection details', 'Register category', 'Test type / readings', 'Manufacturer / model', 'Action / notes'}
+          'Lifting / inspection details', 'Test type / readings', 'Manufacturer / model', 'Action / notes'}
 _FONT = Font(name='Calibri', color='243542', size=11)
 _INPUT_FONT = Font(name='Calibri', color='155775', size=11)
 _INPUT_FILL = PatternFill('solid', fgColor='E9F5FA')
@@ -149,7 +148,12 @@ def _owner_testing(record):
             'Electrical tester': testing.get('inspector') if electrical else None, 'Electrical test ID': testing.get('test_no')}
 
 
-def _compliance_summary(register):
+def _register_groups(record):
+    groups = record.get('registers') or [record['category']]
+    return [group for group in dict.fromkeys(groups) if group in CATEGORIES]
+
+
+def _compliance_summary(declarations, assets):
     rows = {}
 
     def add(group, record, count):
@@ -160,9 +164,10 @@ def _compliance_summary(register):
                 rows[key] = {'Equipment register': group, 'Assets covered': 0, **details}
             rows[key]['Assets covered'] += count
 
-    for category, declaration in register.get('coates_declarations', {}).items():
-        add(CATEGORIES[category], {'coates_declaration': declaration}, 0)
-    for asset in register['assets']:
+    for category, declaration in declarations.items():
+        if category in CATEGORIES:
+            add(CATEGORIES[category], {'coates_declaration': declaration}, 0)
+    for asset in assets:
         declaration = asset.get('coates_declaration') or {}
         group = CATEGORIES[declaration['category']] if declaration else 'All registered equipment'
         add(group, asset, 1)
@@ -181,7 +186,7 @@ def _identity(asset):
     serial = asset.get('serial') if serial_applies else None
     return {'Equipment description': asset['description'], 'Physical asset ID / engraving': asset.get('physical_ref'),
             'Scan barcode': asset.get('barcode'), 'Serial number': serial, 'Equipment group': asset.get('subtype'), 'Owner': asset.get('owner'),
-            'Register category': asset.get('subtype'), 'Supply / equipment scope': asset.get('scope'),
+            'Supply / equipment scope': asset.get('scope'),
             'Register source / stock status': status, 'Storage location in export': asset.get('location'),
             'SiteIQ item number': None if site else asset.get('source_ref'),
             'Product / stock code': asset.get('source_ref') if site else asset.get('product_code'),
@@ -198,20 +203,26 @@ def build(register):
     book.properties.title = 'MMG equipment inspection register'
     book.properties.creator = 'MMG Dugald River tool store'
     entries = {k: [] for k in CATEGORIES}
-    latest, stock = [], []
+    latest, stock, scoped_assets = [], [], []
     for asset in register['assets']:
+        groups = _register_groups(asset)
+        if not groups:
+            continue
+        scoped_assets.append(asset)
         row = _identity(asset)
-        for group in dict.fromkeys(asset.get('registers') or [asset['category']]):
+        for group in groups:
             entries[group].append(row)
         check = asset.get('latest')
         if check:
-            latest.append({**row, 'Category': CATEGORIES[asset['category']], 'Inspection date': check['inspected_on'],
+            latest.append({**row, 'Category': CATEGORIES[groups[0]], 'Inspection date': check['inspected_on'],
                            'Next due': check.get('due_on'), 'Result': check['result'].capitalize(),
                            'Inspector': check.get('inspector'), 'Test tag / certificate no.': check.get('tag'),
                            'Action / notes': check.get('notes')})
     for line in register.get('stock_lines', ()):
-        group = line['category']
-        groups = dict.fromkeys([group, *line.get('registers', ())])
+        groups = _register_groups(line)
+        if not groups:
+            continue
+        group = groups[0]
         stock.append({'Category': ', '.join(CATEGORIES[g] for g in groups), 'Equipment group': line['subtype'],
                       'Equipment description': line['description'], 'Product / stock code': line['source_ref'],
                       'Stock barcode': line.get('barcode'), 'Owner': line.get('owner'), 'Available stock': line.get('available'),
@@ -252,7 +263,7 @@ def build(register):
     _sheet(book, 'Latest inspections', 'Latest recorded inspection per individual asset. Use the category sheets to enter new results.',
            _LATEST, latest)
     _sheet(book, 'Compliance', 'Owner declarations for the November shutdown. Asset counts cover individually identified equipment. See the category sheets for evidence recorded against each item.',
-           _COMPLIANCE, _compliance_summary(register))
+           _COMPLIANCE, _compliance_summary(register.get('coates_declarations', {}), scoped_assets))
     destination = BytesIO()
     try:
         book.save(destination)

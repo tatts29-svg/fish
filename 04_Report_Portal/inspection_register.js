@@ -15,15 +15,14 @@
   }
   const get = key => view.querySelector('[data-ir="' + key + '"]');
   const dialog = get('dialog'), detail = get('detail');
-  const categories = {electrical:'Electrical test and tag', height:'Height safety', lifting:'Lifting and rigging', radio:'Radios', radio_battery:'Radio batteries', battery:'Battery gear', other:'Other equipment'};
+  const categories = {electrical:'Electrical test and tag', height:'Height safety', lifting:'Lifting and rigging', radio:'Radios', radio_battery:'Radio batteries', battery:'Battery gear'};
   const intro = {
     electrical:'Mains-connected tools, leads, chargers and electrical protection equipment.',
     height:'Harnesses, lanyards, rescue equipment and access gear.',
     lifting:'Find lifting gear by its physical tag and check sling stock by working load limit and length.',
     radio:'Radio handsets and accessories. Match the serial number to the marking on the unit.',
     radio_battery:'Individual radio battery packs. Match the asset mark to the engraving or label on the pack.',
-    battery:'Battery equipment and accessories. Use the physical asset mark to locate the correct unit.',
-    other:'Site equipment entered individually in the register.'
+    battery:'Battery equipment and accessories. Use the physical asset mark to locate the correct unit.'
   };
   const states = {overdue:'Overdue', due:'Due today', due_soon:'Due within 30 days', failed:'Failed', withdrawn:'Withdrawn', unrecorded:'No individual result', passed:'Pass recorded'};
   const evidenceLabels={electrical_test_no:'Electrical test ID', inspection_month:'Inspection month', inspector:'Tested or inspected by', inspection_company:'Inspection company', annual_inspected_on:'Annual inspection date', make:'Make or model', serial:'Serial number in workbook'};
@@ -136,7 +135,6 @@
         button.replaceChildren(el('span',label),el('small',null,'ir-nav-count'));
         button.className=''; button.dataset.category=key; button.setAttribute('aria-label',label); group.append(button);
       }
-      button.hidden=key==='other' && category!=='other' && !catalog?.assets.some(a=>a.category===key);
       button.setAttribute('aria-pressed',String(key===category && !view.hasAttribute('data-ir-sds')));
       const count=button.querySelector('.ir-nav-count'); count.textContent=categoryCounts[key]||''; count.hidden=!count.textContent;
     }
@@ -298,7 +296,8 @@
     get('prev').disabled=currentPage===0; get('next').disabled=currentPage+1>=totalPages;
     get('stock').hidden=!stock.length; get('stocktitle').textContent='Stock by product · '+stock.length;
     const stockDate=catalog.sales_as_at?'Sales Stock · '+stamp(catalog.sales_as_at)+'. ':'';
-    get('stocknote').textContent=stockDate+(category==='electrical'?'Electrical supplies are listed by product and available quantity.':'Stock quantities are recorded by product. Add a physical item using the mark on its tag or engraving.');
+    const canAddTaggedStock=catalog.can_edit && stock.some(line=>line.category==='height' || line.category==='lifting');
+    get('stocknote').textContent=stockDate+'Stock quantities are recorded by product.'+(canAddTaggedStock?' Add a physical item using the mark on its tag or engraving.':'');
     if (stock.length && !assets.length) get('stock').open=true;
     get('stocklist').replaceChildren(...stock.map(stockRow));
   }

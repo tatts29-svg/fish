@@ -21,8 +21,9 @@ from zipfile import BadZipFile
 
 from openpyxl import load_workbook
 
-SHEETS = {"Electrical": "electrical", "Height safety": "height", "Lifting": "lifting", "Other equipment": "other"}
-OPTIONAL_SHEETS = {"Radios": "radio", "Radio batteries": "radio_battery", "Battery gear": "battery"}
+SHEETS = {"Electrical": "electrical", "Height safety": "height", "Lifting": "lifting"}
+# Earlier editions may include the retired category or omit one of the tracking sheets.
+OPTIONAL_SHEETS = {"Radios": "radio", "Radio batteries": "radio_battery", "Battery gear": "battery", "Other equipment": "other"}
 MARK = "Physical asset ID / engraving"
 ITEM = "SiteIQ item number"
 PRODUCT = "Product / stock code"
@@ -120,6 +121,8 @@ def _read_stream(stream):
                     if any(len(row[h]) > 300 or "\x00" in row[h] for h in (SERIAL, BASELINE)):
                         raise ValueError("serial number exceeds the register's field limits")
                     asset = {"category": category, "physical_ref": asset_mark(row["Owner"], row[ITEM], row[MARK])}
+                    if category == "other":
+                        asset["description"] = row["Equipment description"]
                     if legacy_radio_sheet:
                         asset["legacy_radio_sheet"] = True
                     if legacy_electrical_sheet:
@@ -194,16 +197,24 @@ def plan(rows, register, history):
         if mark in product_ids:
             raise ValueError(f"{label}: this marking belongs to a stock product")
         matches = numbers[key(item)] if item else (marks[mark] | numbers[mark])
+        if asset["category"] == "other" and not matches:
+            raise ValueError(f"{label}: this asset is outside the current equipment registers. "
+                             "Enter eligible equipment on its named register sheet.")
         if len(matches) > 1 or (item and not matches):
             raise ValueError(f"{label}: could not uniquely match the rental item in this register")
         if matches:
             aid = next(iter(matches))
             register_asset = assets[aid]
             memberships = {register_asset['category'], *register_asset.get('registers', ())}
+            if asset["category"] == "other":
+                if (register_asset["category"] == "other"
+                        or key(asset["description"]) != key(register_asset.get("description") or "")):
+                    raise ValueError(f"{label}: the asset does not match the current equipment register")
+                asset["category"] = register_asset["category"]
             if legacy_radio_sheet and 'radio_battery' in memberships:
                 memberships.add('radio')
             if (item and legacy_electrical and key(legacy_electrical) == key(register_asset.get('description') or '')
-                    and memberships.intersection({'battery', 'radio', 'radio_battery', 'other'})):
+                    and memberships.intersection({'battery', 'radio', 'radio_battery'})):
                 memberships.add('electrical')
             if asset["category"] not in memberships or (mark and (marks[mark] | numbers[mark]) - {aid}):
                 raise ValueError(f"{label}: the marking or category points to a different asset")

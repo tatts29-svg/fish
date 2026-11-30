@@ -18,7 +18,7 @@ def current():
     return {"as_at": "2026-11-28T07:15", "stock_lines": [{"source_ref": "SLING-SKU", "barcode": "SKU099",
             "category": "lifting", "subtype":"Endless sling", "description":"Sling 1t", "available": 2}],
             "assets": [{"id": "rental:native1", "source_ref": "NATIVE1", "physical_ref": "SD0001/002",
-                        "owner": "MMG", "category": "electrical", "description": "Portable light"}]}
+                        "owner": "MMG", "category": "electrical", "scope": "Mains", "description": "Portable light"}]}
 
 
 def inspection(**fields):
@@ -101,7 +101,7 @@ class InspectionStore(unittest.TestCase):
 
     def test_coates_asset_number_remains_primary_even_with_an_older_saved_scan(self):
         asset = dict(id="rental:1225360", source_ref="1225360", physical_ref="1225360",
-                     owner="Coates", barcode="COA~5428210", category="electrical", description="Power lead")
+                     owner="Coates", barcode="COA~5428210", category="electrical", scope="Mains", description="Power lead")
         self.projection["assets"].append(asset)
         for mark in ("COA~5428210", "COA-5428210", "another-number"):
             with self.subTest(mark=mark), self.assertRaisesRegex(store.RegisterError, "1225360"):
@@ -218,6 +218,32 @@ class InspectionStore(unittest.TestCase):
                 saved = store.view(self.root, key)["asset"]
                 self.assertEqual((saved["serial_applicable"], saved["serial"]), (allowed, payload["serial"]))
                 self.assertEqual(saved["physical_ref"], f"REF-{i}")
+
+    def test_legacy_other_is_excluded_from_lists_but_keeps_its_exact_inspection_history(self):
+        key = self.projection["assets"][0]["id"]
+        original = inspection(result="fail", notes="Recorded condition")
+        store.submit(self.root, "inspection", original)
+        with closing(store._connect(self.root)) as db, db:
+            row = self.projection["assets"][0]
+            snapshot = dict(row, description="Cable hook - plastic", category="other",
+                            scope="Unpowered accessory", registers=["other"], serial_applicable=True)
+            db.execute("UPDATE inspection_assets SET snapshot=? WHERE id=?", (json.dumps(snapshot), key))
+        self.projection["assets"].clear()
+        self.projection["stock_lines"].extend([
+            {"description": "TAPE,INS,ELEC,BLK", "source_ref": "T001", "category": "other"},
+            {"description": "CABLE,TIE,300MM", "source_ref": "T002", "category": "electrical"},
+            {"description": "Endless round sling", "source_ref": "S001", "category": "other"}])
+        listed = store.view(self.root)
+        self.assertEqual(listed["assets"], [])
+        self.assertEqual({r["source_ref"]: r["category"] for r in listed["stock_lines"]},
+                         {"SLING-SKU": "lifting", "S001": "lifting"})
+        saved = store.view(self.root, key)
+        self.assertEqual((saved["asset"]["registers"], saved["history"][0]["result"]), ([], "fail"))
+        self.assertEqual(store.submit(self.root, "inspection", original), {"asset_id": key})
+        with self.assertRaises(store.RegisterError):
+            store.submit(self.root, "inspection", inspection())
+        with self.assertRaises(store.RegisterError):
+            store.submit(self.root, "asset", enrollment(category="other", description="Cable hook - plastic"))
 
     def test_status_and_dates(self):
         for field, value in (("inspected_on", "2026-12-01"), ("inspected_on", "20261101"), ("inspector", " "),

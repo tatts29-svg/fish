@@ -337,8 +337,10 @@ def _register_query(path):
     if route not in ("/", "/login") or not query:
         return ""
     category = urllib.parse.parse_qs(query).get("register", [])
-    if len(category) == 1 and category[0] in inspection_store.CATEGORIES | {"sds"} and is_mmg(JOB_DIR):
-        return "?register=" + category[0]
+    if len(category) == 1 and is_mmg(JOB_DIR):
+        selected = "electrical" if category[0] == "other" else category[0]
+        if selected in inspection_store.CATEGORIES | {"sds"}:
+            return "?register=" + selected
     return ""
 
 
