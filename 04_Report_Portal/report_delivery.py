@@ -79,7 +79,27 @@ def _inspection_register_tab(page):
     pane = (module / "inspection_register.html").read_bytes()
     script = (module / "inspection_register.js").read_bytes()
     style = (module / "inspection_register.css").read_bytes()
-    page = page.replace(anchor, pane + b"<script>" + script + b"</script>" + anchor, 1)
+    # Keep the original SDS records, controls and print layout. Only the parent
+    # navigation changes. Work within the dashboard router, never the data snapshot.
+    section_start = page.index(anchor)
+    section_end = page.find(b'</section>', section_start)
+    router_start = page.rfind(b'const views=$$(\'.view\'), tabs=')
+    show = b'function show(id,quiet=false){'
+    router = page.find(show, router_start) if router_start >= 0 else -1
+    if section_end > section_start and router > section_end:
+        route = (module / "register_sheets.js").read_bytes()
+        page = page[:router] + route + b'\nfunction showReportSection(id,quiet=false){' + page[router + len(show):]
+        section_end += len(b'</section>')
+        sheets = page[section_start:section_end].replace(anchor, b'<section hidden id="v-sds"', 1)
+        slot = b'<!-- ir-sheet-pane -->'
+        if slot in pane:
+            pane = pane.replace(slot, sheets, 1)
+        else:
+            pane = pane.replace(b'</section>', sheets + b'</section>', 1)
+        page = page[:section_start] + pane + b"<script>" + script + b"</script>" + page[section_end:]
+        style += (module / "register_sheets.css").read_bytes()
+    else:
+        page = page.replace(anchor, pane + b"<script>" + script + b"</script>" + anchor, 1)
     page = page.replace(b"</head>", b"<style>" + style + b"</style></head>", 1)
     return page.replace(b'<div id="tagged">',
                         b'<a class="ir-tooling-link noprint" href="#registers">View inspection registers</a><div id="tagged">', 1)

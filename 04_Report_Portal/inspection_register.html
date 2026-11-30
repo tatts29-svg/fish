@@ -1,16 +1,22 @@
 <section class="view pb noprint" id="v-registers" data-tab="Registers">
   <header class="vh ir-header">
-    <div><h2>Equipment registers</h2><p>Find gear by its marking or serial number and open its register record.</p></div>
+    <div><h2>Site registers</h2><p data-ir="snapshot"></p></div>
     <div class="ir-actions"><a class="btn ghost" href="/inspections/register.xlsx" download>Download Excel</a><button class="btn" type="button" data-ir="enrol" hidden>Add an asset</button><button class="btn ghost" type="button" data-ir="refresh">Refresh</button></div>
   </header>
+  <div class="ir-workspace">
   <div class="ir-categories" role="group" aria-label="Register category" data-ir="categories"></div>
   <p data-ir="status" class="ir-status" role="status" aria-live="polite">Loading equipment registers…</p>
   <div data-ir="content" hidden>
     <div class="card ir-register">
-      <div class="ir-title"><h3 data-ir="title">Electrical test and tag</h3><p data-ir="intro" class="sub"></p></div>
+      <div class="ir-overview">
+        <div class="ir-title"><h3 data-ir="title">Electrical test and tag</h3><p data-ir="intro" class="sub"></p></div>
+        <div class="ir-authorities">
+          <div class="ir-coates-guide" data-ir="coates" hidden></div>
+          <div class="ir-owner-guide" data-ir="guide" hidden></div>
+        </div>
+      </div>
       <dl class="ir-metrics" data-ir="metrics"></dl>
-      <div class="ir-coates-guide" data-ir="coates" hidden></div>
-      <div class="ir-owner-guide" data-ir="guide" hidden></div>
+      <div class="ir-review" data-ir="review" role="group" aria-label="Individual inspection follow-up" hidden></div>
       <div class="ir-filters">
         <label>Find an asset<input type="search" data-ir="search" placeholder="Asset mark, serial, description or number" autocomplete="off"></label>
         <label><span id="ir-owner-label">Owner</span><select data-ir="owner" aria-labelledby="ir-owner-label"></select></label>
@@ -18,11 +24,13 @@
         <label data-ir="scopefield"><span id="ir-scope-label">Equipment scope</span><select data-ir="scope" aria-labelledby="ir-scope-label"></select></label>
         <label data-ir="serialfield" hidden><span id="ir-serial-label">Serial number</span><select data-ir="serialfilter" aria-labelledby="ir-serial-label"><option value="">All assets</option><option value="recorded">Serial recorded</option><option value="needed">Serial to add</option></select></label>
       </div>
-      <div class="ir-listhead"><span><span data-ir="count" aria-live="polite"></span> <button type="button" class="ir-reset" data-ir="reset" hidden>Clear filters</button></span><span data-ir="snapshot"></span></div>
+      <div class="ir-listhead"><span><span data-ir="count" aria-live="polite"></span> <button type="button" class="ir-reset" data-ir="reset" hidden>Clear filters</button></span><span data-ir="results"></span></div>
       <ul class="ir-list" data-ir="list"></ul>
       <div class="ir-pages" data-ir="pages" hidden><button class="btn ghost" type="button" data-ir="prev">Previous</button><span data-ir="page"></span><button class="btn ghost" type="button" data-ir="next">Next</button></div>
     </div>
     <details class="card ir-stock" data-ir="stock" hidden><summary data-ir="stocktitle">Stock by product</summary><p class="sub" data-ir="stocknote"></p><ul class="ir-list" data-ir="stocklist"></ul></details>
+  </div>
+  <!-- ir-sheet-pane -->
   </div>
   <dialog class="ir-dialog" data-ir="dialog" aria-labelledby="ir-dialog-title">
     <div class="ir-dialog-head"><h3 id="ir-dialog-title"></h3><button type="button" class="btn ghost" data-ir="close" aria-label="Close asset details">Close</button></div>

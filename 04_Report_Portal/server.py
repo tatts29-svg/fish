@@ -337,7 +337,7 @@ def _register_query(path):
     if route not in ("/", "/login") or not query:
         return ""
     category = urllib.parse.parse_qs(query).get("register", [])
-    if len(category) == 1 and category[0] in inspection_store.CATEGORIES and is_mmg(JOB_DIR):
+    if len(category) == 1 and category[0] in inspection_store.CATEGORIES | {"sds"} and is_mmg(JOB_DIR):
         return "?register=" + category[0]
     return ""
 
@@ -345,9 +345,16 @@ def _register_query(path):
 def _login_page(err="", *, register_query=""):
     name = html.escape(os.environ.get("PORTAL_NAME", "").strip() or "Tool Store Report")
     box = '<div class="err" role="alert">{}</div>'.format(html.escape(err)) if err else ""
-    page = _mmg_shell() if is_mmg(JOB_DIR) else LOGIN
+    mmg = is_mmg(JOB_DIR)
+    page = _mmg_shell() if mmg else LOGIN
     if register_query:
         page = page.replace('action="/login"', 'action="/login' + register_query + '"', 1)
+    elif mmg:
+        # The browser carries the old #sds bookmark to the sign-in page; fragments
+        # never reach the HTTP handler. Preserve that destination on form submit.
+        page = page.replace("</form>", """</form><script>
+if (location.hash === '#sds') document.forms[0].action = '/login?register=sds';
+</script>""", 1)
     return _mobile_markup(page.replace("__NAME__", name).replace("__ERR__", box)).encode("utf-8")
 
 
@@ -1585,11 +1592,13 @@ def main():
         try:
             register = inspection_store.view(DATA_DIR)
             equipment = register["assets"]
-            groups = ("radio", "radio_battery", "battery")
+            groups = ("electrical", "radio", "radio_battery", "battery")
             counts = {group: sum(group in row["registers"] for row in equipment) for group in groups}
+            packs = sum("battery" in row["registers"] and row.get("serial_applicable") is False for row in equipment)
             declared = sum(bool(row.get("coates_declaration")) for row in equipment)
-            print(f"MMG equipment registers ready: {len(equipment)} assets, {counts['radio']} radios, "
+            print(f"MMG equipment registers ready: {len(equipment)} assets, {counts['electrical']} electrical, {counts['radio']} radios, "
                   f"{counts['radio_battery']} radio batteries, {counts['battery']} battery gear, "
+                  f"{packs} battery packs tracked by asset marking, "
                   f"{declared} covered by Coates declarations.", flush=True)
         except (OSError, sqlite3.Error, inspection_store.RegisterError):
             print("MMG equipment registers could not be loaded at startup.", flush=True)

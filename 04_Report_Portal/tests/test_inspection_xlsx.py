@@ -63,13 +63,14 @@ class InspectionWorkbook(unittest.TestCase):
 
     def test_shared_radio_battery_and_mmg_evidence_stay_with_one_asset(self):
         asset = self.reg["assets"][0]
-        asset.update(registers=["electrical", "radio", "battery"], owner="MMG", physical_ref="SD007",
+        asset.update(category="radio", registers=["radio", "battery"], owner="MMG", physical_ref="SD007",
                      serial="00123", owner_testing={"company": "MMG", "month": "2026-11", "colour": "Yellow"},
                      workbook_evidence={"make": "Unit make", "inspection_company": "Example", "inspector": "Tester",
                                         "inspection_month": "2026-11", "annual_inspected_on": "2026-09-03",
                                         "electrical_test_no": "00157"})
         book = self.load()
-        for name in ("Electrical", "Radios", "Battery gear"):
+        self.assertIsNone(book["Electrical"]["A5"].value)
+        for name in ("Radios", "Battery gear"):
             sheet = book[name]
             cells = dict(zip([c.value for c in sheet[4]], sheet[5]))
             self.assertEqual(cells['Physical asset ID / engraving'].value, 'SD007')
@@ -77,7 +78,7 @@ class InspectionWorkbook(unittest.TestCase):
             self.assertEqual(cells['Recorded inspection company'].value, 'Example')
             self.assertEqual(cells['Recorded inspector'].value, 'Tester')
             self.assertEqual(cells['Recorded inspection month'].value, 'November 2026')
-            self.assertEqual(cells['Electrical test no.'].value, '00157')
+            self.assertEqual(cells['Recorded electrical test ID'].value, '00157')
             self.assertEqual(cells['Owner testing month'].value, 'November 2026')
             self.assertEqual(cells['Site tag colour'].value, 'Yellow')
             self.assertEqual(cells['Annual inspection date'].value, datetime(2026, 9, 3))
@@ -93,22 +94,32 @@ class InspectionWorkbook(unittest.TestCase):
                           inspector="Test Electrician", test_no="0012")
         lifting = dict(label="Coates compliant", company="Coates", category="lifting", month="2026-11", inspector="Test Rigger")
         self.reg.update(coates_declarations={"electrical": electrical, "lifting": lifting})
-        self.reg["assets"][0].update(registers=["electrical", "radio_battery", "battery"], coates_declaration=electrical,
+        self.reg["assets"][0].update(registers=["electrical"], coates_declaration=electrical,
                                      workbook_evidence={"inspector": "Workbook tester", "electrical_test_no": "A024"})
+        self.reg["assets"].append(dict(id="rental:05", category="radio_battery", registers=["radio_battery", "battery"],
+                                       description="Radio battery", physical_ref="SD005", serial="OLD", serial_applicable=False))
         self.reg["stock_lines"][0].update(coates_declaration=lifting)
         book = self.load()
         def row(sheet, number=5):
             return dict(zip([cell.value for cell in sheet[4]], [cell.value for cell in sheet[number]]))
-        for name in ('Electrical', 'Radio batteries', 'Battery gear'):
-            r = row(book[name])
-            self.assertEqual((r['Owner testing company'], r['Declared inspector'], r['Declared electrical test no.']),
-                             ('Coates', 'Test Electrician', '0012'))
-            self.assertEqual((r['Recorded inspector'], r['Electrical test no.']), ('Workbook tester', 'A024'))
-            self.assertEqual(r['Compliance declaration'], 'Coates compliant')
-            self.assertIsNone(r['Inspector'])
-            self.assertIsNone(r['Result'])
+        r = row(book['Electrical'])
+        self.assertEqual((r['Owner testing company'], r['Electrical tester'], r['Electrical test ID']),
+                         ('Coates', 'Test Electrician', '0012'))
+        self.assertEqual((r['Recorded inspector'], r['Recorded electrical test ID']), ('Workbook tester', 'A024'))
+        self.assertIsNone(r['Inspector'])
+        self.assertIsNone(r['Result'])
+        pack = row(book['Radio batteries'])
+        self.assertEqual(pack['Physical asset ID / engraving'], 'SD005')
+        self.assertNotIn('Serial number', pack)
+        self.assertNotIn('serial', book['Radio batteries']['A2'].value.lower())
+        self.assertIsNone(row(book['Battery gear'])['Serial number'])
+        self.assertEqual(book['Battery gear']['D5'].fill.fgColor.rgb, '00D9DEE3')
+        self.assertTrue(any('D5' in str(d.sqref) and d.formula1 == 'FALSE' for d in book['Battery gear'].data_validations.dataValidation))
+        self.assertEqual(r['Compliance declaration'], 'Coates compliant')
         self.assertIsNone(row(book['Radios'])['Equipment description'])
         self.assertEqual(row(book['Stock quantities'])['Declared inspector'], 'Test Rigger')
         self.assertEqual(row(book['Lifting'], 6)['Declared inspector'], 'Test Rigger')
+        self.assertIn('Coates lifting inspector · Test Rigger', book['Lifting']['A3'].value)
+        self.assertIn('Electrical test ID 0012', book['Electrical']['A3'].value)
         declarations = [row(book['Compliance'], n) for n in (5, 6)]
         self.assertEqual([(r['Equipment register'], r['Assets covered']) for r in declarations], [('Electrical', 1), ('Lifting', 0)])

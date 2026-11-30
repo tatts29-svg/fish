@@ -23,25 +23,28 @@ _EXTRA = {'electrical': ('Supply / equipment scope', 'Test type / readings'),
 _SOURCE = ('Manufacturer / model', 'Action / notes', 'Register source / stock status', 'Storage location in export',
            'SiteIQ item number', 'Product / stock code')
 _OWNER_TEST = ('Owner testing company', 'Owner testing month', 'Site tag colour', 'Compliance declaration',
-               'Declared inspector', 'Declared electrical test no.')
+               'Declared inspector', 'Electrical tester', 'Electrical test ID')
 _COMPLIANCE = ('Equipment register', 'Assets covered') + _OWNER_TEST
 _WORKBOOK = ('Recorded make', 'Recorded inspection company', 'Recorded inspector', 'Recorded inspection month',
-             'Electrical test no.', 'Annual inspection date')
+             'Recorded electrical test ID', 'Annual inspection date')
 _SERIAL_BASELINE = 'Serial number at download'
-HEADERS = {k: _BASE + _EXTRA[k] + _SOURCE + _WORKBOOK + _OWNER_TEST + (_SERIAL_BASELINE,) for k in CATEGORIES}
+_SERIAL_ALLOWED = 'Serial number applies'
+HEADERS = {k: _BASE + _EXTRA[k] + _SOURCE + _WORKBOOK + _OWNER_TEST + (_SERIAL_BASELINE, _SERIAL_ALLOWED) for k in CATEGORIES}
+HEADERS['radio_battery'] = tuple(h for h in HEADERS['radio_battery'] if h not in ('Serial number', _SERIAL_BASELINE, _SERIAL_ALLOWED))
 _STOCK = ('Category', 'Equipment group', 'Equipment description', 'Product / stock code', 'Stock barcode',
           'Owner', 'Available stock', 'Quantity issued', 'Quantity returned') + _OWNER_TEST
 _LATEST = ('Category', 'Equipment description', 'Physical asset ID / engraving', 'Serial number', 'Inspection date',
            'Result', 'Next due', 'Inspector', 'Test tag / certificate no.', 'Action / notes', 'SiteIQ item number')
 _DATES = {'Inspection date', 'Next due', 'Date manufactured', 'Date first used', 'Annual inspection date'}
 _IDENTIFIERS = {'Scan barcode', 'Physical asset ID / engraving', 'Serial number', 'Test tag / certificate no.', 'SiteIQ item number',
-                'Product / stock code', 'Stock barcode', 'Electrical test no.', 'Declared electrical test no.', _SERIAL_BASELINE}
+                'Product / stock code', 'Stock barcode', 'Recorded electrical test ID', 'Electrical test ID', _SERIAL_BASELINE}
 _INPUT = {'Physical asset ID / engraving', 'Serial number', 'Inspection date', 'Result', 'Next due', 'Inspector',
           'Test tag / certificate no.', 'Location checked', 'Date manufactured', 'Date first used', 'Inspection findings',
           'Lifting / inspection details', 'Register category', 'Test type / readings', 'Manufacturer / model', 'Action / notes'}
 _FONT = Font(name='Calibri', color='243542', size=11)
 _INPUT_FONT = Font(name='Calibri', color='155775', size=11)
 _INPUT_FILL = PatternFill('solid', fgColor='E9F5FA')
+_DISABLED_FILL = PatternFill('solid', fgColor='D9DEE3')
 _DARK_FILL = PatternFill('solid', fgColor='202D39')
 _HEADING = Font(name='Calibri', bold=True, color='FFFFFF', size=11)
 
@@ -86,9 +89,11 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="")
         if header in ('Equipment description', 'Action / notes', 'Inspection findings'):
             width = 48
         sheet.column_dimensions[get_column_letter(column)].width = width
-        if header == _SERIAL_BASELINE:
+        if header in (_SERIAL_BASELINE, _SERIAL_ALLOWED):
             sheet.column_dimensions[get_column_letter(column)].hidden = True
     sheet.row_dimensions[4].height = 31
+    no_serial = DataValidation(type='custom', formula1='FALSE', allow_blank=True, showErrorMessage=True, errorStyle='stop')
+    no_serial.error = 'Identify this battery by its asset number or engraving.'
     for index, record in enumerate(records or [{}], 5):
         for column, header in enumerate(headers, 1):
             cell = sheet.cell(index, column)
@@ -102,7 +107,11 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="")
                     entry = str(entry)
                 cell.number_format = '@'
             _value(cell, entry)
-            if editable and header in _INPUT:
+            if header == 'Serial number' and record.get(_SERIAL_ALLOWED) is False:
+                cell.fill = _DISABLED_FILL
+                if editable:
+                    no_serial.add(cell)
+            elif editable and header in _INPUT:
                 cell.font, cell.fill = _INPUT_FONT, _INPUT_FILL
             else:
                 cell.font = _FONT
@@ -118,6 +127,8 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="")
         sheet.add_data_validation(results)
         result_col = get_column_letter(headers.index('Result') + 1)
         results.add(f'{result_col}5:{result_col}1048576')
+        if no_serial.sqref:
+            sheet.add_data_validation(no_serial)
     sheet.print_title_rows = '1:4'
     sheet.sheet_properties.pageSetUpPr.fitToPage = True
     sheet.page_setup.orientation = 'landscape'
@@ -131,9 +142,11 @@ def _month_text(month):
 
 def _owner_testing(record):
     testing = record.get('coates_declaration') or record.get('owner_testing') or {}
+    electrical = testing.get('category') == 'electrical'
     return {'Owner testing company': testing.get('company'), 'Owner testing month': _month_text(testing.get('month')),
             'Site tag colour': testing.get('colour'), 'Compliance declaration': testing.get('label'),
-            'Declared inspector': testing.get('inspector'), 'Declared electrical test no.': testing.get('test_no')}
+            'Declared inspector': None if electrical else testing.get('inspector'),
+            'Electrical tester': testing.get('inspector') if electrical else None, 'Electrical test ID': testing.get('test_no')}
 
 
 def _compliance_summary(register):
@@ -164,16 +177,18 @@ def _identity(asset):
     elif asset.get('in_inventory') is False:
         status = 'Earlier rental inventory'
     evidence = asset.get('workbook_evidence') or {}
+    serial_applies = asset.get('serial_applicable', True)
+    serial = asset.get('serial') if serial_applies else None
     return {'Equipment description': asset['description'], 'Physical asset ID / engraving': asset.get('physical_ref'),
-            'Scan barcode': asset.get('barcode'), 'Serial number': asset.get('serial'), 'Equipment group': asset.get('subtype'), 'Owner': asset.get('owner'),
+            'Scan barcode': asset.get('barcode'), 'Serial number': serial, 'Equipment group': asset.get('subtype'), 'Owner': asset.get('owner'),
             'Register category': asset.get('subtype'), 'Supply / equipment scope': asset.get('scope'),
             'Register source / stock status': status, 'Storage location in export': asset.get('location'),
             'SiteIQ item number': None if site else asset.get('source_ref'),
             'Product / stock code': asset.get('source_ref') if site else asset.get('product_code'),
-            _SERIAL_BASELINE: asset.get('serial'), 'Recorded make': evidence.get('make'),
+            _SERIAL_BASELINE: serial, _SERIAL_ALLOWED: serial_applies, 'Recorded make': evidence.get('make'),
             'Recorded inspection company': evidence.get('inspection_company'), 'Recorded inspector': evidence.get('inspector'),
             'Recorded inspection month': _month_text(evidence.get('inspection_month')),
-            'Electrical test no.': evidence.get('electrical_test_no'), 'Annual inspection date': evidence.get('annual_inspected_on'),
+            'Recorded electrical test ID': evidence.get('electrical_test_no'), 'Annual inspection date': evidence.get('annual_inspected_on'),
             **_owner_testing(asset)}
 
 
@@ -186,7 +201,7 @@ def build(register):
     latest, stock = [], []
     for asset in register['assets']:
         row = _identity(asset)
-        for group in dict.fromkeys([asset['category'], *asset.get('registers', ())]):
+        for group in dict.fromkeys(asset.get('registers') or [asset['category']]):
             entries[group].append(row)
         check = asset.get('latest')
         if check:
@@ -216,10 +231,22 @@ def build(register):
             entries[group].append(template)
     source = register.get('catalogue_notice') or ('Rental Stock · ' + str(register['as_at']) + ' AEST' if register.get('as_at') else '')
     for group, title in CATEGORIES.items():
-        caption = 'Enter serial numbers in column D. For an inspection, enter its date, result and inspector. Edit one row per asset across the register sheets.'
+        caption = ('Identify each radio battery by its asset number or engraving.' if group == 'radio_battery' else
+                   'Enter serial numbers in the blue cells in column D.')
+        caption += ' For an inspection, enter its date, result and inspector. Edit one row per asset across the register sheets.'
+        sheet_source = source
         if group in ('lifting', 'height'):
             caption += ' For stock lines, enter each physical tag on its own row.'
-        _sheet(book, title, caption, HEADERS[group], entries[group], editable=True, source=source)
+        declaration = register.get('coates_declarations', {}).get(group) or {}
+        if declaration.get('inspector'):
+            if group == 'electrical':
+                label = f"{declaration['company']} · Electrical tester · {declaration['inspector']}"
+                if declaration.get('test_no'):
+                    label += f" · Electrical test ID {declaration['test_no']}"
+            else:
+                label = f"{declaration['company']} {title.lower()} inspector · {declaration['inspector']}"
+            sheet_source = '  |  '.join(filter(None, (source, label)))
+        _sheet(book, title, caption, HEADERS[group], entries[group], editable=True, source=sheet_source)
     _sheet(book, 'Stock quantities', 'Sales Stock' + (' · ' + str(register['sales_as_at']) + ' AEST' if register.get('sales_as_at') else '')
            + '. Each line identifies a product type.', _STOCK, stock, source=register.get('catalogue_notice') or '')
     _sheet(book, 'Latest inspections', 'Latest recorded inspection per individual asset. Use the category sheets to enter new results.',

@@ -19,6 +19,18 @@ class LoginBrand(PortalHTTPCase):
         _, headers, _ = self.request("GET", "/?register=unrecognised")
         self.assertEqual(headers["Location"], "/login")
 
+    def test_safety_data_sheets_link_signs_in_to_registers(self):
+        target = "/login?register=sds"
+        _, headers, _ = self.request("GET", "/?register=sds")
+        self.assertEqual(headers["Location"], target)
+        _, _, form = self.request("GET", target)
+        self.assertIn(b'action="/login?register=sds"', form)
+        _, headers, _ = self.request("POST", target, body="username=client&password=test-password")
+        self.assertEqual(headers["Location"], "/?register=sds#registers")
+        with patch.object(server, "is_mmg", return_value=False):
+            _, headers, _ = self.request("GET", "/?register=sds")
+            self.assertEqual(headers["Location"], "/login")
+
     def test_mmg_login_uses_fixed_job_logo_or_text_and_carries_login_errors(self):
         code, _, body = self.request("GET", "/login")
         self.assertEqual(code, 200)

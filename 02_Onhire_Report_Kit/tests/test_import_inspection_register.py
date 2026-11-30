@@ -30,7 +30,7 @@ class InspectionImport(TestCase):
                 if legacy_radios and name == 'Radio batteries':
                     continue
                 s = b.create_sheet(name)
-                for i, h in enumerate(headers, 1):
+                for i, h in enumerate(headers if name == title else self.headers, 1):
                     s.cell(4, i, h)
                 if name == title:
                     for record in values:
@@ -123,14 +123,35 @@ class InspectionImport(TestCase):
         self.assertEqual(events[0][1]['serial'], '006')
         self.assertNotIn('previous_serial', events[0][1])
 
-    def test_radio_battery_serial_from_previous_combined_or_new_separate_sheet(self):
+    def test_radio_battery_serial_ignored_in_previous_combined_and_new_separate_sheet(self):
         headers = (*self.headers, BASELINE)
         source = dict(self.baseline, **{'Serial number': '0090', BASELINE: ''})
-        current = dict(self.catalogue['assets'][0], registers=['electrical', 'radio_battery', 'battery'])
+        current = dict(self.catalogue['assets'][0], category='radio_battery', registers=['radio_battery', 'battery'],
+                       serial_applicable=False)
         register = {'assets': [current]}
         for sheet, old in [('Radio batteries', False), ('Radios', True)]:
             rows = self.rows([source], sheet, headers, legacy_radios=old)
-            changes = plan(rows, register, lambda _: [])[1]
-            self.assertEqual((changes[0][1]['asset_id'], changes[0][1]['serial']), ('rental:00003', '0090'))
+            self.assertEqual(plan(rows, register, lambda _: []), ({}, []))
         with self.assertRaisesRegex(ValueError, 'category points to a different asset'):
             plan(self.rows([source], 'Radios', headers), register, lambda _: [])
+
+    def test_new_pack_sheet_without_serial_accepts_real_inspection_and_keeps_legacy_record(self):
+        headers = tuple(h for h in self.headers if h != 'Serial number')
+        source = {**self.baseline, **self.details}
+        rows = self.rows([source], 'Radio batteries', headers)
+        asset = dict(self.catalogue['assets'][0], category='radio_battery', registers=['radio_battery', 'battery'],
+                     serial_applicable=False)
+        register = {'assets': [asset]}
+        event = plan(rows, register, lambda _: [])[1][0][1]
+        self.assertEqual(event['serial'], '')
+        self.assertEqual(plan(rows, register, lambda _: [dict(event, serial='historic')]), ({}, []))
+
+    def test_battery_pack_edits_on_older_electrical_sheet_omit_serial_and_preserve_real_inspection(self):
+        headers = (*self.headers, BASELINE)
+        source = {**self.baseline, 'Equipment description': 'Spare pack', 'Serial number': '0090', BASELINE: ''}
+        asset = dict(self.catalogue['assets'][0], category='battery', registers=['battery'], description='Spare pack',
+                     serial_applicable=False)
+        register = {'assets': [asset]}
+        self.assertEqual(plan(self.rows([source], 'Electrical', headers), register, lambda _: []), ({}, []))
+        event = plan(self.rows([{**source, **self.details}], 'Electrical', headers), register, lambda _: [])[1][0][1]
+        self.assertEqual(event['serial'], '')

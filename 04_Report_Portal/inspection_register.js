@@ -3,6 +3,12 @@
   const view = document.getElementById('v-registers');
   if (!view) return;
   if (/[?&]static/.test(location.search) || !/^https?:$/.test(location.protocol)) {
+    const sheets=view.querySelector('#v-sds');
+    if (sheets) {
+      sheets.hidden=false;
+      sheets.classList.add('view','pb');
+      view.before(sheets);
+    }
     view.remove();
     document.querySelector('.ir-tooling-link')?.remove();
     return;
@@ -11,16 +17,16 @@
   const dialog = get('dialog'), detail = get('detail');
   const categories = {electrical:'Electrical test and tag', height:'Height safety', lifting:'Lifting and rigging', radio:'Radios', radio_battery:'Radio batteries', battery:'Battery gear', other:'Other equipment'};
   const intro = {
-    electrical:'Mains equipment, power tools and electrical accessories.',
+    electrical:'Mains-connected tools, leads, chargers and electrical protection equipment.',
     height:'Harnesses, lanyards, rescue equipment and access gear.',
     lifting:'Find lifting gear by its physical tag and check sling stock by working load limit and length.',
     radio:'Radio handsets and accessories. Match the serial number to the marking on the unit.',
-    radio_battery:'Individual radio battery packs. Identify each pack by its asset mark and serial number.',
+    radio_battery:'Individual radio battery packs. Match the asset mark to the engraving or label on the pack.',
     battery:'Battery equipment and accessories. Use the physical asset mark to locate the correct unit.',
     other:'Site equipment entered individually in the register.'
   };
   const states = {overdue:'Overdue', due:'Due today', due_soon:'Due within 30 days', failed:'Failed', withdrawn:'Withdrawn', unrecorded:'No individual result', passed:'Pass recorded'};
-  const evidenceLabels={electrical_test_no:'Electrical test no.', inspection_month:'Inspection month', inspector:'Tested or inspected by', inspection_company:'Inspection company', annual_inspected_on:'Annual inspection date', make:'Make or model', serial:'Serial number in workbook'};
+  const evidenceLabels={electrical_test_no:'Electrical test ID', inspection_month:'Inspection month', inspector:'Tested or inspected by', inspection_company:'Inspection company', annual_inspected_on:'Annual inspection date', make:'Make or model', serial:'Serial number in workbook'};
   const results = {pass:'Pass',fail:'Fail',withdrawn:'Withdrawn'};
   const buckets = {all:'All equipment',primary:'Primary equipment',related:'Related equipment and accessories'};
   const order = ['failed','withdrawn','overdue','due','due_soon','unrecorded','passed'];
@@ -28,6 +34,7 @@
   const requestedCategory=new URLSearchParams(location.search).get('register');
   let category=Object.hasOwn(categories,requestedCategory)?requestedCategory:'electrical';
   let catalog = null, currentPage = 0, loadSequence = 0, detailSequence = 0, saving = false;
+  let categoryCounts={},shownCategory='';
 
   function el(tag, text, cls) {
     const node = document.createElement(tag);
@@ -51,9 +58,18 @@
   function monthLabel(month) {
     return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? new Intl.DateTimeFormat('en-AU',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T00:00:00Z')) : month;
   }
-  function inCategory(asset) { return asset.category===category || (asset.registers || []).includes(category); }
-  function serialView() { return category==='radio' || category==='radio_battery' || category==='battery'; }
-  function workbookFields(row) { return row.workbook_evidence || {}; }
+  function inCategory(asset) { return (asset.registers || [asset.category]).includes(category); }
+  function serialView() { return category==='radio' || category==='battery'; }
+  function serialApplicable(asset) {
+    if (typeof asset.serial_applicable==='boolean') return asset.serial_applicable;
+    return !(asset.registers || [asset.category]).includes('radio_battery') &&
+      !['Radio batteries','Power-tool batteries','Disposable batteries'].includes(asset.subtype);
+  }
+  function workbookFields(row) {
+    const fields=row.workbook_evidence || {};
+    if (serialApplicable(row) || !Object.hasOwn(fields,'serial')) return fields;
+    const {serial,...details}=fields; return details;
+  }
   function evidenceValue(key,value) {
     return key==='inspection_month'?monthLabel(value):key==='annual_inspected_on'?stamp(value):value;
   }
@@ -67,14 +83,14 @@
     const scope=linkedCount==null?'':' · '+linkedCount+' linked '+(linkedCount===1?'asset':'assets');
     title.append(el('strong',d.label),el('small','Owner declaration · '+monthLabel(d.month)+scope));
     const facts=el('dl',null,'ir-declaration-facts');
-    for (const [label,value] of [['Company',d.company],['Inspector',d.inspector],['Electrical test no.',d.test_no]]) {
+    for (const [label,value] of [['Company',d.company],[d.category==='electrical'?'Electrical tester':'Inspector',d.inspector],['Electrical test ID',d.test_no]]) {
       if (value==null || value==='') continue;
       const item=el('div'); item.append(el('dt',label),el('dd',value)); facts.append(item);
     }
     box.append(title,facts); return box;
   }
   function declaredBadge(asset) {
-    const badge=el('span',asset.coates_declaration.label,'ir-pill'); badge.dataset.state='documented'; return badge;
+    const badge=el('span',asset.coates_declaration.label,'ir-pill'); badge.dataset.state='declared'; return badge;
   }
   function assetName(asset) { return asset.description || asset.physical_ref || asset.source_ref || 'Equipment'; }
   function coatesRental(asset) {
@@ -87,9 +103,10 @@
     const main=coates ? asset.source_ref : asset.physical_ref;
     const label=/^coates\b/i.test(asset.owner || '') ? 'Coates asset no.' : /^mmg\b/i.test(asset.owner || '') ? 'MMG asset mark' : 'Asset mark';
     bits.push(main ? label+' '+main : label+' unrecorded');
+    if (!serialApplicable(asset) && /^mmg\b/i.test(asset.owner || '') && main) return bits[0];
     if (!coates && asset.source_ref && asset.source_ref!==main) bits.push('Store ref '+asset.source_ref);
     if (asset.barcode && asset.barcode!==main && asset.barcode!==asset.source_ref) bits.push('Scan barcode '+asset.barcode);
-    if (asset.serial && asset.serial!==main) bits.push('Serial '+asset.serial);
+    if (serialApplicable(asset) && asset.serial && asset.serial!==main) bits.push('Serial '+asset.serial);
     return bits.join(' · ');
   }
   async function request(path, payload) {
@@ -116,32 +133,52 @@
           category=key; currentPage=0; get('scope').value='all'; get('filter').value=''; get('serialfilter').value=''; get('stock').open=false;
           draw();
         });
-        button.className=''; button.dataset.category=key; group.append(button);
+        button.replaceChildren(el('span',label),el('small',null,'ir-nav-count'));
+        button.className=''; button.dataset.category=key; button.setAttribute('aria-label',label); group.append(button);
       }
       button.hidden=key==='other' && category!=='other' && !catalog?.assets.some(a=>a.category===key);
-      button.setAttribute('aria-pressed',String(key===category));
+      button.setAttribute('aria-pressed',String(key===category && !view.hasAttribute('data-ir-sds')));
+      const count=button.querySelector('.ir-nav-count'); count.textContent=categoryCounts[key]||''; count.hidden=!count.textContent;
     }
+    const selected=group.querySelector('[aria-pressed="true"]');
+    if (selected && selected.dataset.category!==shownCategory && group.clientWidth) {
+      const left=selected.getBoundingClientRect().left-group.getBoundingClientRect().left;
+      if (left<0 || left+selected.offsetWidth>group.clientWidth) group.scrollLeft+=left-(group.clientWidth-selected.offsetWidth)/2;
+      shownCategory=selected.dataset.category;
+    }
+  }
+  function countCategories(data) {
+    const counts={};
+    for(const key of Object.keys(categories)) {
+      const includes=row=>(row.registers||[row.category]).includes(key);
+      const assets=data.assets.filter(includes).length, products=(data.stock_lines||[]).filter(includes).length;
+      counts[key]=assets||!products?assets+' '+(assets===1?'asset':'assets'):products+' '+(products===1?'product':'products');
+    }
+    return counts;
   }
   function textMatch(row,query) {
     if (!query) return true;
-    const text=[row.description,row.physical_ref,row.serial,row.source_ref,row.barcode,row.owner,row.location,row.subtype,row.scope,row.latest?.tag,...Object.values(workbookFields(row)),...Object.values(row.coates_declaration || {})].join(' ').toLowerCase();
+    const text=[row.description,row.physical_ref,serialApplicable(row)?row.serial:'',row.source_ref,row.barcode,row.owner,row.location,row.subtype,row.scope,row.latest?.tag,...Object.values(workbookFields(row)),...Object.values(row.coates_declaration || {})].join(' ').toLowerCase();
     return query.split(/\s+/).every(part=>text.includes(part));
   }
   function assetRow(asset) {
     const li=el('li'), button=el('button',null,'ir-open');
     button.type='button'; button.addEventListener('click',()=>openHistory(asset.id));
     const name=el('span',null,'ir-entry');
-    name.append(el('strong',assetName(asset)),el('small',identity(asset)));
+    name.append(el('strong',assetName(asset)),el('small',identity(asset),'ir-identity'));
     const meta=[asset.owner,asset.subtype,asset.in_inventory===false && asset.source!=='site'?'Earlier inventory':''].filter(Boolean);
     if (meta.length) name.append(el('small',meta.join(' · ')));
     const status=el('span',null,'ir-status-col');
     const declared=asset.coates_declaration && asset.status==='unrecorded';
-    if (serialView()) {
+    if (serialView() && serialApplicable(asset)) {
       const badge=el('span',asset.serial?'Serial recorded':'Serial to add','ir-pill');
       badge.dataset.state=asset.serial?'documented':'unrecorded';
       if (asset.latest) status.append(pill(asset));
       status.append(badge);
       if (declared) status.append(declaredBadge(asset));
+    } else if (!serialApplicable(asset) && asset.status==='unrecorded' && !declared) {
+      const mark=el('span',asset.physical_ref?'Asset mark recorded':'Asset mark to add','ir-pill');
+      mark.dataset.state=asset.physical_ref?'documented':'unrecorded'; status.append(mark);
     } else {
       status.append(declared?declaredBadge(asset):pill(asset));
       const evidence=workbookFields(asset);
@@ -149,7 +186,7 @@
       else if (asset.status==='passed') status.append(el('small','Due date unrecorded'));
       else if (declared) status.append(el('small','Owner declaration · '+monthLabel(asset.coates_declaration.month)));
       else if (evidence.annual_inspected_on) status.append(el('small','Annual inspection · '+stamp(evidence.annual_inspected_on)));
-      else if (evidence.electrical_test_no) status.append(el('small','Test no. '+evidence.electrical_test_no));
+      else if (evidence.electrical_test_no) status.append(el('small','Electrical test ID '+evidence.electrical_test_no));
       else if (evidence.inspection_month) status.append(el('small','Workbook · '+monthLabel(evidence.inspection_month)));
     }
     button.append(name,status); li.append(button); return li;
@@ -169,21 +206,36 @@
     }
     return li;
   }
-  function metric(label,value,tone) {
+  function metric(label,value,tone,total) {
     const tile=el('div',null,'ir-metric'); tile.dataset.tone=tone;
-    tile.append(el('dt',label),el('dd',String(value))); return tile;
+    tile.append(el('dt',label),el('dd',String(value)));
+    if (Number.isFinite(total) && total>0) {
+      tile.classList.add('ir-proportion');
+      tile.style.setProperty('--ir-fill',(100*value/total)+'%');
+      tile.title=value+' of '+total+' · '+label;
+    }
+    return tile;
   }
   function summary(assets,stock,includeCategoryDeclaration) {
     const metrics=[metric('Individual assets',assets.length,'fleet')];
-    if(serialView()) {
-      const recorded=assets.filter(asset=>asset.serial).length;
-      metrics.push(metric('Serial recorded',recorded,'documented'),metric('Serial to add',assets.length-recorded,'neutral'));
+    const eligible=assets.filter(serialApplicable);
+    if(category==='radio_battery' || (category==='battery' && assets.length && !eligible.length)) {
+      const marked=assets.filter(asset=>asset.physical_ref).length;
+      metrics.push(metric('Asset mark recorded',marked,'documented',assets.length),metric('Asset mark to add',assets.length-marked,'neutral',assets.length));
+    } else if(serialView()) {
+      const recorded=eligible.filter(asset=>asset.serial).length;
+      metrics.push(metric('Serial recorded',recorded,'documented',eligible.length),metric('Serial to add',eligible.length-recorded,'neutral',eligible.length));
+      if (eligible.length<assets.length) metrics[0].querySelector('dt').append(el('small',eligible.length+' serial-tracked','ir-metric-note'));
     } else if(!assets.length && stock.length) {
       const known=stock.every(line=>Number.isFinite(line.available));
       metrics.push(metric('Stock lines',stock.length,'documented'),metric('Available units',known?stock.reduce((sum,item)=>sum+item.available,0):'—','neutral'));
     } else {
       const withEvidence=assets.filter(asset=>Object.keys(workbookFields(asset)).length).length;
-      metrics.push(metric('With workbook details',withEvidence,'documented'),metric('With an inspection result',assets.filter(asset=>asset.latest).length,'neutral'));
+      if (['electrical','height','lifting'].includes(category)) {
+        metrics.push(metric('Owner-confirmed assets',assets.filter(asset=>asset.coates_declaration || asset.owner_testing).length,'declared',assets.length),metric('With workbook details',withEvidence,'documented',assets.length));
+      } else {
+        metrics.push(metric('With workbook details',withEvidence,'documented'),metric('With an inspection result',assets.filter(asset=>asset.latest).length,'neutral'));
+      }
     }
     get('metrics').replaceChildren(...metrics);
     const linked=assets.filter(asset=>asset.coates_declaration?.category===category);
@@ -211,8 +263,9 @@
     ownerSelect.replaceChildren(new Option('All owners',''),...owners.map(name=>new Option(name,name)));
     ownerSelect.value=owners.includes(selectedOwner)?selectedOwner:'';
     const owner=ownerSelect.value, query=get('search').value.trim().toLowerCase(), status=get('filter').value, scope=get('scope').value, serial=get('serialfilter').value;
-    const rows=assets.filter(a=>(!owner||a.owner===owner) && (!status||a.status===status) && (scope==='all'||a.priority===scope) &&
-      (!serial || (serial==='recorded')===Boolean(a.serial)) && textMatch(a,query));
+    const matching=assets.filter(a=>(!owner||a.owner===owner) && (scope==='all'||a.priority===scope) && textMatch(a,query));
+    const candidates=matching.filter(a=>!status||a.status===status);
+    const rows=candidates.filter(a=>!serial || (serialApplicable(a) && (serial==='recorded')===Boolean(a.serial)));
     const stock=allStock.filter(s=>!serial && !status && (!owner||s.owner===owner) && (scope==='all'||s.priority===scope) && textMatch(s,query));
     rows.sort((a,b)=>(order.indexOf(a.status)-order.indexOf(b.status)) ||
       (a.latest?.due_on||'').localeCompare(b.latest?.due_on||'') || assetName(a).localeCompare(assetName(b),'en-AU',{numeric:true}) ||
@@ -220,12 +273,24 @@
     const totalPages=Math.max(1,Math.ceil(rows.length/perPage));
     currentPage=Math.max(0, Math.min(currentPage,totalPages-1));
     get('title').textContent=categories[category]; get('intro').textContent=intro[category];
-    get('scopefield').hidden=serialView() || !assets.some(asset=>asset.priority==='related');
-    get('statusfield').hidden=serialView(); get('serialfield').hidden=!serialView();
+    get('scopefield').hidden=serialView() || category==='radio_battery' || !assets.some(asset=>asset.priority==='related');
+    const showSerial=serialView() && (serial || !candidates.length || candidates.some(serialApplicable));
+    get('statusfield').hidden=serialView() || category==='radio_battery'; get('serialfield').hidden=!showSerial;
+    get('search').placeholder=category==='radio_battery'?'Asset mark, description or number':'Asset mark, serial, description or number';
     get('reset').hidden=!(owner||query||status||serial||scope!=='all');
+    const followUp=get('review'), currentStates=matching.filter(a=>!serial || (serialApplicable(a) && (serial==='recorded')===Boolean(a.serial)));
+    const items=['failed','withdrawn','overdue','due','due_soon'].map(key=>{
+      const number=currentStates.filter(a=>a.status===key).length;
+      if (!number) return null;
+      const control=action(states[key]+' · '+number,()=>{get('filter').value=status===key?'':key; currentPage=0; draw(); get('review').querySelector('[data-state="'+key+'"]')?.focus();});
+      control.className='ir-pill'; control.dataset.state=key; control.setAttribute('aria-pressed',String(status===key)); return control;
+    }).filter(Boolean);
+    followUp.hidden=!items.length; followUp.replaceChildren(el('strong','Inspection follow-up'),...items);
     summary(rows,stock,!query && (!owner || /^coates\b/i.test(owner)) && !status && !serial && scope==='all');
     get('content').hidden=false; get('enrol').hidden=!catalog.can_edit;
     get('count').textContent=rows.length===0?'0 matching assets':(currentPage*perPage+1)+'–'+Math.min((currentPage+1)*perPage,rows.length)+' of '+rows.length+' '+(rows.length===1?'asset':'assets');
+    const outcomes=rows.filter(asset=>asset.latest).length;
+    get('results').textContent=rows.length && ['electrical','height','lifting'].includes(category)?outcomes+' '+(outcomes===1?'asset':'assets')+' with an individual inspection result':'';
     get('snapshot').textContent=catalog.as_at?'Inventory snapshot · '+stamp(catalog.as_at):'';
     get('list').replaceChildren(...rows.slice(currentPage*perPage,(currentPage+1)*perPage).map(assetRow));
     if (!rows.length) get('list').append(el('li',assets.length?'No assets match the selected filters.':'No individual assets recorded in this category.','ir-empty'));
@@ -245,10 +310,10 @@
       const data=await request('register');
       if (seq!==loadSequence) return;
       if (!Array.isArray(data.assets)) throw Error('The equipment register could not be read.');
-      catalog=data; say('status',data.catalogue_notice || ''); draw();
+      catalog=data; categoryCounts=countCategories(data); say('status',data.catalogue_notice || ''); draw();
     } catch (error) {
       if (seq!==loadSequence) return;
-      if (catalog) { catalog=null; get('enrol').hidden=true; get('content').hidden=true; }
+      if (catalog) { catalog=null; categoryCounts={}; drawCategories(); get('enrol').hidden=true; get('content').hidden=true; get('snapshot').textContent=''; }
       say('status',error.message,true);
     } finally { if (seq===loadSequence) get('refresh').disabled=false; }
   }
@@ -286,14 +351,24 @@
       if (seq!==detailSequence || !dialog.open) return;
       const a=data.asset;
       document.getElementById('ir-dialog-title').textContent=assetName(a);
-      detail.append(pill(a),el('p',identity(a),'ir-summary'));
+      let lead=pill(a);
+      if (a.status==='unrecorded' && a.coates_declaration) lead=declaredBadge(a);
+      else if (a.status==='unrecorded' && a.owner_testing) {
+        lead=el('span',a.owner_testing.company+' testing confirmed · '+monthLabel(a.owner_testing.month),'ir-pill');
+        lead.dataset.state='declared';
+      }
+      detail.append(lead,el('p',identity(a),'ir-summary'));
       const meta=[a.owner,a.subtype||categories[a.category],a.scope,a.location].filter(Boolean);
       if (meta.length) detail.append(el('p',meta.join(' · '),'ir-summary'));
       if (data.can_edit) {
         const actions=el('div',null,'ir-form-actions');
-        const inspection=action('Record inspection',()=>openInspection(a),serialView());
-        const serial=action(a.serial?'Edit serial number':'Add serial number',()=>openSerial(a),!serialView());
-        actions.append(...(serialView()?[serial,inspection]:[inspection,serial]));
+        const editSerial=serialApplicable(a);
+        const inspection=action('Record inspection',()=>openInspection(a),serialView() && editSerial);
+        actions.append(inspection);
+        if (editSerial) {
+          const serial=action(a.serial?'Edit serial number':'Add serial number',()=>openSerial(a),!serialView());
+          if (serialView()) actions.prepend(serial); else actions.append(serial);
+        }
         detail.append(actions);
       }
       sourceDetails(a);
@@ -364,7 +439,7 @@
     formField(grid,'due_on','Next due','date');
     formField(grid,'tag','Tag or certificate reference');
     if (!coatesRental(asset)) formField(grid,'physical_ref',/^coates\b/i.test(asset.owner || '')?'Coates asset no.':'Physical mark or engraving','text',asset.physical_ref);
-    formField(grid,'serial','Serial number','text',asset.serial);
+    if (serialApplicable(asset)) formField(grid,'serial','Serial number','text',asset.serial);
     formField(grid,'notes','Notes or follow-up','textarea');
     saveForm(form,'records',{asset_id:asset.id},'Save inspection');
   }
@@ -374,7 +449,6 @@
     formField(grid,'category','Register','select',stock?.category||category,true,categories);
     formField(grid,'description','Equipment description','text',stock?.description,true);
     const mark=formField(grid,'physical_ref','Individual asset mark or engraving','text','',true);
-    formField(grid,'serial','Serial number');
     const owner=formField(grid,'owner','Owner','text',stock?.owner);
     const markLabel=()=>{mark.parentNode.firstChild.textContent=/^coates\b/i.test(owner.value.trim())?'Coates asset no. *':'Individual asset mark or engraving *';};
     owner.addEventListener('input',markLabel); markLabel();
@@ -394,9 +468,11 @@
     get('search').value=''; get('owner').value=''; get('filter').value=''; get('scope').value='all'; get('serialfilter').value=''; currentPage=0; draw(); get('search').focus();
   });
   get('prev').addEventListener('click',()=>{currentPage--;draw();}); get('next').addEventListener('click',()=>{currentPage++;draw();});
-  let active=view.classList.contains('on');
-  new MutationObserver(()=>{const open=view.classList.contains('on');if(open!==active){active=open;if(open)load();}})
-    .observe(view,{attributes:true,attributeFilter:['class']});
+  const isEquipmentOpen=()=>view.classList.contains('on') && !view.hasAttribute('data-ir-sds');
+  let active=isEquipmentOpen();
+  new MutationObserver(()=>{const open=isEquipmentOpen();if(open!==active){active=open;if(open)load();}})
+    .observe(view,{attributes:true,attributeFilter:['class','data-ir-sds']});
+  view.addEventListener('register-sheets-change',()=>{shownCategory='';drawCategories();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && active && !dialog.open)load();});
   drawCategories(); if(active)load();
 })();

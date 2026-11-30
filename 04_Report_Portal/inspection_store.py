@@ -160,9 +160,8 @@ def _assets(db, catalogue):
     for asset in assets.values():
         asset.setdefault("source", "rental")
         asset["owner"] = inspection_catalog.register_owner(asset.get("owner", ""), asset["description"])
-        if "registers" not in asset:
-            asset["registers"] = inspection_catalog.register_memberships(
-                asset["category"], asset["description"], subtype=asset.get("subtype", ""))
+        if not asset["in_inventory"] or "serial_applicable" not in asset:
+            asset.update(inspection_catalog.register_fields(asset))
         asset.setdefault("workbook_evidence", {})
         asset.setdefault("owner_testing", None)
         asset.setdefault("coates_declaration", None)
@@ -185,7 +184,15 @@ def _event(row, asset):
 
 
 def _details(asset, latest, count, today):
-    return dict(asset, latest=latest, inspection_count=count, status=_state(latest, today))
+    record = dict(asset, latest=latest, inspection_count=count, status=_state(latest, today))
+    if not asset["serial_applicable"]:
+        # The original workbook and event history remain available as source evidence.
+        # A previously entered serial is never a current identifier for a battery pack.
+        record["serial"] = ""
+        record["workbook_evidence"] = {k: v for k, v in asset["workbook_evidence"].items() if k != "serial"}
+        if latest:
+            record["latest"] = dict(latest, serial="")
+    return record
 
 
 def view(data_dir, asset_id=None):
@@ -262,9 +269,12 @@ def submit(data_dir, kind, body):
         if kind == "asset":
             import inspection_catalog
             asset["owner"] = inspection_catalog.register_owner(asset["owner"], asset["description"])
+            asset.update(inspection_catalog.register_fields(asset))
             if asset["owner"] == "MMG" and _now().date().isoformat().startswith("2026-11"):
                 asset["owner_testing"] = inspection_workbook_evidence.OWNER_TESTING
-        elif kind == "serial":
+        if fields.get("serial") and not asset["serial_applicable"]:
+            raise RegisterError("This battery pack is tracked by its asset number. Leave the serial number blank.")
+        if kind == "serial":
             current_serial = asset.get("serial", "")
             if current_serial == fields["serial"]:
                 # Keep a retry receipt without logging an edit that never happened.

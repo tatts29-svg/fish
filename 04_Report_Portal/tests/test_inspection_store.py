@@ -165,6 +165,60 @@ class InspectionStore(unittest.TestCase):
         item = store.view(self.root, key)["asset"]
         self.assertEqual((item["coates_declaration"], item["status"], item["inspection_count"]), (role, "failed", 1))
 
+    def test_battery_packs_keep_physical_marks_and_preserve_previously_entered_record(self):
+        existing = self.projection["assets"][0]
+        key = existing["id"]
+        legacy = inspection(serial="OLD-DATA", physical_ref="SD-MARK", tag="T1")
+        store.submit(self.root, "inspection", legacy)
+        previous_edit = {"request_id": str(uuid.uuid4()), "asset_id": key, "previous_serial": "OLD-DATA",
+                         "serial": "ORIGINAL-EDIT"}
+        store.submit(self.root, "serial", previous_edit)
+        workbook_fields = {"serial": "WORKBOOK-OLD", "make": "Example"}
+        existing.update(description="Motorola radio battery", scope="Battery pack", subtype="Radio batteries",
+                        registers=["electrical", "radio", "battery"], workbook_evidence=workbook_fields)
+        for offline in (False, True):
+            if offline:
+                # Simulate an earlier ledger snapshot saved before packs had a separate register.
+                with closing(store._connect(self.root)) as db, db:
+                    snapshot = dict(existing, serial="OLD-DATA", source="Rental Stock")
+                    db.execute("UPDATE inspection_assets SET snapshot=? WHERE id=?", (json.dumps(snapshot), key))
+                self.projection["assets"].clear()
+            report = store.view(self.root, key)
+            row = report["asset"]
+            self.assertFalse(row["serial_applicable"])
+            self.assertEqual((row["physical_ref"], row["serial"], row["latest"]["serial"]), ("SD-MARK", "", ""))
+            self.assertIn("radio_battery", row["registers"])
+            self.assertNotIn("serial", row["workbook_evidence"])
+            self.assertEqual(report["history"][0]["serial"], "OLD-DATA")
+            self.assertEqual(workbook_fields["serial"], "WORKBOOK-OLD")
+            self.assertEqual(store.submit(self.root, "inspection", legacy)["asset_id"], key)
+            self.assertEqual(store.submit(self.root, "serial", previous_edit)["asset_id"], key)
+            self.assertEqual([change["serial"] for change in report["serial_changes"]], ["ORIGINAL-EDIT"])
+            new_serial = {"request_id": str(uuid.uuid4()), "asset_id": key, "serial": "X", "previous_serial": ""}
+            for kind, payload in (("serial", new_serial), ("inspection", inspection(serial="X"))):
+                with self.assertRaisesRegex(store.RegisterError, "tracked by its asset number"):
+                    store.submit(self.root, kind, payload)
+            self.assertEqual(store.view(self.root, key)["asset"]["inspection_count"], 1)
+        store.submit(self.root, "inspection", inspection(tag="T2"))
+        self.assertEqual(store.view(self.root, key)["asset"]["inspection_count"], 2)
+
+    def test_pack_enrolment_rejects_serial_and_eligible_tools_and_radios_accept_it(self):
+        cases = [("radio_battery", "PMNN", False), ("battery", "Milwaukee battery pack", False),
+                 ("other", "Motorola radio battery", False), ("radio", "Motorola radio", True),
+                 ("battery", "Cordless drill", True), ("electrical", "Radio battery charger 240V", True)]
+        for i, (category, description, allowed) in enumerate(cases):
+            payload = enrollment(category=category, description=description,
+                                 physical_ref=f"REF-{i}", source_ref="", serial="000TEST")
+            with self.subTest(description=description):
+                if not allowed:
+                    with self.assertRaisesRegex(store.RegisterError, "tracked by its asset number"):
+                        store.submit(self.root, "asset", payload)
+                    payload["serial"] = ""
+                key = store.submit(self.root, "asset", payload)["asset_id"]
+                saved = store.view(self.root, key)["asset"]
+                self.assertEqual((saved["serial_applicable"], saved["serial"]), (allowed, payload["serial"]))
+                self.assertEqual(saved["physical_ref"], f"REF-{i}")
+
     def test_status_and_dates(self):
         for field, value in (("inspected_on", "2026-12-01"), ("inspected_on", "20261101"), ("inspector", " "),
                              ("due_on", "2026-11-18"), ("result", "unrecorded"), ("tag", 123)):

@@ -28,6 +28,7 @@ ITEM = "SiteIQ item number"
 PRODUCT = "Product / stock code"
 SERIAL = "Serial number"
 BASELINE = "Serial number at download"
+SERIAL_ALLOWED = "Serial number applies"
 CORE = ("Inspection date", "Result", "Inspector")
 DETAILS = ("Location checked", "Test type / readings", "Inspection findings", "Lifting / inspection details",
            "Manufacturer / model", "Date manufactured", "Date first used", "WLL from stock (t)", "Length from stock (m)")
@@ -90,13 +91,21 @@ def _read_stream(stream):
             rows = book[sheet].iter_rows(min_row=4, values_only=True)
             headers = list(next(rows, ()))
             legacy_radio_sheet = category == "radio" and "Radio batteries" not in book
-            required = {*CORE, "Next due", MARK, ITEM, PRODUCT, "Equipment description", "Owner", "Serial number",
+            legacy_electrical_sheet = category == "electrical" and SERIAL_ALLOWED not in headers
+            required = {*CORE, "Next due", MARK, ITEM, PRODUCT, "Equipment description", "Owner",
                         "Test tag / certificate no.", "Action / notes"}
+            if category != "radio_battery":
+                required.add(SERIAL)
             if not required.issubset(headers) or len(set(headers)) != len(headers):
                 raise ValueError("register headers differ from the MMG workbook")
             for line, values in enumerate(rows, 5):
                 label = f"{sheet} row {line}"
                 row = {h: cell_text(v) for h, v in zip(headers, values)}
+                # Earlier exports may carry a serial column for individual battery packs.
+                if (category == "radio_battery" or key(row.get(SERIAL_ALLOWED, "")) == "false"
+                        or row.get("Equipment group") in ("Power-tool batteries", "Radio batteries")):
+                    row[SERIAL] = ""
+                    row.pop(BASELINE, None)
                 inspection = any(row.get(h) for h in INTENT)
                 serial_changed = BASELINE in row and row[BASELINE] != row[SERIAL]
                 if not inspection and not serial_changed:
@@ -113,6 +122,8 @@ def _read_stream(stream):
                     asset = {"category": category, "physical_ref": asset_mark(row["Owner"], row[ITEM], row[MARK])}
                     if legacy_radio_sheet:
                         asset["legacy_radio_sheet"] = True
+                    if legacy_electrical_sheet:
+                        asset["legacy_electrical_description"] = row["Equipment description"]
                     prepared.append((label, row[ITEM], asset, {"serial": row[SERIAL], "previous_serial": row[BASELINE]}))
                     continue
                 if any(not row[k] for k in CORE):
@@ -148,6 +159,8 @@ def _read_stream(stream):
                         raise ValueError(f"{field} exceeds the register's field limits")
                 if legacy_radio_sheet:
                     asset["legacy_radio_sheet"] = True
+                if legacy_electrical_sheet:
+                    asset["legacy_electrical_description"] = row["Equipment description"]
                 entry = (key(row[ITEM] or row[MARK]), inspected, key(body["inspector"]), key(body["tag"]))
                 if entry in recorded:
                     raise ValueError("duplicate inspection for the same asset, date, inspector and tag")
@@ -176,6 +189,7 @@ def plan(rows, register, history):
     for label, item, asset, body in rows:
         asset = dict(asset)
         legacy_radio_sheet = asset.pop("legacy_radio_sheet", False)
+        legacy_electrical = asset.pop("legacy_electrical_description", "")
         mark = key(asset["physical_ref"])
         if mark in product_ids:
             raise ValueError(f"{label}: this marking belongs to a stock product")
@@ -188,11 +202,19 @@ def plan(rows, register, history):
             memberships = {register_asset['category'], *register_asset.get('registers', ())}
             if legacy_radio_sheet and 'radio_battery' in memberships:
                 memberships.add('radio')
+            if (item and legacy_electrical and key(legacy_electrical) == key(register_asset.get('description') or '')
+                    and memberships.intersection({'battery', 'radio', 'radio_battery', 'other'})):
+                memberships.add('electrical')
             if asset["category"] not in memberships or (mark and (marks[mark] | numbers[mark]) - {aid}):
                 raise ValueError(f"{label}: the marking or category points to a different asset")
             if aid in additions and (key(additions[aid]["description"]) != key(asset["description"]) or
                                      key(additions[aid]["source_ref"]) != key(asset["source_ref"])):
                 raise ValueError(f"{label}: this marking is used on another entry with different equipment details")
+            if register_asset.get("serial_applicable") is False or 'radio_battery' in memberships:
+                if "inspected_on" not in body:
+                    continue
+                body = {k: v for k, v in body.items() if k != "previous_serial"}
+                body["serial"] = ""
             current_serial = register_asset.get("serial") or ""
             if "previous_serial" in body:
                 if current_serial not in (body["previous_serial"], body["serial"]):
@@ -238,6 +260,8 @@ def plan(rows, register, history):
             histories[aid] = [] if aid in additions else history(aid)
         existing = [e for e in histories[aid] if (e["inspected_on"],key(e["inspector"]),key(e.get("tag",""))) == fingerprint[1:]]
         if existing:
+            if assets[aid].get("serial_applicable") is False or asset["category"] == "radio_battery":
+                existing = [dict(e, serial="") for e in existing]
             if item:
                 owner = assets[aid].get("owner") or asset["owner"]
                 existing = [dict(e, physical_ref=asset_mark(owner, item, e.get("physical_ref") or "")) for e in existing]
