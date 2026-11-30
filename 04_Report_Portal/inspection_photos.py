@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 
-from inspection_catalog import classify
 from qr_product_art import media_key, published_mmg_snapshot
 
 
@@ -79,6 +78,8 @@ def _picture(web, data, index, *, stock=False):
 
 
 def catalogue(web):
+    from inspection_catalog import classify
+
     data = published_mmg_snapshot(web)
     if not data:
         return {}
