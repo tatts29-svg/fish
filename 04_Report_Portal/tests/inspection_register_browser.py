@@ -1,5 +1,7 @@
 """Exercise the delivered MMG register, using real scoped HTTP requests and a temporary ledger."""
+import base64
 import datetime as dt
+import io
 import json
 import os
 import re
@@ -7,6 +9,7 @@ import shutil
 import uuid
 from pathlib import Path
 from unittest.mock import patch
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 from staff_worker_numbers_browser import PortalHTTPCase, publish, server
 
@@ -37,6 +40,21 @@ def seed_report(root):
     inventory[-1].update(barcode='',family='Cordless Equipment',product='Power Tool Battery')
     append('tool','CHARGER-005','M18 battery charger 240V')
     inventory[-1].update(barcode='',family='Electrical',product='Battery Charger')
+    def picture(size, colour):
+        encoded = io.BytesIO()
+        Image.new('RGB', (size, size), colour).save(encoded, format='PNG')
+        return 'data:image/png;base64,' + base64.b64encode(encoded.getvalue()).decode()
+
+    light = 'Earth Leakage Power Pack Device - 15A'
+    index = len(data['pics'])
+    data['pics'].append(picture(20, '#334455'))
+    data.setdefault('detail_pics', {})[str(index)] = picture(55, '#446688')
+    data['tools'][light.upper()] = dict(name=light, pic=index, var='TEST-RG', own='Coates')
+    data['assets'].append(dict(i='TEST-RG-301', dk=light.upper(), own='Coates'))
+    data['utilisation']['variants'].append(dict(name=light, variant='TEST-RG', assets=[{'id':'TEST-RG-301'}], pic=index))
+    stock = len(data['cpics'])
+    data['cpics'].append(picture(24, '#ddeeff'))
+    data['clines'].append(dict(sku='SLING-SKU', name='Sling - Endless - Round - 2T - 3M', cp=stock))
     updated = html[:marker.start(2)] + json.dumps(data).replace('<',r'\u003c') + html[marker.end(2):]
     path.write_text(updated)
     return updated
@@ -108,10 +126,29 @@ def exercise(browser, host, role, width):
         expect(row).to_have_count(1)
         expect(row).to_contain_text('Coates asset no. TEST-RG-301')
         expect(row).to_contain_text('Scan barcode COA~0321')
+        thumb = row.locator('img.ir-product-image')
+        expect(thumb).to_have_js_property('naturalWidth', 20)
+        expect(thumb).to_have_attribute('loading', 'lazy')
+        expect(thumb).to_have_attribute('alt', '')
+        if role == 'client':
+            thumb_path = thumb.get_attribute('src')
+            frame = row.locator('.ir-product-photo')
+            initial = frame.bounding_box()
+            page.route('**' + thumb_path, lambda route: route.fulfill(status=404, body=''))
+            page.reload()
+            search.fill('TEST-RG-301')
+            expect(frame).to_have_attribute('aria-label', 'Product photo unavailable')
+            expect(row.locator('img')).to_have_count(0)
+            fallback = frame.bounding_box()
+            assert (initial['width'], initial['height']) == (fallback['width'], fallback['height'])
+            page.unroute('**' + thumb_path)
         search.fill('COA~0321')
         expect(row).to_contain_text('Coates asset no. TEST-RG-301')
         row.click()
         dlg=pane.locator('dialog[data-ir="dialog"]')
+        detail_image = dlg.locator('.ir-product-photo-detail img')
+        expect(detail_image).to_have_js_property('naturalWidth', 55)
+        expect(detail_image).to_have_attribute('alt', re.compile('Product reference.*Earth Leakage'))
         if role=='store':
             dlg.get_by_role('button',name='Record inspection').click()
             yesterday=(dt.datetime.now(dt.timezone(dt.timedelta(hours=10))).date()-dt.timedelta(days=1)).isoformat()
@@ -131,6 +168,8 @@ def exercise(browser, host, role, width):
             search.fill(code)
             expect(row).to_have_count(0)
         search.fill('TEST-LEAD-202')
+        expect(row.locator('.ir-photo-missing')).to_have_attribute('aria-label', 'Product photo unavailable')
+        expect(row.locator('img')).to_have_count(0)
         if role=='store':
             expect(row.locator('.ir-pill')).to_contain_text('Coates compliant')
             expect(row.locator('.ir-pill')).to_have_attribute('data-colour','yellow')
@@ -251,6 +290,7 @@ def exercise(browser, host, role, width):
         if role=='store':
             line=pane.locator('.ir-stock-row').filter(has_text='SLING-SKU')
             expect(line).to_be_visible()
+            expect(line.locator('img.ir-product-image')).to_have_js_property('naturalWidth', 24)
             line.get_by_role('button',name='Add physical item').click()
             expect(dlg.locator('select[name="category"] option[value="other"]')).to_have_count(0)
             dlg.get_by_label('Individual asset mark').fill('SLING-TAG-007')

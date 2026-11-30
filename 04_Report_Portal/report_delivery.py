@@ -18,6 +18,7 @@ except ImportError:  # Minimal/offline installations can still serve gzip.
 
 import upload_receipt
 import qr_product_art
+import inspection_photos
 from stocktake_store import QUEENSLAND, report_version
 from portal_design import upgrade_saved_dashboard
 from mobile_brand import web_report_html
@@ -339,6 +340,10 @@ class WebReport:
     @cached_property
     def product_references(self):
         return qr_product_art.catalogue(self)
+
+    @cached_property
+    def inspection_pictures(self):
+        return inspection_photos.catalogue(self)
 
 
 class ReportCache:

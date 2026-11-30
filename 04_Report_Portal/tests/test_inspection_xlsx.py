@@ -1,8 +1,10 @@
 from datetime import datetime
 from io import BytesIO
 import unittest
+from zipfile import ZipFile
 
 from openpyxl import load_workbook
+from PIL import Image
 from inspection_xlsx import build
 
 
@@ -60,6 +62,41 @@ class InspectionWorkbook(unittest.TestCase):
         book = self.load()
         for sheet in ('Electrical', 'Height safety', 'Lifting', 'Radios', 'Radio batteries', 'Battery gear', 'Stock quantities'):
             self.assertEqual(book[sheet]['A3'].value, self.reg['catalogue_notice'])
+
+    def test_embeds_one_small_photo_for_repeated_items_across_register_and_stock_sheets(self):
+        image = BytesIO()
+        Image.new('RGB', (450, 300), 'navy').save(image, 'PNG')
+        media = {'example.png': ('image/png', image.getvalue()), 'corrupt.png': ('image/png', b'bad')}
+        self.reg['assets'][0]['photo_url'] = '/report-media/example.png'
+        self.reg['assets'][0]['photo_caption'] = 'Example supplier catalogue'
+        self.reg['assets'][1]['photo_url'] = '/report-media/corrupt.png'
+        self.reg['assets'].append(dict(self.reg['assets'][1], id='site:124', photo_url='https://example.invalid/photo.jpg'))
+        self.reg['stock_lines'][0]['photo_url'] = '/report-media/example.png'
+        output = build(self.reg, images=media)
+        with ZipFile(BytesIO(output)) as archive:
+            pictures = [name for name in archive.namelist() if name.startswith('xl/media/')]
+            self.assertEqual(len(pictures), 1)
+            with Image.open(BytesIO(archive.read(pictures[0]))) as thumbnail:
+                self.assertEqual(thumbnail.size, (128, 85))
+        book = load_workbook(BytesIO(output))
+        self.addCleanup(book.close)
+        for name, image_cell in [('Electrical', 'A5'), ('Latest inspections', 'B5'),
+                                 ('Stock quantities', 'C5'), ('Lifting', 'A7')]:
+            sheet = book[name]
+            self.assertEqual(len(sheet._images), 1)
+            anchor = sheet._images[0].anchor
+            cell = sheet[image_cell]
+            self.assertEqual(anchor.editAs, 'twoCell')
+            self.assertEqual((anchor._from.row, anchor._from.col), (cell.row - 1, cell.column - 1))
+            self.assertEqual((anchor.to.row, anchor.to.col), (anchor._from.row, anchor._from.col))
+            self.assertEqual(cell.alignment.indent, 6)
+            self.assertGreater(sheet.row_dimensions[cell.row].height, 36)
+        self.assertEqual(book['Electrical']['A5'].value, '=SUM(1,2)')
+        self.assertEqual(book['Electrical']['A5'].comment.text, 'Example supplier catalogue')
+        self.assertIn('Photos show the product type.', book['Electrical']['A2'].value)
+        self.assertEqual(book['Electrical']['D5'].value, '=008')
+        self.assertEqual(book['Lifting'].row_dimensions[5].height, 29)
+        self.assertEqual(book['Lifting']['A5'].alignment.indent, 0)
 
     def test_retired_equipment_is_absent_from_download_and_compliance_counts(self):
         owner = {"company": "MMG", "month": "2026-11", "colour": "Yellow"}

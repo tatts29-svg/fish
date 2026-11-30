@@ -51,6 +51,7 @@ if kit_code not in sys.path:
     sys.path.append(kit_code)
 
 import inspection_store
+import inspection_photos
 import stocktake_store
 import sds_library
 import swms_store
@@ -1203,9 +1204,14 @@ class Handler(BaseHTTPRequestHandler):
                         raise inspection_store.RegisterError("Choose one asset to view its inspection history.")
                     asset_id = ids[0]
                 result = inspection_store.view(DATA_DIR, asset_id)
+                try:
+                    report = self._published_report()
+                except OSError:
+                    report = None
+                inspection_photos.attach(result, report.inspection_pictures if report is not None else {})
                 if path == "/inspections/register.xlsx":
                     from inspection_xlsx import build as inspection_workbook
-                    return self._send(200, inspection_workbook(result),
+                    return self._send(200, inspection_workbook(result, images=report.images if report is not None else None),
                                       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                       headers=[("Content-Disposition", 'attachment; filename="MMG_Inspection_Register.xlsx"')])
                 result["can_edit"] = editable and not result.get("catalogue_notice")
@@ -1587,6 +1593,20 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, ("Loaded {} ({:,} bytes).".format(name, size)).encode(), "text/plain")
 
 
+def _warm_register_pictures(register):
+    """Prepare the shared product-photo index without delaying the health endpoint."""
+    try:
+        report = _web_report.load(os.path.join(DATA_DIR, "report.html"), mmg_job=JOB_DIR)
+        inspection_photos.attach(register, report.inspection_pictures)
+        assets, lines = register["assets"], register["stock_lines"]
+        with_photo = sum(bool(asset.get("photo_url")) for asset in assets)
+        stock_with_photo = sum(bool(line.get("photo_url")) for line in lines)
+        print(f"MMG register product photos: {with_photo}/{len(assets)} assets, "
+              f"{stock_with_photo}/{len(lines)} stock lines.", flush=True)
+    except (OSError, ValueError):
+        print("MMG register photo catalogue unavailable at startup.", flush=True)
+
+
 def main():
     port = int(os.environ.get("PORT", "8080"))
     if os.environ.get("MMG_NOVEMBER_REGISTER_DATA") and is_mmg(JOB_DIR):
@@ -1602,6 +1622,7 @@ def main():
                   f"{counts['radio_battery']} radio batteries, {counts['battery']} battery gear, "
                   f"{packs} battery packs tracked by asset marking, "
                   f"{declared} covered by Coates declarations.", flush=True)
+            threading.Thread(target=_warm_register_pictures, args=(register,), daemon=True).start()
         except (OSError, sqlite3.Error, inspection_store.RegisterError):
             print("MMG equipment registers could not be loaded at startup.", flush=True)
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

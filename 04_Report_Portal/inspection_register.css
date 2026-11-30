@@ -40,7 +40,17 @@ html[data-theme=light] #v-registers :where([data-ir="content"],.ir-dialog) :is(i
 #v-registers :focus-visible,.ir-open:focus-visible{outline:2px solid var(--ortx);outline-offset:2px}
 .ir-listhead,.ir-pages{display:flex;gap:.5rem;align-items:center;justify-content:space-between;color:var(--mu);font-size:.8rem;margin-block:.7rem;flex-wrap:wrap}
 .ir-list,.ir-history{list-style:none;margin:0;padding:0}.ir-list>li+li,.ir-history>li+li{border-top:1px solid var(--line)}
-.ir-open,.ir-stock-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.8rem;width:100%;padding:.7rem .3rem;text-align:start}
+.ir-open,.ir-stock-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.8rem;width:100%;padding:.7rem .3rem;text-align:start}
+.ir-product-photo{
+  display:grid;position:relative;place-items:center;width:3.75rem;aspect-ratio:1;overflow:hidden;box-sizing:border-box;
+  border:1px solid color-mix(in srgb,var(--or) 20%,var(--line));border-radius:.5rem;background:#17191c;
+}
+.ir-product-image{display:block;width:100%;height:100%;object-fit:contain}
+.ir-open:is(:hover,:focus-visible) .ir-product-photo:not(.ir-photo-missing){border-color:color-mix(in srgb,var(--or) 56%,var(--line))}
+.ir-photo-missing{background:var(--panel2);border-color:var(--line);color:var(--mu)}
+.ir-photo-missing::before,.ir-photo-missing::after{content:"";position:absolute;border:1.5px solid currentColor;opacity:.68}
+.ir-photo-missing::before{width:1.22rem;height:.87rem;border-radius:.2rem}
+.ir-photo-missing::after{width:.4rem;height:.4rem;border-radius:100%}
 .ir-open{border:0;background:transparent;color:var(--tx);font:inherit;cursor:pointer}
 .ir-open:hover{background:var(--hover)}
 .ir-entry,.ir-status-col{display:grid;gap:.18rem;min-width:0}
@@ -65,6 +75,11 @@ html[data-theme=light] #v-registers :where([data-ir="content"],.ir-dialog) :is(i
 .ir-dialog{margin:auto;width:min(40rem,calc(100% - 1.5rem));max-height:88dvh;overflow:auto;border:1px solid var(--line);border-top:3px solid var(--or);border-radius:.85rem;background:var(--panel);color:var(--tx);padding:1.1rem;box-shadow:0 14px 50px #0005}
 .ir-dialog::backdrop{background:var(--scrim)}
 .ir-dialog-head{display:flex;align-items:start;justify-content:space-between;gap:.65rem;margin-bottom:.85rem}.ir-dialog-head h3{overflow-wrap:anywhere}
+.ir-dialog-subject{display:flex;align-items:center;min-width:0;gap:.85rem}
+.ir-dialog-subject [data-ir=dialog-photo]{flex:none}
+.ir-product-photo-detail{width:6.5rem}
+.ir-photo-caption{display:block;margin-top:.25rem;color:var(--mu);font-size:.76rem;overflow-wrap:anywhere}
+.ir-dialog-subject:has(.ir-photo-missing) .ir-photo-caption{display:none}
 .ir-dialog .btn{flex-shrink:0}
 .ir-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ir-form-grid .ir-wide{grid-column:1/-1}
@@ -131,8 +146,12 @@ html[data-theme=light] #v-registers :where([data-ir="content"],.ir-dialog) :is(i
   .ir-authorities .ir-declaration{gap:.35rem}.ir-declaration-title small,.ir-guide-text small{font-size:.72rem}
   .ir-metric{padding:.43rem .5rem}.ir-metric dt{font-size:.72rem}
   .ir-categories button{font-size:.8rem}.ir-nav-count{font-size:.68rem}
-  .ir-open{grid-template-columns:minmax(0,1fr);gap:.3rem;padding:.6rem 1.25rem .6rem .15rem}
-  .ir-status-col{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .5rem;max-width:none;text-align:start}
+  .ir-open,.ir-stock-row{grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.3rem .55rem}
+  .ir-open{padding:.6rem 1.25rem .6rem .15rem}
+  .ir-open>.ir-product-photo,.ir-stock-row>.ir-product-photo{grid-row:1 / span 2;width:3.15rem}
+  .ir-status-col{grid-column:2;display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .5rem;max-width:none;text-align:start}
+  .ir-stock-row>.btn{grid-column:2;justify-self:start}
+  .ir-dialog-subject{gap:.55rem}.ir-product-photo-detail{width:4.25rem}
 }
 
 .ir-tag-guide{margin:.9rem 0 .75rem}

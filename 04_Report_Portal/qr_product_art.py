@@ -15,8 +15,8 @@ def _norm(name):
     return ' '.join(name.casefold().split()) if isinstance(name, str) else ''
 
 
-def catalogue(web):
-    """Retain only exact asset/name associations reaching a job-pack product image."""
+def published_mmg_snapshot(web):
+    """Read the MMG catalogue after embedded pictures have become protected media URLs."""
     marker = b'const D='
     start = web.html.find(marker)
     if start < 0:
@@ -25,6 +25,22 @@ def catalogue(web):
         data, _ = json.JSONDecoder().raw_decode(web.html[start + len(marker):].decode('utf-8'))
         if _norm(data['job']['title']) != 'mmg dugald river':
             return None
+        return data
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def media_key(web, url):
+    match = _REFERENCE.fullmatch(url) if isinstance(url, str) else None
+    return match[1] if match and match[1] in web.images else None
+
+
+def catalogue(web):
+    """Retain only exact asset/name associations reaching a job-pack product image."""
+    data = published_mmg_snapshot(web)
+    if not data:
+        return None
+    try:
         snapshot = datetime.strptime(data['asat'], '%d %b %Y %H:%M').isoformat(timespec='minutes')
         tools, pictures, assets = data['tools'], data['pics'], data['assets']
         if not isinstance(tools, dict) or not isinstance(pictures, list) or not isinstance(assets, list):
@@ -39,10 +55,9 @@ def catalogue(web):
         picture_number = tool.get('pic')
         if type(picture_number) is not int or not 0 <= picture_number < len(pictures):
             continue
-        ref = pictures[picture_number]
-        match = _REFERENCE.fullmatch(ref) if isinstance(ref, str) else None
-        if match and match[1] in web.images and _norm(tool.get('name')):
-            approved[code] = (_norm(tool['name']), match[1])
+        key = media_key(web, pictures[picture_number])
+        if key and _norm(tool.get('name')):
+            approved[code] = (_norm(tool['name']), key)
     index = {}
     for asset in assets:
         if not isinstance(asset, dict):

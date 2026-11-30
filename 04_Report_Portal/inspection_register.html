@@ -37,7 +37,13 @@
   <!-- ir-sheet-pane -->
   </div>
   <dialog class="ir-dialog" data-ir="dialog" aria-labelledby="ir-dialog-title">
-    <div class="ir-dialog-head"><h3 id="ir-dialog-title"></h3><button type="button" class="btn ghost" data-ir="close" aria-label="Close asset details">Close</button></div>
+    <div class="ir-dialog-head">
+      <div class="ir-dialog-subject">
+        <span data-ir="dialog-photo" hidden></span>
+        <div><h3 id="ir-dialog-title"></h3><small class="ir-photo-caption" data-ir="photo-caption" hidden></small></div>
+      </div>
+      <button type="button" class="btn ghost" data-ir="close" aria-label="Close asset details">Close</button>
+    </div>
     <div data-ir="detail"></div><p class="ir-status" data-ir="feedback" role="status" aria-live="polite"></p>
   </dialog>
 </section>

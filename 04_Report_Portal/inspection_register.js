@@ -144,6 +144,31 @@
     return badge;
   }
   function assetName(asset) { return asset.description || asset.physical_ref || asset.source_ref || 'Equipment'; }
+  function productPhoto(item, detailView=false) {
+    const frame=el('span',null,'ir-product-photo');
+    if (detailView) frame.classList.add('ir-product-photo-detail');
+    const thumbnail=item.photo_url;
+    const source=detailView && item.photo_detail_url || thumbnail;
+    const unavailable=()=>{
+      frame.replaceChildren();
+      frame.classList.add('ir-photo-missing');
+      frame.title='Product photo unavailable';
+      frame.setAttribute('role','img');
+      frame.setAttribute('aria-label',frame.title);
+    };
+    if (!source) { unavailable(); return frame; }
+    frame.title=item.photo_caption || 'Product reference';
+    const image=el('img',null,'ir-product-image');
+    image.alt=detailView?'Product reference for '+assetName(item):'';
+    image.loading=detailView?'eager':'lazy';
+    image.decoding='async';
+    image.width=image.height=detailView?104:60;
+    image.addEventListener('error',()=>{
+      if (thumbnail && image.getAttribute('src')!==thumbnail) image.src=thumbnail;
+      else unavailable();
+    });
+    image.src=source; frame.append(image); return frame;
+  }
   function coatesRental(asset) {
     return /^coates\b/i.test(asset.owner || '') && (String(asset.id).startsWith('rental:') || asset.source==='Rental Stock');
   }
@@ -245,7 +270,7 @@
       else if (evidence.electrical_test_no) status.append(el('small','Electrical test ID '+evidence.electrical_test_no));
       else if (evidence.inspection_month) status.append(el('small','Workbook · '+monthLabel(evidence.inspection_month)));
     }
-    button.append(name,status); li.append(button); return li;
+    button.append(productPhoto(asset),name,status); li.append(button); return li;
   }
   function stockRow(stock) {
     const li=el('li',null,'ir-stock-row'), copy=el('span',null,'ir-entry');
@@ -256,7 +281,7 @@
       const recorded=[stock.workbook_available!=null?stock.workbook_available+' available':'',stock.workbook_issued!=null?stock.workbook_issued+' issued':''].filter(Boolean);
       if (recorded.length) copy.append(el('small','Workbook · '+stamp(stock.workbook_stock_as_at)+' · '+recorded.join(' · ')));
     }
-    li.append(copy);
+    li.append(productPhoto(stock),copy);
     if (catalog.can_edit && (stock.category==='lifting' || stock.category==='height')) {
       li.append(action('Add physical item',()=>openEnrol(stock),true));
     }
@@ -383,6 +408,8 @@
   function startDialog(title) {
     if (!dialog.open) dialog.showModal();
     document.getElementById('ir-dialog-title').textContent=title;
+    get('dialog-photo').replaceChildren(); get('dialog-photo').hidden=true;
+    get('photo-caption').textContent=''; get('photo-caption').hidden=true;
     detail.replaceChildren(); say('feedback',''); return ++detailSequence;
   }
   function closeDialog() { if (!saving) dialog.close(); }
@@ -414,6 +441,12 @@
       if (seq!==detailSequence || !dialog.open) return;
       const a=data.asset;
       document.getElementById('ir-dialog-title').textContent=assetName(a);
+      const photoSlot=get('dialog-photo'), caption=get('photo-caption');
+      photoSlot.replaceChildren(productPhoto(a,true)); photoSlot.hidden=false;
+      if (a.photo_url || a.photo_detail_url) {
+        caption.textContent=a.photo_caption || 'Product reference';
+        caption.hidden=false;
+      }
       let lead=pill(a);
       if (a.status==='unrecorded' && a.coates_declaration) lead=declaredBadge(a);
       else if (a.status==='unrecorded' && a.owner_testing) {

@@ -3,13 +3,20 @@ from calendar import month_name
 from datetime import date
 from io import BytesIO
 import re
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.comments import Comment
+from openpyxl.drawing.image import Image as ExcelImage
+from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, TwoCellAnchor
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.utils.units import pixels_to_EMU
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table, TableStyleInfo
+from openpyxl.writer.excel import ExcelWriter
+from PIL import Image
 
 from tag_colours import TAG_PERIODS, declaration_tag
 
@@ -71,7 +78,58 @@ def _value(cell, value):
         cell.value = value
 
 
-def _sheet(book, title, caption, headers, records, *, editable=False, source="", tag_guide=False):
+class _PhotoWorkbookWriter(ExcelWriter):
+    def _write_images(self):
+        # Each drawing has its own cell anchor. All uses of a product point to one JPEG.
+        self._images = list({image.path: image for image in self._images}.values())
+        super()._write_images()
+
+
+def _thumbnails(register, images):
+    result = {}
+    if not images:
+        return result
+    urls = dict.fromkeys(row.get('photo_url') for group in ('assets', 'stock_lines')
+                         for row in register.get(group, ()))
+    for url in urls:
+        if not url or not url.startswith('/report-media/'):
+            continue
+        media = images.get(url.removeprefix('/report-media/'))
+        if not media:
+            continue
+        try:
+            with Image.open(BytesIO(media[1])) as source:
+                source.draft(source.mode, (128, 128))
+                source.thumbnail((128, 128), Image.Resampling.LANCZOS)
+                rgba = source.convert('RGBA')
+                picture = Image.new('RGB', source.size, 'white')
+                picture.paste(rgba, mask=rgba.getchannel('A'))
+                output = BytesIO()
+                picture.save(output, format='JPEG', quality=85)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            continue
+        result[url] = (f'/xl/media/product{len(result) + 1}.jpeg', output.getvalue())
+    return result
+
+
+def _place_thumbnail(sheet, cell, photo):
+    path, data = photo
+    image = ExcelImage(BytesIO(data))
+    image._path = path
+    scale = 44 / max(image.width, image.height)
+    width, height = round(image.width * scale), round(image.height * scale)
+    left, top = 4 + (44 - width) // 2, 4 + (44 - height) // 2
+    # Both corners sit inside the description cell so filtering/sorting keeps the image with its item.
+    start = AnchorMarker(col=cell.column - 1, row=cell.row - 1,
+                         colOff=pixels_to_EMU(left), rowOff=pixels_to_EMU(top))
+    end = AnchorMarker(col=start.col, row=start.row,
+                       colOff=pixels_to_EMU(left + width), rowOff=pixels_to_EMU(top + height))
+    image.anchor = TwoCellAnchor(editAs='twoCell', _from=start, to=end)
+    sheet.add_image(image)
+    cell.alignment = Alignment(horizontal='left', vertical='center', wrap_text=True, indent=6)
+
+
+def _sheet(book, title, caption, headers, records, *, editable=False, source="", tag_guide=False, photos=None):
     sheet = book.create_sheet(title)
     columns = len(headers)
     last = get_column_letter(columns)
@@ -94,6 +152,8 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="",
             cell.fill, cell.font = _TAG_STYLES[name]
             cell.alignment = centre
     sheet.merge_cells(start_row=2, start_column=1, end_row=2, end_column=columns)
+    if photos and any(record.get('photo_url') in photos for record in records):
+        caption += ' Photos show the product type.'
     _value(sheet['A2'], caption)
     sheet['A2'].alignment = Alignment(wrap_text=True, vertical='center', indent=1)
     sheet['A2'].fill = PatternFill('solid', fgColor='FBEADE')
@@ -118,6 +178,7 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="",
     no_serial.error = 'Identify this battery by its asset number or engraving.'
     for index, record in enumerate(records or [{}], 5):
         individual_follow_up = record.get(_INDIVIDUAL_STATUS) in _FOLLOW_UP
+        photo = photos.get(record.get('photo_url')) if photos else None
         for column, header in enumerate(headers, 1):
             cell = sheet.cell(index, column)
             entry = record.get(header)
@@ -146,7 +207,12 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="",
                 if style and (header == 'Site tag colour' or record.get('Owner testing company') == 'Coates'):
                     cell.fill, cell.font = style
             cell.alignment = Alignment(vertical='center', wrap_text=header in ('Equipment description', 'Action / notes'))
-        sheet.row_dimensions[index].height = 29
+            if header == 'Equipment description' and photo:
+                _place_thumbnail(sheet, cell, photo)
+                if record.get('photo_caption'):
+                    cell.comment = Comment(record['photo_caption'], 'Product reference')
+                sheet.column_dimensions[cell.column_letter].width = 56
+        sheet.row_dimensions[index].height = 41 if photo else 29
     name = 'MMG' + title.replace(' ', '')
     table = Table(displayName=name, ref=f'A4:{last}{sheet.max_row}')
     table.tableStyleInfo = TableStyleInfo(name='TableStyleMedium2', showRowStripes=False, showColumnStripes=False)
@@ -225,7 +291,9 @@ def _identity(asset):
     evidence = asset.get('workbook_evidence') or {}
     serial_applies = asset.get('serial_applicable', True)
     serial = asset.get('serial') if serial_applies else None
-    return {'Equipment description': asset['description'], 'Physical asset ID / engraving': asset.get('physical_ref'),
+    return {'Equipment description': asset['description'], 'photo_url': asset.get('photo_url'),
+            'photo_caption': asset.get('photo_caption'),
+            'Physical asset ID / engraving': asset.get('physical_ref'),
             'Scan barcode': asset.get('barcode'), 'Serial number': serial, 'Equipment group': asset.get('subtype'), 'Owner': asset.get('owner'),
             'Supply / equipment scope': asset.get('scope'),
             'Register source / stock status': status, 'Storage location in export': asset.get('location'),
@@ -239,11 +307,12 @@ def _identity(asset):
             **_owner_testing(asset)}
 
 
-def build(register):
+def build(register, *, images=None):
     book = Workbook()
     book.remove(book.active)
     book.properties.title = 'MMG equipment inspection register'
     book.properties.creator = 'MMG Dugald River tool store'
+    photos = _thumbnails(register, images)
     entries = {k: [] for k in CATEGORIES}
     latest, stock, scoped_assets = [], [], []
     for asset in register['assets']:
@@ -266,11 +335,13 @@ def build(register):
             continue
         group = groups[0]
         stock.append({'Category': ', '.join(CATEGORIES[g] for g in groups), 'Equipment group': line['subtype'],
+                      'photo_url': line.get('photo_url'), 'photo_caption': line.get('photo_caption'),
                       'Equipment description': line['description'], 'Product / stock code': line['source_ref'],
                       'Stock barcode': line.get('barcode'), 'Owner': line.get('owner'), 'Available stock': line.get('available'),
                       'Quantity issued': line.get('issued'), 'Quantity returned': line.get('returned'), **_owner_testing(line)})
         if group in ('lifting', 'height'):
             template = {'Equipment description': line['description'], 'Equipment group': line['subtype'],
+                        'photo_url': line.get('photo_url'), 'photo_caption': line.get('photo_caption'),
                         'Owner': line.get('owner'), 'Register source / stock status': 'Individual tag entry',
                         'Storage location in export': line.get('location'), 'Product / stock code': line['source_ref'],
                         **_owner_testing(line)}
@@ -300,16 +371,17 @@ def build(register):
                 label = f"{declaration['company']} {title.lower()} inspector · {declaration['inspector']}"
             sheet_source = '  |  '.join(filter(None, (source, label)))
         _sheet(book, title, caption, HEADERS[group], entries[group], editable=True, source=sheet_source,
-               tag_guide=group in ('electrical', 'height', 'lifting'))
+               tag_guide=group in ('electrical', 'height', 'lifting'), photos=photos)
     _sheet(book, 'Stock quantities', 'Sales Stock' + (' · ' + str(register['sales_as_at']) + ' AEST' if register.get('sales_as_at') else '')
-           + '. Each line identifies a product type.', _STOCK, stock, source=register.get('catalogue_notice') or '')
+           + '. Each line identifies a product type.', _STOCK, stock, source=register.get('catalogue_notice') or '', photos=photos)
     _sheet(book, 'Latest inspections', 'Latest recorded inspection per individual asset. Use the category sheets to enter new results.',
-           _LATEST, latest)
+           _LATEST, latest, photos=photos)
     _sheet(book, 'Compliance', 'Owner declarations are dated to their testing month. Asset counts cover individually identified equipment. See Latest inspections for individual results.',
            _COMPLIANCE, _compliance_summary(register.get('coates_declarations', {}), scoped_assets), tag_guide=True)
     destination = BytesIO()
     try:
-        book.save(destination)
+        with ZipFile(destination, 'w', ZIP_DEFLATED) as archive:
+            _PhotoWorkbookWriter(book, archive).write_data()
         return destination.getvalue()
     finally:
         book.close()
