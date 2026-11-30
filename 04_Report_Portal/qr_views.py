@@ -108,7 +108,7 @@ def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
 <div class="direction-strap" id="direction-strap"></div></div><div id="story-body"></div></details>
 <div class="finish-actions screen-only"><button id="share" type="button">Share PDF</button><button id="finish-report" type="button">Finish and clear</button></div></article>
 </main><footer class="frame foot hq-footer"><p id="pull">SiteIQ pull time available with the report.</p>
-<p>Designed by Andrew Fisher</p>
+<p>Created by Andrew Fisher</p>
 <small>Report design © 2026 Andrew Fisher. All rights reserved.</small></footer>
 <dialog id="idle-dialog" role="alertdialog" aria-labelledby="idle-title" aria-describedby="idle-description">
 <h2 id="idle-title">Still using this screen?</h2><p id="idle-description">Your details will clear within a minute.</p>

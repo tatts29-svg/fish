@@ -119,7 +119,7 @@ def build(out, current, shuts, nov_days=7, cover=2, asat=""):
         ws["A1"].font = F(size=14, bold=True, color="FFFFFF")
         ws["A2"] = sub
         ws["A2"].font = F(size=9, bold=True, color="FFFFFF")
-        ws["A3"] = "Designed by Andrew Fisher   ·   " + src + "   ·   On shelf: SiteIQ pull " + str(cinfo.get("REQUESTED_DATE/TIME (LOCAL TIME)", asat))
+        ws["A3"] = "Created by Andrew Fisher   ·   " + src + "   ·   On shelf: SiteIQ pull " + str(cinfo.get("REQUESTED_DATE/TIME (LOCAL TIME)", asat))
         ws["A3"].font = F(size=8, italic=True, color="5A6270")
         ws.row_dimensions[1].height = 26
 
@@ -276,7 +276,7 @@ def build(out, current, shuts, nov_days=7, cover=2, asat=""):
     wm.page_setup.fitToWidth = 1
     wm.page_setup.fitToHeight = 0
     wm.print_title_rows = "5:5"
-    wm.oddFooter.center.text = "Designed by Andrew Fisher   ·   Page &P of &N"
+    wm.oddFooter.center.text = "Created by Andrew Fisher   ·   Page &P of &N"
     wb.properties.creator = "Andrew Fisher"
     wb.properties.keywords = DESIGN_ID
     wb.save(out)

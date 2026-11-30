@@ -142,6 +142,7 @@ def write_excel(path, data):
 
     def banner(sheet, columns, heading, subtitle):
         sheet.sheet_view.showGridLines = False
+        subtitle += "  |  Created by Andrew Fisher"
         for rowno, text, colour, size in [(1, heading, DARK, 17), (2, subtitle, "EAF0F3", 11)]:
             sheet.merge_cells(start_row=rowno, start_column=1, end_row=rowno, end_column=columns)
             c = sheet.cell(rowno, 1)
@@ -154,7 +155,7 @@ def write_excel(path, data):
         sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
         sheet.page_setup.fitToWidth, sheet.page_setup.fitToHeight = 1, 0
         sheet.oddFooter.left.text = "MyGear HQ  |  Coates · MMG Dugald River"
-        sheet.oddFooter.center.text = "Designed by Andrew Fisher"
+        sheet.oddFooter.center.text = "Created by Andrew Fisher"
         sheet.oddFooter.right.text = "Page &P of &N"
 
     def line(sheet, rowno, text, columns):
@@ -387,8 +388,8 @@ def write_pdf(path, data, logo=None):
         str(path),
         pagesize=A4,
         title=TITLE,
-        author="Coates · MMG Dugald River",
-        creator="MyGear HQ · Designed by Andrew Fisher",
+        author="Andrew Fisher",
+        creator="MyGear HQ · Created by Andrew Fisher",
         keywords=[DESIGN_ID],
         leftMargin=margin,
         rightMargin=margin,
@@ -450,7 +451,7 @@ def write_pdf(path, data, logo=None):
         canvas.line(margin, 29, width - margin, 29)
         canvas.setFillColor(colour(DIM))
         canvas.setFont("Helvetica", 8)
-        canvas.drawString(margin, 16, "Consumables usage and MMG handback  |  Designed by Andrew Fisher")
+        canvas.drawString(margin, 16, "Consumables usage and MMG handback  |  Created by Andrew Fisher")
         canvas.drawRightString(width - margin, 16, f"Page {canvas.getPageNumber()}")
         canvas.restoreState()
 

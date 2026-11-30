@@ -145,7 +145,7 @@ def project_of(path):
 def main():
     out("=" * 68)
     out(" COATES | WILL THE ON-HIRE REPORT RUN ON THIS LAPTOP?")
-    out(" Designed by Andrew Fisher")
+    out(" Created by Andrew Fisher")
     out("=" * 68)
     out()
     out(" Computer : {}".format(platform.node() or "(no name)"))

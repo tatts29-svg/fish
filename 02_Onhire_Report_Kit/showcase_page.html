@@ -577,7 +577,7 @@ tr.tocome td{color:var(--mu)}tr.tocome td.n{font-weight:400}
 .paper td.w{font-weight:700;white-space:nowrap}.paper td.m{color:#5A6472;overflow-wrap:anywhere}.paper td.o{color:#9A6400;font-size:9px;white-space:nowrap}
 .paper .pend{margin-top:16px;padding-top:8px;border-top:1px solid #E0E4EA;color:#5A6472;font-size:9px;display:flex;justify-content:space-between}
 .paper .none{padding:30px;text-align:center;color:#5A6472;border:1px dashed #E0E4EA;border-radius:8px;margin-top:14px}
-@page oh{size:A4 portrait;margin:11mm 10mm 15mm;@bottom-left{content:"Designed by Andrew Fisher · © 2026 Andrew Fisher. All rights reserved.";font-family:Inter,Arial,sans-serif;font-size:7.5pt;color:#5A6472}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-family:Inter,Arial,sans-serif;font-size:7.5pt;color:#5A6472}}
+@page oh{size:A4 portrait;margin:11mm 10mm 15mm;@bottom-left{content:"Created by Andrew Fisher · © 2026 Andrew Fisher. All rights reserved.";font-family:Inter,Arial,sans-serif;font-size:7.5pt;color:#5A6472}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-family:Inter,Arial,sans-serif;font-size:7.5pt;color:#5A6472}}
 @media print{html.ohprint,html.ohprint body{background:#fff!important}html.ohprint body>*:not(#paperwrap){display:none!important}
 html.ohprint #paperwrap{position:static;display:block!important;background:#fff;overflow:visible;animation:none}html.ohprint .pbar,html.ohprint .pcos{display:none!important}
 html.ohprint .paper{page:oh;width:auto;max-width:none;min-height:0;margin:0;padding:0;box-shadow:none}}
@@ -1851,7 +1851,7 @@ body .stock-figure-average{color:var(--stock-average)}
 <div class="brand">COATES</div><span class="sep" id="lsep"></span><img class="toplogo" id="toplogo" alt="__CLIENT__">
 <div class="what" id="what"></div>
 <div class="gs noprint" id="gs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="gs-q" type="search" placeholder="Search stock, item codes, people or companies" autocomplete="off" spellcheck="false" aria-label="Search the report" aria-controls="gs-r"><div class="gsr" id="gs-r" role="region" aria-label="Search results" hidden></div></div>
-<div class="asat"><span class="live"></span>SiteIQ pull <b id="asat"></b><br><span class="au">Designed by Andrew Fisher</span></div>
+<div class="asat"><span class="live"></span>SiteIQ pull <b id="asat"></b><br><span class="au">Created by Andrew Fisher</span></div>
 <button type="button" class="theme noprint" id="full-screen" aria-label="Enter full screen" title="Enter full screen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button>
 <button class="theme" id="theme" aria-label="Switch between light and dark"></button>
 </div><div class="tabsw"><nav class="wrap"><div class="tabs" id="tabs"><i class="ink" id="ink"></i></div><label class="section-picker"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="11" y="2" width="5" height="5" rx="1"/><rect x="2" y="11" width="5" height="5" rx="1"/><rect x="11" y="11" width="5" height="5" rx="1"/></svg>Sections<select id="section-picker" aria-label="Go to report section"></select></label></nav></div></header>
@@ -2206,7 +2206,7 @@ __CONTACTS__
 <div class="defs" id="defs"></div>
 </section>
 
-<footer><div><b>Designed by Andrew Fisher</b><br><span id="ftjob"></span><br><span class="cr">© 2026 Andrew Fisher. All rights reserved. Not to be copied or reproduced without permission.</span></div>
+<footer><div><b>Created by Andrew Fisher</b><br><span id="ftjob"></span><br><span class="cr">© 2026 Andrew Fisher. All rights reserved. Not to be copied or reproduced without permission.</span></div>
 <div id="srcs" style="text-align:right"></div></footer>
 </main>
 
@@ -4026,7 +4026,7 @@ $('#paper').innerHTML=`<div class="ph"><div class="phl"><span class="pb">COATES<
 <div class="pcare"><b>Why it comes back to Coates:</b> every item returned is checked for safe use and cleaned by the Coates tool store team, so it is ready for the next person.</div>
 <div class="pf"><b>Showing:</b> ${esc(says().join(' · '))}. ${st.oldest?(g==='co'?'Workers are grouped within each company, with their oldest issues first.':'Oldest recorded issues appear first within each group.'):'Groups appear in alphabetical order, with sizes from smallest to largest.'} Days on hire are whole 24-hour periods from issue to the rental stock pull.${rs.some(r=>r.tag)?` <span style="white-space:nowrap">${tgd(1)} = tested by Coates, ${esc(TG.name.toLowerCase())} tag (${esc(TG.span)}).</span>`:''}</div>
 ${sec||'<div class="none">Nothing on hire matches these filters.</div>'}
-<div class="pend"><span>Designed by Andrew Fisher · © 2026 Andrew Fisher. All rights reserved.</span><span>${esc(D.job.title)} · SiteIQ pull ${esc(D.asat)}</span></div>`;
+<div class="pend"><span>Created by Andrew Fisher · © 2026 Andrew Fisher. All rights reserved.</span><span>${esc(D.job.title)} · SiteIQ pull ${esc(D.asat)}</span></div>`;
 // Keep complete asset numbers in smaller drafts. Larger filtered reports travel as an attached PDF.
 const detailed=keys.flatMap(k=>G.get(k).map(r=>[assetReference(r.item,r.own),r.desc,r.who,printShift(r),r.co,r.hire_age_band?days(r)+' on hire':days(r)].filter(Boolean).join(' · '))).join('\n');
 let emailLines=detailed||'No matching assets are on hire.';
@@ -4041,7 +4041,7 @@ if(summary){
  emailLines+='\nThe complete asset list is in the filtered report PDF.';
 }
 $('#oh-mail').textContent=summary?'Email summary':'Email return list';
-$('#oh-mail').href='mailto:?subject='+encodeURIComponent(`${CLIENT} tool store – on-hire report, ${D.asat}`)+'&body='+encodeURIComponent(`On hire as at the SiteIQ pull of ${D.asat}: ${rs.length} ${rs.length==1?'item':'items'} with ${nco} ${nco==1?'company':'companies'}.\nShowing ${says().join(', ')}.\n\n${emailLines}\n\n${returnPlan?finalReturnNote:'Equipment not being used: please return it to the Coates tool store.'}\nPlease check your gear each day before use.\n\nUse Print or save as PDF in the report to attach a copy.\n\nDesigned by Andrew Fisher`)}
+$('#oh-mail').href='mailto:?subject='+encodeURIComponent(`${CLIENT} tool store – on-hire report, ${D.asat}`)+'&body='+encodeURIComponent(`On hire as at the SiteIQ pull of ${D.asat}: ${rs.length} ${rs.length==1?'item':'items'} with ${nco} ${nco==1?'company':'companies'}.\nShowing ${says().join(', ')}.\n\n${emailLines}\n\n${returnPlan?finalReturnNote:'Equipment not being used: please return it to the Coates tool store.'}\nPlease check your gear each day before use.\n\nUse Print or save as PDF in the report to attach a copy.\n\nCreated by Andrew Fisher`)}
 $('#oh-cosel').innerHTML=`<button class="pco on" data-c="">All companies</button>`+allCos.map(c=>`<button class="pco" data-c="${esc(c)}">${esc(c)} <span style="opacity:.7">${R.filter(r=>r.co==c).length}</span></button>`).join('');
 $$('#oh-cosel .pco').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(!c)st.cos.clear();else st.cos.has(c)?st.cos.delete(c):st.cos.add(c);$$('#oh-cosel .pco').forEach(x=>x.classList.toggle('on',x.dataset.c?st.cos.has(x.dataset.c):!st.cos.size));build()});
 const seg=(id,f)=>$$(id+' button').forEach(b=>b.onclick=()=>{st[f]=b.dataset.k;$$(id+' button').forEach(x=>x.classList.toggle('on',x===b));build()});seg('#oh-g','group');seg('#oh-o','own');

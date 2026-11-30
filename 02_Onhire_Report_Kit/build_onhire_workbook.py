@@ -994,7 +994,7 @@ except Exception:
     _RICH = False
 
 
-DESIGN_CREDIT = "Designed by Andrew Fisher"
+DESIGN_CREDIT = "Created by Andrew Fisher"
 
 
 def report_credit(author):
@@ -1022,7 +1022,7 @@ def band(ws, title, ncols):
                                      color=WHITE), title),
                 TextBlock(InlineFont(rFont="Calibri", sz=9, b=True,
                                      color=argb("9AA2AC")),
-                          "          Designed by "),
+                          "          Created by "),
                 TextBlock(InlineFont(rFont="Calibri", sz=9, b=True,
                                      color=ORANGE), "Andrew Fisher"),
             )
@@ -1692,7 +1692,7 @@ def _build(base=HERE, when=None):
     wb.remove(wb.active)
     wb.properties.title = "{} - On-Hire Workbook - {}".format(
         s.short or s.customer or "Shutdown", when.strftime("%d %b %Y"))
-    wb.properties.creator = s.author or "Andrew Fisher"
+    wb.properties.creator = "Andrew Fisher"
     wb.properties.keywords = DESIGN_ID
     wb.properties.subject = s.header_line
 
@@ -6953,6 +6953,7 @@ def write_company_email(out_dir, s, when, asat, parts, b, pdf_path):
     html_path = os.path.join(out_dir, stem + ".html")
     with open(html_path, "w", encoding="utf-8") as f:
         f.write("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
+                f"<meta name='author' content='Andrew Fisher'><meta name='mygear-design-id' content='{DESIGN_ID}'>"
                 "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                 "<title>{}</title></head><body style=\"margin:0;padding:0;background:{}\">{}"
                 "</body></html>".format(_esc(stem), E_PAGE, html))
@@ -6965,6 +6966,8 @@ def write_company_email(out_dir, s, when, asat, parts, b, pdf_path):
     msg = email.message.EmailMessage(policy=email.policy.SMTP)
     msg["Subject"] = subject
     msg["X-Unsent"] = "1"
+    msg["X-Report-Author"] = "Andrew Fisher"
+    msg["X-MyGear-Design-ID"] = DESIGN_ID
     text = ["Hi {} team,".format(_short_co(co)), "",
             ("{} has {:,} item{} on hire from the Coates tool store with {} {} as at {}{}.".format(
                 co, b["items"], "" if b["items"] == 1 else "s", len(b["people"]),
@@ -6978,7 +6981,7 @@ def write_company_email(out_dir, s, when, asat, parts, b, pdf_path):
             pp["who"], len(pp["items"]), "" if len(pp["items"]) == 1 else "s",
             pp["since"].strftime("%d %b %Y") if pp["since"] else pp.get("why", "undated")))
     text += ["", "Your page of today's pack is attached. Reply with anything to chase or correct.",
-             "", s.author or "Andrew Fisher", "Shutdown Tool Store | Coates"]
+             "", report_credit(s.author), "Shutdown Tool Store | Coates"]
     msg.set_content("\n".join(text))
     msg.add_alternative(html, subtype="html")
     if pdf_path and os.path.isfile(pdf_path):
@@ -7149,7 +7152,7 @@ class _Pack(object):
     def __init__(self, s, when, asat, period, title):
         self.s, self.when, self.asat, self.period = s, when, asat, period
         self.doc = coates_pdf.Document(
-            title=title, author=s.author or "Andrew Fisher", keywords=DESIGN_ID,
+            title=title, author="Andrew Fisher", keywords=DESIGN_ID,
             subject="{} - {}".format(s.header_line, when.strftime("%d %b %Y")))
         self.W, self.H = coates_pdf.A4
         self.x0, self.x1 = P_M, self.W - P_M
@@ -9097,6 +9100,7 @@ def write_email(base, s, when, asat, parts, attachments, out_dir):
     html_path = os.path.join(out_dir, stem + ".html")
     with open(html_path, "w", encoding="utf-8") as f:
         f.write("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
+                f"<meta name='author' content='Andrew Fisher'><meta name='mygear-design-id' content='{DESIGN_ID}'>"
                 "<meta name='viewport' content='width=device-width,"
                 "initial-scale=1'><title>{}</title>"
                 "<style>@page{{size:A4;margin:10mm}}"
@@ -9115,6 +9119,8 @@ def write_email(base, s, when, asat, parts, attachments, out_dir):
     #  X-Unsent is what makes Outlook open it as a draft you press Send
     #  on yourself, rather than something already gone.
     msg["X-Unsent"] = "1"
+    msg["X-Report-Author"] = "Andrew Fisher"
+    msg["X-MyGear-Design-ID"] = DESIGN_ID
     msg.set_content(email_text(s, when, parts))
     msg.add_alternative(body, subtype="html")
 

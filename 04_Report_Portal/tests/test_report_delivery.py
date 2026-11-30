@@ -75,6 +75,23 @@ class ReportDelivery(unittest.TestCase):
         self.assertEqual(self.get(path, self.auth)[0].status, 404)
         self.assertNotEqual(self.get("/", self.auth)[1], html)
 
+    def test_both_portal_editions_refresh_saved_credits_without_resaving_the_report(self):
+        job = self.root / "job"
+        (job / "kit").mkdir(parents=True)
+        old = b"Designed by Andrew Fisher"
+        record = b'<script type="text/plain" id="report-snapshot">const D={"note":"Designed by Andrew Fisher"}</script>'
+        saved = b'<html><head></head><body><span class="au">' + old + b'</span>' + record + b'</body></html>'
+        self.path.write_bytes(saved)
+        for company in ("Example", "MMG"):
+            with self.subTest(company=company):
+                (job / "kit/JOB.txt").write_text(f"customer: {company}\nlocation: Dugald River\n")
+                response, body = self.get("/", self.auth)
+                self.assertEqual(response.status, 200)
+                self.assertIn(b'<span class="au">Created by Andrew Fisher</span>', body)
+                self.assertIn(b'<meta name="author" content="Andrew Fisher">', body)
+                self.assertIn(record, body)
+                self.assertEqual(self.path.read_bytes(), saved)
+
     def test_saved_stocktake_chart_upgrades_without_altering_embedded_records(self):
         data = b'<script type="text/plain" id="report-snapshot">const D={"name":"Example"};</script>'
         old = (b'<script data-shift-trends>obsoleteChart()</script>' + data +

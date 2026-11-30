@@ -2,6 +2,7 @@
 from html import escape
 from io import BytesIO
 import os
+import re
 from pathlib import Path
 import sys
 
@@ -11,27 +12,45 @@ if kit not in sys.path:
 from design_credit import DESIGN_ID
 
 DESIGNER = "Andrew Fisher"
-DESIGN_CREDIT = "Designed by Andrew Fisher"
+DESIGN_CREDIT = "Created by Andrew Fisher"
 _META = {name: f'<meta name="{name}" content="{escape(value, quote=True)}">'
          for name, value in (("author", DESIGNER), ("designer", DESIGNER), ("mygear-design-id", DESIGN_ID))}
 DESIGN_META = "".join(_META.values())
+_SAVED_META = re.compile(rb"""<meta\b[^>]*?\sname\s*=\s*(["'])(author|designer|mygear-design-id)\1[^>]*>""", re.I)
 
 
 def upgrade_saved_dashboard(source):
     """Update only the generated template around the original SiteIQ snapshot."""
     head_end = source.find(b"</head>")
     if head_end >= 0:
-        missing = [tag for name, tag in _META.items()
-                   if source.find(f'<meta name="{name}"'.encode(), 0, head_end) < 0]
-        if missing:
-            source = source[:head_end] + "".join(missing).encode() + source[head_end:]
+        found = set()
 
-    previous = b"Author: Andrew Fisher | " + b"POWERED BY " + b"SITEIQ"
-    if previous not in source:
+        def owned_meta(match):
+            name = match[2].decode("ascii").lower()
+            if name in found:
+                return b""
+            found.add(name)
+            return _META[name].encode()
+
+        head = _SAVED_META.sub(owned_meta, source[:head_end])
+        head += b"".join(tag.encode() for name, tag in _META.items() if name not in found)
+        if head != source[:head_end]:
+            source = head + source[head_end:]
+
+    old_credits = (b"Designed by Andrew Fisher", b"Author: Andrew Fisher | " + b"POWERED BY " + b"SITEIQ")
+    if not any(old in source for old in old_credits):
         return source
-    # Modern dashboards enclose the source records in their own script. Older
-    # dashboards placed the same JSON directly before the branding variables.
-    # Keep the entire source section byte-for-byte intact in either format.
+
+    def upgrade_slots(markup):
+        # These are fixed template positions. Preserve customer names, notes and descriptions.
+        slots = (b'@bottom-left{content:"', b'<span class="au">', b'<footer><div><b>',
+                 b'<div class="pend"><span>', rb'to attach a copy.\n\n')
+        for slot in slots:
+            for old in old_credits:
+                markup = markup.replace(slot + old, slot + DESIGN_CREDIT.encode())
+        return markup
+
+    # The snapshot itself can contain HTML or text that looks exactly like an old credit.
     data = source.find(b"const D=")
     if data >= 0:
         if source.endswith(b'id="report-snapshot">', 0, data):
@@ -39,14 +58,10 @@ def upgrade_saved_dashboard(source):
         else:
             end = source.rfind(b', LOGO="')
         if end >= data:
-            return (source[:data].replace(previous, DESIGN_CREDIT.encode()) + source[data:end]
-                    + source[end:].replace(previous, DESIGN_CREDIT.encode()))
-    # Partial legacy templates have no embedded stock snapshot. Only replace
-    # the authored dashboard positions, leaving other text and files alone.
-    for slot in (b'@bottom-left{content:"', b'<span class="au">', b'<footer><div><b>',
-                 b'<div class="pend"><span>', rb'to attach a copy.\n\n'):
-        source = source.replace(slot + previous, slot + DESIGN_CREDIT.encode())
-    return source
+            return upgrade_slots(source[:data]) + source[data:end] + upgrade_slots(source[end:])
+        # An unrecognised snapshot boundary is safe to leave intact.
+        return upgrade_slots(source[:data]) + source[data:]
+    return upgrade_slots(source)
 
 
 def save_browser_pdf(path, content):
@@ -56,6 +71,6 @@ def save_browser_pdf(path, content):
     with BytesIO(content) as source:
         document = PdfWriter(source, incremental=True)
         document.add_metadata({"/Author": DESIGNER, "/Designer": DESIGNER,
-                               "/Subject": "Report template designed by Andrew Fisher",
+                               "/Subject": "Created by Andrew Fisher",
                                "/Keywords": DESIGN_ID})
         document.write(path)

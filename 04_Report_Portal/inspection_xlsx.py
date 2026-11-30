@@ -20,6 +20,8 @@ from PIL import Image
 
 from tag_colours import TAG_PERIODS, declaration_tag
 
+from portal_design import DESIGN_CREDIT, DESIGN_ID, DESIGNER
+
 CATEGORIES = {'electrical': 'Electrical', 'height': 'Height safety', 'lifting': 'Lifting',
               'radio': 'Radios', 'radio_battery': 'Radio batteries', 'battery': 'Battery gear'}
 _BASE = ('Equipment description', 'Physical asset ID / engraving', 'Scan barcode', 'Serial number', 'Inspection date',
@@ -159,7 +161,8 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="",
     sheet.merge_cells(start_row=2, start_column=1, end_row=2, end_column=columns)
     if photos and any(record.get('photo_url') in photos for record in records):
         caption += ' Photos show the product type.'
-    _value(sheet['A2'], caption)
+    _value(sheet['A2'], f'{caption}  ·  {DESIGN_CREDIT}')
+    sheet.oddFooter.center.text = DESIGN_CREDIT
     sheet['A2'].alignment = Alignment(wrap_text=True, vertical='center', indent=1)
     sheet['A2'].fill = PatternFill('solid', fgColor='FBEADE')
     sheet.row_dimensions[2].height = 29
@@ -316,7 +319,8 @@ def build(register, *, images=None):
     book = Workbook()
     book.remove(book.active)
     book.properties.title = 'MMG equipment inspection register'
-    book.properties.creator = 'MMG Dugald River tool store'
+    book.properties.creator = DESIGNER
+    book.properties.keywords = DESIGN_ID
     photos = _thumbnails(register, images)
     entries = {k: [] for k in CATEGORIES}
     latest, stock, scoped_assets = [], [], []
