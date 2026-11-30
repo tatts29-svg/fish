@@ -241,7 +241,8 @@ _IMAGE = re.compile(rb'"data:image/(webp|jpeg|png);base64,([A-Za-z0-9+/]+=*)"')
 
 # The showcase template and the persisted MMG reports share this masthead.
 _OLD_MASTHEAD = re.compile(
-    rb'(<header class="top">\s*<div class="wrap bar">\s*)<div class="brand">COATES</div>'
+    rb'(<header class="top">\s*<div class="wrap bar">\s*)'
+    rb'(?:<div class="brand">COATES</div>|<!--mmg-file-brand-->[\s\S]*?<!--/mmg-file-brand-->)'
     rb'(<span class="sep" id="lsep"></span><img class="toplogo" id="toplogo" alt="[^"]*">)'
 )
 _REPORT_BRAND_CSS = PORTAL_MASTHEAD_CSS + """
@@ -277,7 +278,7 @@ flex-wrap:wrap;line-height:1.45;color:#d1dae5;font-size:inherit}
 }
 @media screen and (max-height:520px) and (orientation:landscape){.top:has(.portal-masthead){top:auto}}
 @media(min-width:2400px){
- .bar .brand-lockup{gap:.65rem}.bar .brand-lockup .logo>svg{width:8rem}
+ .bar .brand-lockup{gap:.65rem}.bar .brand-lockup .logo>svg{width:9.35rem}
  .bar .brand-client img{height:1.8rem}.bar .brand-divider{height:1.4rem}
 }
 """
@@ -306,7 +307,7 @@ def _report_masthead(html, logo, receipt):
             logo = packed[1].decode("ascii")
     # The original client-logo setup still uses these two IDs to populate
     # the overview and print copy. Preserve its DOM contract in a hidden span.
-    header = match[1] + portal_masthead(logo).encode() + b'<span hidden>' + match[2] + b'</span>'
+    header = match[1] + portal_masthead(logo, compact=True).encode() + b'<span hidden>' + match[2] + b'</span>'
     html = html[:match.start()] + header + html[match.end():]
     clock = b'<b id="asat"></b><br><span class="au">'
     html = html.replace(clock, b'<b id="asat"></b> AEST' + _upload_readout(receipt).encode()

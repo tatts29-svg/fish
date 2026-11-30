@@ -53,8 +53,8 @@ class QrViews(PortalHTTPCase):
             self.assertEqual(status, 200)
             self.assertIn(b"data:image/png;base64," + base64.b64encode(logo), invitation)
             self.assertIn(b'src="mmg-logo.png" alt="MMG"', view)
-            for page in (invitation, view):
-                self.assertIn(wordmark().encode(), page)
+            for page, compact in ((invitation, False), (view, True)):
+                self.assertIn(wordmark(compact=compact).encode(), page)
                 self.assertIn(b"MyGear HQ", page)
                 self.assertNotIn(b'href="/hq', page)
                 self.assertNotIn(b'href="/upload', page)

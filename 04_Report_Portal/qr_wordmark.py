@@ -1,4 +1,5 @@
-"""Vector outlines of the Coates wordmark from the supplied tool-store process poster."""
+"""The official Coates wordmark and static MyGear HQ artwork for printed MMG reports."""
+from pathlib import Path
 from reportlab.graphics import renderPDF
 from reportlab.graphics.shapes import Drawing
 from reportlab.graphics.svgpath import SvgPath
@@ -25,3 +26,9 @@ def draw_coates(pdf, x, y, width):
     pdf.scale(width / WIDTH, width / WIDTH)
     renderPDF.draw(art, pdf, 0, 0)
     pdf.restoreState()
+
+
+def draw_mygear(pdf, x, y, width, height):
+    """Fit the static lockup inside its masthead area at its original aspect ratio."""
+    pdf.drawImage(str(Path(__file__).with_name("mygear-hq-lockup-static.png")),
+                  x, y, width, height, mask="auto", preserveAspectRatio=True, anchor="c")

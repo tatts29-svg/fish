@@ -5,21 +5,23 @@ from html import escape
 from pathlib import Path
 
 
-@lru_cache(maxsize=1)
-def wordmark():
-    return Path(__file__).with_name("mygear-hq-wordmark.svg").read_text(encoding="utf-8").strip()
+from report_identity import wordmark
 
 
 WORDMARK_CSS = """
-.brand-lockup .logo>svg{display:block;width:8.5rem;max-width:100%;height:auto}
-@media(max-width:620px){.brand-lockup .logo>svg{width:6.8rem}}
+.brand-lockup .logo>svg{display:block;width:clamp(9rem,16vw,11rem);max-width:100%;height:auto}
+@media(max-width:620px){.brand-lockup .logo>svg{width:clamp(7rem,32vw,9rem)}}
 @media print{
- .brand-lockup .logo path[fill="#FAFAF9"]{fill:#202832}
- .brand-lockup .logo path[fill="#F87032"]{fill:#AC451D}
- .brand-lockup .logo path[fill="#B1BCCB"]{fill:#536172}
+ .brand-lockup .logo svg{print-color-adjust:exact}
+ :is(.hq-topbar,.brandbar) .brand-lockup .logo #mgw-white stop{stop-color:#263847}
+ :is(.hq-topbar,.brandbar) .brand-lockup .logo #mgw-orange stop{stop-color:#a74416}
+ .brand-lockup .logo .mg-motion{display:none}
 }
-@media(forced-colors:active){.brand-lockup .logo path{fill:CanvasText}}
+@media(forced-colors:active){
+ .brand-lockup .logo{forced-color-adjust:none;background:#151c23;border-radius:3px}
+}
 """
+
 
 # Inline branding also works on public entrances before a report session exists.
 LOCKUP_CSS = WORDMARK_CSS + """
@@ -31,9 +33,9 @@ font:700 17px/1 system-ui,sans-serif}.brand-client img{display:block;width:auto;
 """
 
 
-def lockup(mmg_src=None):
+def lockup(mmg_src=None, *, compact=False):
     client = (f'<img src="{escape(mmg_src, quote=True)}" alt="MMG">' if mmg_src else 'MMG')
-    return (f'<span class="brand-lockup"><span class="logo">{wordmark()}</span>'
+    return (f'<span class="brand-lockup"><span class="logo">{wordmark(compact=compact)}</span>'
             f'<span class="brand-divider" aria-hidden="true"></span><span class="brand-client">{client}</span></span>')
 
 
@@ -55,8 +57,8 @@ def public_mmg_logo(job_dir):
         return None
 
 
-def portal_masthead(mmg_src=None):
-    return ('<span class="portal-masthead">' + lockup(mmg_src)
+def portal_masthead(mmg_src=None, *, compact=False):
+    return ('<span class="portal-masthead">' + lockup(mmg_src, compact=compact)
             + '<span class="portal-site"><b>COATES</b><span>Dugald River</span></span></span>')
 
 

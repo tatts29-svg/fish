@@ -2311,7 +2311,7 @@ $('#hire-checks').hidden=!mmgDugaldRiver;
 $('#hire-checks-link').hidden=!mmgDugaldRiver||STATIC;
 if(!STATIC && location.protocol.startsWith('http') && mmgDugaldRiver){
   $('#mobile-install').hidden=false;
-  if(!document.querySelector('link[rel="manifest"]')) document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="/manifest.webmanifest?v=hq-mmg-1"><link rel="icon" type="image/png" sizes="32x32" href="/mobile/mygear-mmg-32.png?v=hq-mmg-1"><link rel="apple-touch-icon" sizes="180x180" href="/mobile/mygear-mmg-180.png?v=hq-mmg-1"><meta name="apple-mobile-web-app-title" content="MyGear HQ MMG"><meta name="theme-color" content="#101419"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">');
+  if(!document.querySelector('link[rel="manifest"]')) document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="/manifest.webmanifest?v=hq-wave-2"><link rel="icon" type="image/png" sizes="16x16" href="/mobile/mygear-mmg-16.png?v=hq-wave-2"><link rel="icon" type="image/png" sizes="32x32" href="/mobile/mygear-mmg-32.png?v=hq-wave-2"><link rel="apple-touch-icon" sizes="180x180" href="/mobile/mygear-mmg-180.png?v=hq-wave-2"><meta name="apple-mobile-web-app-title" content="MyGear HQ MMG"><meta name="theme-color" content="#101419"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">');
 }
 const K=D.k, MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const plural=(n,w,ws)=>`${fmt(n)} ${n==1?w:(ws||w+'s')}`;

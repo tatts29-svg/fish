@@ -34,6 +34,7 @@ from mmg_schedule_history import schedule_register
 import shut_costs  # noqa: E402
 import mmg_asset_barcodes
 import qr_facts
+import report_identity
 import rental_return_patterns
 from onhire_record import age_fields, display_name_order
 import shift_movements
@@ -1043,6 +1044,8 @@ def render(data, fonts, logo=None, client="MMG"):
         value = json.dumps(data, ensure_ascii=False, default=str).replace("<", "\\u003c")
     with open(PAGE_FILE, encoding="utf-8") as f:
         page = f.read()
+    if client == "MMG" and (data.get("job") or {}).get("title") == "MMG Dugald River":
+        page = report_identity.standalone_header(page)
     page = page.replace("/*__STOCK_PALETTE_CSS__*/", STOCK_PALETTE_CSS)
     feature_assets = {
         "shift_trends": data.get("shift_movements") or (data.get("stocktake") or {}).get("schedule") == shut_costs.MMG_SCHEDULE,

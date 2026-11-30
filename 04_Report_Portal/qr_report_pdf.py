@@ -17,6 +17,7 @@ from reportlab.platypus import CondPageBreak, Flowable, LongTable, Paragraph, Si
 
 from portal_design import DESIGN_CREDIT, DESIGN_ID, DESIGNER
 from qr_palette import PRINT_INKS
+from qr_wordmark import draw_mygear
 from onhire_record import AEST, age_fields
 
 SLATE = HexColor("#2A313C")
@@ -270,20 +271,22 @@ def render_pdf(report, *, job_dir=None, returns_only=False, now=None):
         canvas.rect(0, HEIGHT - 76, WIDTH, 76, fill=1, stroke=0)
         canvas.setFillColor(ORANGE)
         canvas.rect(0, HEIGHT - 79, WIDTH, 3, fill=1, stroke=0)
-        canvas.setFillColor(ORANGE)
-        canvas.setFont(bold, 17)
-        canvas.drawString(MARGIN, HEIGHT - 35, "COATES")
+        draw_mygear(canvas, MARGIN, HEIGHT - 44, 127, 31)
+        divider = MARGIN + 135
         canvas.setStrokeColor(HexColor("#79838C"))
-        canvas.line(MARGIN + 86, HEIGHT - 39, MARGIN + 86, HEIGHT - 17)
+        canvas.line(divider, HEIGHT - 40, divider, HEIGHT - 18)
         if logo:
             canvas.setFillColor(white)
-            canvas.roundRect(MARGIN + 91, HEIGHT - 46, 50, 40, 4, stroke=0, fill=1)
-            canvas.drawImage(logo, MARGIN + 97, HEIGHT - 43, 38, 34,
+            canvas.roundRect(divider + 7, HEIGHT - 44, 37, 30, 3, stroke=0, fill=1)
+            canvas.drawImage(logo, divider + 10, HEIGHT - 42, 31, 26,
                              preserveAspectRatio=True, anchor="c", mask="auto")
         else:
             canvas.setFillColor(white)
-            canvas.setFont(bold, 17)
-            canvas.drawString(MARGIN + 96, HEIGHT - 35, "MMG")
+            canvas.setFont(bold, 12)
+            canvas.drawString(divider + 7, HEIGHT - 34, "MMG")
+        canvas.setFillColor(ORANGE)
+        canvas.setFont(bold, 12)
+        canvas.drawString(divider + 51, HEIGHT - 34, "COATES")
         canvas.setFillColor(white)
         canvas.setFont(normal, 9)
         canvas.drawString(MARGIN, HEIGHT - 60, "Dugald River  /  Shutdown Tool Store")

@@ -23,6 +23,7 @@ class MobileIdentity(PortalHTTPCase):
         self.assertEqual([i["purpose"] for i in manifest["icons"]], ["any", "any", "maskable"])
         icons = []
         for item in manifest["icons"]:
+            self.assertIn("?v=" + mobile.ICON_REVISION, item["src"])
             code, headers, png = self.request("GET", item["src"])
             self.assertEqual((code, headers["Content-Type"]), (200, "image/png"))
             size = int(item["sizes"].split("x")[0])
@@ -44,7 +45,15 @@ class MobileIdentity(PortalHTTPCase):
             self.assertNotIn(b'content="MMG Tool Store"', page)
         for alias in ("/mobile/icon-180.png", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"):
             self.assertEqual(self.request("GET", alias)[2], self.request("GET", "/mobile/mygear-mmg-180.png")[2])
-        self.assertEqual(Image.open(BytesIO(self.request("GET", "/favicon.ico")[2])).format, "ICO")
+        with Image.open(BytesIO(self.request("GET", "/favicon.ico")[2])) as icon:
+            self.assertTrue({(16, 16), (32, 32)}.issubset(icon.ico.sizes()))
+        for size in (16, 32):
+            path = f"/mobile/mygear-mmg-{size}.png"
+            self.assertIn(path, mobile.ICON_LINKS)
+            code, headers, png = self.request("GET", path)
+            self.assertEqual((code, headers["Content-Type"]), (200, "image/png"))
+            with Image.open(BytesIO(png)) as icon:
+                self.assertEqual(icon.size, (size, size))
         for width, height in ((1170, 2532), (2532, 1170)):
             name = f"/mobile/startup-{width}x{height}.png"
             self.assertIn(name, mobile.MOBILE_HEAD)
@@ -83,3 +92,15 @@ class MobileIdentity(PortalHTTPCase):
         self.assertEqual((code, headers["Cache-Control"]), (200, "no-store"))
         self.assertIn(mobile.MOBILE_HEAD.encode(), served)
         self.assertEqual(report.read_bytes(), legacy)
+
+    def test_previously_branded_report_refreshes_cached_install_artwork(self):
+        head = mobile.MOBILE_HEAD.replace(mobile.ICON_REVISION, "hq-mmg-1")
+        head = "\n".join(line for line in head.splitlines() if 'sizes="16x16"' not in line)
+        body = b'<body>Saved report hq-mmg-1</body>'
+        saved = b"<html><head>" + head.encode() + b"</head>" + body + b"</html>"
+        served = mobile.web_report_html(saved)
+        self.assertNotIn(b"hq-mmg-1", served.split(b"</head>")[0])
+        self.assertIn(b'/mobile/mygear-mmg-16.png?v=' + mobile.ICON_REVISION.encode(), served)
+        self.assertEqual(served.count(b'rel="manifest"'), 1)
+        self.assertIn(body, served)
+        self.assertEqual(mobile.web_report_html(served), served)

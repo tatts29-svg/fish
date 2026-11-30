@@ -14,7 +14,7 @@ def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
         raise ValueError("Unknown report scope")
     personal = scope == "personal"
     job = Path(job_dir) if job_dir is not None else Path(os.environ.get("DATA_DIR", "/data")) / "job"
-    brand = lockup("mmg-logo.png" if (job / "logo.png").is_file() else None)
+    brand = lockup("mmg-logo.png" if (job / "logo.png").is_file() else None, compact=True)
     fonts = job / "kit" / "_fonts"
     font_class = "job-font" if all((fonts / f"Inter-{w}.ttf").is_file() for w in ("Regular", "Bold")) else ""
     title = "Personal on-hire report" if personal else "Company on-hire report"

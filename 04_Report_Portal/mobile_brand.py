@@ -8,8 +8,10 @@ from threading import Lock
 from PIL import Image, ImageDraw
 
 APP_NAME = "MyGear HQ MMG"
-ICON_REVISION = "hq-mmg-1"
-ICON_LINKS = f"""<link rel="icon" type="image/png" sizes="32x32" href="/mobile/mygear-mmg-32.png?v={ICON_REVISION}">
+ICON_REVISION = "hq-wave-2"
+_SMALL_ICON = f'<link rel="icon" type="image/png" sizes="16x16" href="/mobile/mygear-mmg-16.png?v={ICON_REVISION}">'
+ICON_LINKS = f"""{_SMALL_ICON}
+<link rel="icon" type="image/png" sizes="32x32" href="/mobile/mygear-mmg-32.png?v={ICON_REVISION}">
 <link rel="apple-touch-icon" sizes="180x180" href="/mobile/mygear-mmg-180.png?v={ICON_REVISION}">
 <meta name="apple-mobile-web-app-title" content="{APP_NAME}">"""
 # Safari selects a startup image by the physical display and orientation.
@@ -43,7 +45,7 @@ MOBILE_HEAD = f"""<link rel="manifest" href="/manifest.webmanifest?v={ICON_REVIS
 
 MOBILE_FILES = {"/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
                 "/favicon.ico": ("mygear-mmg.ico", "image/x-icon")}
-for size in (32, 180, 192, 512):
+for size in (16, 32, 180, 192, 512):
     filename = f"mygear-mmg-{size}.png"
     MOBILE_FILES[f"/mobile/{filename}"] = (filename, "image/png")
     MOBILE_FILES[f"/mobile/icon-{size}.png"] = (filename, "image/png")
@@ -83,6 +85,9 @@ def public_asset(directory, filename):
 # authentication and the on-disk standalone report remain unaffected.
 _LEGACY_PREFIX = b"""document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="/manifest.webmanifest">"""
 _LEGACY_INSERT = re.compile(rb"(?m)^[ \t]*" + re.escape(_LEGACY_PREFIX) + rb"[^'\r\n]*'\);[ \t]*$")
+_PREVIOUS_ICON_URL = re.compile(
+    rb'(href="/(?:manifest\.webmanifest|mobile/(?:mygear-mmg-\d+|startup-\d+x\d+)\.png)\?v=)hq-mmg-1"'
+)
 
 
 def web_report_html(source):
@@ -100,4 +105,10 @@ def web_report_html(source):
     title = b'<meta name="apple-mobile-web-app-title" content="MyGear HQ'
     if head_end >= 0 and source.find(title, 0, head_end) < 0:
         source = source.replace(b"</head>", MOBILE_HEAD.encode("utf-8") + b"\n</head>", 1)
+    elif head_end >= 0 and source.find(b"/manifest.webmanifest?v=hq-mmg-1", 0, head_end) >= 0:
+        # Reports saved with the previous install identity already have a full head.
+        head = _PREVIOUS_ICON_URL.sub(rb'\g<1>' + ICON_REVISION.encode() + b'"', source[:head_end])
+        if b"/mobile/mygear-mmg-16.png" not in head:
+            head += _SMALL_ICON.encode() + b"\n"
+        source = head + source[head_end:]
     return source

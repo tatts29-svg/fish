@@ -40,7 +40,7 @@ def exercise(browser, scope, fixture):
         name = parsed.path.split("/")[-1]
         assert parsed.hostname == "example.test"
         assert badge not in r.request.url
-        if parsed.path in ("/mobile/mygear-mmg-32.png","/mobile/mygear-mmg-180.png"):
+        if parsed.path in ("/mobile/mygear-mmg-16.png", "/mobile/mygear-mmg-32.png", "/mobile/mygear-mmg-180.png"):
             return r.fulfill(path=APP/"mobile"/name,content_type="image/png")
         if parsed.path == "/before":
             return r.fulfill(body="<p>Previous page</p>", content_type="text/html")

@@ -32,6 +32,17 @@ class SnapshotScripts(HTMLParser):
 
 
 class SnapshotBootstrap(unittest.TestCase):
+    def test_offline_mmg_report_carries_its_compact_mark(self):
+        job = {"job": {"title": "MMG Dugald River"}}
+        mmg = build_showcase.render(dict(job), {}, client="MMG")
+        self.assertEqual(mmg.count('<title id="mgw-title">MyGear HQ</title>'), 1)
+        self.assertIn('class="mg-wave mg-compact"', mmg)
+        self.assertIn('data:image/webp;base64,', mmg)
+        self.assertIn('<b>COATES</b></span><!--/mmg-file-brand-->', mmg)
+        other = build_showcase.render(dict(job), {}, client="Example")
+        self.assertNotIn('<!--mmg-file-brand-->', other)
+        self.assertIn('<div class="brand">COATES</div>', other)
+
     def test_offline_snapshot_and_published_reader_keep_the_same_values(self):
         note = 'Quoted " ø 🚧 <!-- <script> </SCRIPT> < & />'
         doc = build_showcase.render({"note": note}, {}, client="Example")

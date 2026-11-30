@@ -4,13 +4,9 @@ from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
-from xml.etree import ElementTree
 import os
 
 import qrcode
-from reportlab.graphics import renderPDF
-from reportlab.graphics.shapes import Drawing
-from reportlab.graphics.svgpath import SvgPath
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
@@ -19,8 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont, TTFError
 from reportlab.pdfgen import canvas
 
 from portal_design import DESIGN_CREDIT, DESIGN_ID, DESIGNER
-from qr_brand import wordmark
-from qr_wordmark import draw_coates
+from qr_wordmark import draw_coates, draw_mygear
 
 
 TITLE = {
@@ -44,25 +39,6 @@ def _register_inter(fonts):
     except (OSError, TTFError):
         return "Helvetica", "Helvetica-Bold"
     return "PosterInter-Regular", "PosterInter-Bold"
-
-
-def _hq_lockup(pdf, x, y):
-    """Draw the same approved outlines used in the portal header."""
-    svg = ElementTree.fromstring(wordmark())
-    left, top, width, height = map(float, svg.attrib["viewBox"].split())
-    print_width = 124
-    scale = print_width / width
-    pdf.saveState()
-    pdf.translate(x, y + (30 + height*scale)/2)
-    pdf.scale(scale, -scale)
-    pdf.translate(-left, -top)
-    for path in svg.findall("{*}path"):
-        dx, dy = map(float, path.attrib["transform"].removeprefix("translate(").removesuffix(")").split())
-        art = Drawing(width, height)
-        art.add(SvgPath(path.attrib["d"], fillColor=HexColor(path.attrib["fill"]), strokeColor=None))
-        renderPDF.draw(art, pdf, dx, dy)
-    pdf.restoreState()
-    return x + print_width
 
 
 def _qr(pdf, url, left, bottom, size):
@@ -147,8 +123,9 @@ def build_poster(kind: str, scoped_url: str) -> bytes:
     # The same adjacent MyGear HQ and MMG marks used on both QR entry screens.
     pdf.setFillColor(HexColor("#141922"))
     pdf.rect(inside, HEIGHT-87, inside_width, 64, stroke=0, fill=1)
-    lockup_end = _hq_lockup(pdf, left, HEIGHT-69)
-    divider = lockup_end+13
+    lockup_width = 144
+    draw_mygear(pdf, left, HEIGHT-71, lockup_width, 34)
+    divider = left + lockup_width + 13
     pdf.setStrokeColor(HexColor("#596470"))
     pdf.setLineWidth(.8)
     pdf.line(divider, HEIGHT-69, divider, HEIGHT-39)

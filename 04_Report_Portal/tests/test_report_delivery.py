@@ -176,14 +176,20 @@ class ReportDelivery(unittest.TestCase):
         self.assertIn(b'<span class="brand-client">MMG</span>', self.get("/",self.auth)[1])
         (job/"logo.png").write_bytes(logo)
         for ver in (b"first",b"next"):
+            stored_html = template.replace(b"VERSION", ver)
             if ver == b"next":
                 replacement = self.root/"rebuilt"
-                replacement.write_bytes(template.replace(b"VERSION",ver))
+                from report_identity import standalone_header
+                stored_html = standalone_header(stored_html.decode()).encode()
+                replacement.write_bytes(stored_html)
                 replacement.replace(self.path)
             response, data = self.get("/",dict(self.auth, **{"Accept-Encoding":"gzip"}))
             self.assertEqual(response.status,200)
             body = gzip.decompress(data)
-            self.assertIn((Path(__file__).resolve().parents[1] / "mygear-hq-wordmark.svg").read_bytes().strip(), body)
+            self.assertEqual(body.count(b'<title id="mgw-title">MyGear HQ</title>'), 1)
+            self.assertIn(b'class="mg-wave mg-compact"', body)
+            self.assertIn(b"mgw-terminal", body)
+            self.assertNotIn(b"<!--mmg-file-brand-->", body)
             self.assertIn(b'<b>COATES</b><span>Dugald River</span>',body)
             self.assertIn(b'<input id="gs-q">',body)
             self.assertIn(b'<nav>Stock</nav>',body)
@@ -193,7 +199,7 @@ class ReportDelivery(unittest.TestCase):
             url = re.search(rb'<span class="brand-client"><img src="([^"]+)" alt="MMG">',body)[1].decode()
             self.assertEqual(self.get(url,self.auth)[1], logo)
             self.assertEqual(self.get(url)[0].status,303)
-            self.assertEqual(self.path.read_bytes(),template.replace(b"VERSION",ver))
+            self.assertEqual(self.path.read_bytes(), stored_html)
         for path in ("/upload","/install"):
             response, body = self.get(path,self.auth)
             self.assertEqual(response.status,200)
