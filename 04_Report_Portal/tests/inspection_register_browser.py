@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import uuid
 from pathlib import Path
 from unittest.mock import patch
 from playwright.sync_api import expect, sync_playwright
@@ -39,6 +40,46 @@ def seed_report(root):
     updated = html[:marker.start(2)] + json.dumps(data).replace('<',r'\u003c') + html[marker.end(2):]
     path.write_text(updated)
     return updated
+
+
+def check_tag_calendar(browser, host, root):
+    context = browser.new_context(viewport={'width': 390, 'height': 850}, reduced_motion='reduce')
+    try:
+        context.add_cookies([{'name': 's', 'value': server._session('client'), 'url': host}])
+        page = context.new_page()
+        page.clock.install(time=dt.datetime.fromisoformat('2026-11-30T23:55:00+10:00'))
+        pane = page.locator('#v-registers')
+        guide = pane.locator('[data-ir="tag-guide"]')
+        for date, selected in [('2026-11-30', 'yellow'), ('2026-12-01', 'red')]:
+            with patch('inspection_store._now', return_value=dt.datetime.fromisoformat(date + 'T00:01:00+10:00')):
+                if selected == 'yellow':
+                    server.inspection_store.submit(root, 'inspection', {
+                        'request_id': str(uuid.uuid4()), 'asset_id': 'rental:charger-005', 'inspected_on': '2026-11-01',
+                        'result': 'pass', 'inspector': 'Test Controller', 'due_on': '2026-11-30'})
+                    page.goto(host + '/?register=electrical#registers')
+                else:
+                    page.clock.fast_forward(6 * 60 * 1000)
+                expect(guide).to_be_visible()
+                periods = guide.locator('.ir-tag-period')
+                expect(periods).to_have_count(4)
+                for colour, span in [('red', 'Dec.*Feb'), ('green', 'Mar.*May'),
+                                     ('blue', 'Jun.*Aug'), ('yellow', 'Sep.*Nov')]:
+                    period = guide.locator(f'.ir-tag-period[data-colour="{colour}"]')
+                    expect(period).to_contain_text(re.compile(colour, re.I))
+                    expect(period).to_contain_text(re.compile(span, re.I | re.S))
+                expect(guide.locator('[aria-current="date"]')).to_have_attribute('data-colour', selected)
+                pane.get_by_role('searchbox').fill('TEST-LEAD-202')
+                badge = pane.locator('.ir-open [data-state="declared"]')
+                expect(badge).to_have_attribute('data-colour', 'yellow')
+                expect(badge).to_contain_text(re.compile('yellow', re.I))
+                expect(pane.locator('[data-ir="coates"] .ir-declaration')).to_have_attribute('data-colour', 'yellow')
+                pane.get_by_role('searchbox').fill('CHARGER-005')
+                outcome = pane.locator('.ir-open .ir-pill')
+                expect(outcome).to_have_attribute('data-state', 'due' if selected == 'yellow' else 'overdue')
+                expect(pane.locator('.ir-open .ir-pill[data-colour]')).to_have_count(0)
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    finally:
+        context.close()
 
 
 def exercise(browser, host, role, width):
@@ -91,7 +132,8 @@ def exercise(browser, host, role, width):
             expect(row).to_have_count(0)
         search.fill('TEST-LEAD-202')
         if role=='store':
-            expect(row.locator('.ir-pill')).to_have_text('Coates compliant')
+            expect(row.locator('.ir-pill')).to_contain_text('Coates compliant')
+            expect(row.locator('.ir-pill')).to_have_attribute('data-colour','yellow')
         expect(pane.locator('[data-ir="coates"]')).to_contain_text('Electrical test ID')
         expect(pane.locator('[data-ir="coates"]')).to_contain_text('Electrical tester')
         expect(pane.locator('[data-ir="coates"]')).to_contain_text('Test Register Controller')
@@ -101,7 +143,8 @@ def exercise(browser, host, role, width):
         expect(dlg.locator('.ir-facts')).to_contain_text('TEST-CHECK-18')
         if role=='store':
             expect(dlg).to_contain_text('No individual inspection result recorded.')
-            expect(dlg.locator('[data-ir="detail"] > .ir-pill')).to_have_text('Coates compliant')
+            expect(dlg.locator('[data-ir="detail"] > .ir-pill')).to_have_attribute('data-colour','yellow')
+            expect(dlg.locator('[data-ir="detail"] > .ir-pill')).to_contain_text('Coates compliant')
             dlg.get_by_role('button',name='Record inspection').click()
             dlg.get_by_label('Inspection date').fill(yesterday)
             dlg.get_by_label('Inspection result').select_option('fail')
@@ -109,14 +152,17 @@ def exercise(browser, host, role, width):
             dlg.get_by_role('button',name='Save inspection').click()
             expect(dlg.get_by_role('status')).to_have_text('Inspection recorded.')
         expect(dlg.locator('[data-ir="detail"] > .ir-pill')).to_have_text('Failed')
+        expect(dlg.locator('[data-ir="detail"] > .ir-pill[data-colour]')).to_have_count(0)
         dlg.get_by_role('button',name='Close asset details').click()
         expect(row.locator('.ir-pill')).to_have_text('Failed')
+        expect(row.locator('.ir-pill[data-colour]')).to_have_count(0)
         followup=pane.get_by_role('button',name='Failed · 1')
         followup.click()
         expect(followup).to_have_attribute('aria-pressed','true')
         expect(row).to_have_count(1)
         pane.get_by_role('button',name='Clear filters').click()
         pane.get_by_role('button',name='Radios',exact=True).click()
+        expect(pane.locator('[data-ir="tag-guide"]')).to_be_hidden()
         expect(pane.locator('[data-ir="metrics"]')).to_contain_text('Serial to add')
         search.fill('SD010/002')
         expect(row).to_have_count(1)
@@ -133,6 +179,7 @@ def exercise(browser, host, role, width):
         expect(dlg).to_contain_text('No individual inspection result recorded.')
         dlg.get_by_role('button',name='Close asset details').click()
         pane.get_by_role('button',name='Radio batteries',exact=True).click()
+        expect(pane.locator('[data-ir="tag-guide"]')).to_be_hidden()
         expect(row).to_have_count(0)
         search.fill('SD010/003')
         expect(row).to_have_count(1)
@@ -155,6 +202,7 @@ def exercise(browser, host, role, width):
         expect(dlg.locator('.ir-history')).to_contain_text('Test Pack Controller')
         dlg.get_by_role('button',name='Close asset details').click()
         pane.get_by_role('button',name='Battery gear',exact=True).click()
+        expect(pane.locator('[data-ir="tag-guide"]')).to_be_hidden()
         expect(row).to_contain_text('MMG asset mark SD010/003')
         expect(row).not_to_contain_text('Serial')
         search.fill('TOOL-PACK-004')
@@ -195,6 +243,7 @@ def exercise(browser, host, role, width):
             dlg.get_by_role('button',name='Close asset details').click()
         for section in ('Height safety','Lifting and rigging'):
             pane.get_by_role('button',name=section,exact=True).click()
+            expect(pane.locator('[data-ir="tag-guide"]')).to_be_visible()
             declaration=pane.locator('[data-ir="coates"]')
             expect(declaration).to_contain_text('Coates')
             expect(declaration).to_contain_text('Inspector')
@@ -249,6 +298,7 @@ if __name__=='__main__':
         host='http://%s:%s' % case.httpd.server_address
         with patch.dict(os.environ,{'MMG_REGISTER_WORKBOOK_FILE':str(fixture)}), sync_playwright() as playwright:
             browser=playwright.chromium.launch(executable_path=shutil.which('chromium'))
+            check_tag_calendar(browser,host,case.root)
             exercise(browser,host,'store',390)
             exercise(browser,host,'client',1440)
             browser.close()

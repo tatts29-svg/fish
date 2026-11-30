@@ -1,4 +1,5 @@
 """Editable MMG inspection workbook, generated on demand from the authorised register view."""
+from calendar import month_name
 from datetime import date
 from io import BytesIO
 import re
@@ -10,6 +11,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
+from tag_colours import TAG_PERIODS, declaration_tag
 
 CATEGORIES = {'electrical': 'Electrical', 'height': 'Height safety', 'lifting': 'Lifting',
               'radio': 'Radios', 'radio_battery': 'Radio batteries', 'battery': 'Battery gear'}
@@ -26,9 +28,14 @@ _OWNER_TEST = ('Owner testing company', 'Owner testing month', 'Site tag colour'
 _COMPLIANCE = ('Equipment register', 'Assets covered') + _OWNER_TEST
 _WORKBOOK = ('Recorded make', 'Recorded inspection company', 'Recorded inspector', 'Recorded inspection month',
              'Recorded electrical test ID', 'Annual inspection date')
+_INDIVIDUAL_STATUS = 'Individual inspection status'
+_STATUS_LABELS = {'overdue': 'Overdue', 'due': 'Due today', 'due_soon': 'Due within 30 days',
+                  'failed': 'Failed', 'withdrawn': 'Withdrawn', 'passed': 'Pass recorded'}
+_FOLLOW_UP = {'Overdue', 'Due today', 'Due within 30 days', 'Failed', 'Withdrawn'}
 _SERIAL_BASELINE = 'Serial number at download'
 _SERIAL_ALLOWED = 'Serial number applies'
-HEADERS = {k: _BASE + _EXTRA[k] + _SOURCE + _WORKBOOK + _OWNER_TEST + (_SERIAL_BASELINE, _SERIAL_ALLOWED) for k in CATEGORIES}
+HEADERS = {k: _BASE + _EXTRA[k] + _SOURCE + _WORKBOOK + _OWNER_TEST + (_INDIVIDUAL_STATUS, _SERIAL_BASELINE, _SERIAL_ALLOWED)
+           for k in CATEGORIES}
 HEADERS['radio_battery'] = tuple(h for h in HEADERS['radio_battery'] if h not in ('Serial number', _SERIAL_BASELINE, _SERIAL_ALLOWED))
 _STOCK = ('Category', 'Equipment group', 'Equipment description', 'Product / stock code', 'Stock barcode',
           'Owner', 'Available stock', 'Quantity issued', 'Quantity returned') + _OWNER_TEST
@@ -46,6 +53,13 @@ _INPUT_FILL = PatternFill('solid', fgColor='E9F5FA')
 _DISABLED_FILL = PatternFill('solid', fgColor='D9DEE3')
 _DARK_FILL = PatternFill('solid', fgColor='202D39')
 _HEADING = Font(name='Calibri', bold=True, color='FFFFFF', size=11)
+_FOLLOW_UP_FILL = PatternFill('solid', fgColor='FCE7D7')
+_FOLLOW_UP_FONT = Font(name='Calibri', color='75300D', bold=True, size=11)
+_TAG_STYLES = {
+    name: (PatternFill('solid', fgColor=hex_colour.lstrip('#')),
+           Font(name='Calibri', bold=True, color='FFFFFF' if name == 'Blue' else '000000', size=10))
+    for _, name, hex_colour, _ in TAG_PERIODS
+}
 
 
 def _value(cell, value):
@@ -57,19 +71,28 @@ def _value(cell, value):
         cell.value = value
 
 
-def _sheet(book, title, caption, headers, records, *, editable=False, source=""):
+def _sheet(book, title, caption, headers, records, *, editable=False, source="", tag_guide=False):
     sheet = book.create_sheet(title)
     columns = len(headers)
     last = get_column_letter(columns)
     sheet.sheet_view.showGridLines = False
     sheet.freeze_panes = 'C5'
-    sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=columns)
+    sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=2 if tag_guide else columns)
     banner = sheet['A1']
     banner.value = f'MMG Dugald River  /  {title}'
     banner.fill = _DARK_FILL
     banner.font = Font(name='Calibri', size=18, color='FFFFFF', bold=True)
-    banner.alignment = Alignment(vertical='center', indent=1)
-    sheet.row_dimensions[1].height = 36
+    banner.alignment = Alignment(vertical='center', indent=1, shrink_to_fit=True)
+    sheet.row_dimensions[1].height = 40 if tag_guide else 36
+    if tag_guide:
+        centre = Alignment(horizontal='center', vertical='center', wrap_text=True)
+        label = sheet['C1']
+        label.value = 'Coates tag colours\nby month'
+        label.fill, label.font, label.alignment = _DARK_FILL, _HEADING, centre
+        for col, (months, name, _, _) in enumerate(TAG_PERIODS, 4):
+            cell = sheet.cell(1, col, f'{name}\n{month_name[months[0]]}–{month_name[months[-1]]}')
+            cell.fill, cell.font = _TAG_STYLES[name]
+            cell.alignment = centre
     sheet.merge_cells(start_row=2, start_column=1, end_row=2, end_column=columns)
     _value(sheet['A2'], caption)
     sheet['A2'].alignment = Alignment(wrap_text=True, vertical='center', indent=1)
@@ -94,6 +117,7 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="")
     no_serial = DataValidation(type='custom', formula1='FALSE', allow_blank=True, showErrorMessage=True, errorStyle='stop')
     no_serial.error = 'Identify this battery by its asset number or engraving.'
     for index, record in enumerate(records or [{}], 5):
+        individual_follow_up = record.get(_INDIVIDUAL_STATUS) in _FOLLOW_UP
         for column, header in enumerate(headers, 1):
             cell = sheet.cell(index, column)
             entry = record.get(header)
@@ -114,6 +138,13 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="")
                 cell.font, cell.fill = _INPUT_FONT, _INPUT_FILL
             else:
                 cell.font = _FONT
+            if header == _INDIVIDUAL_STATUS and individual_follow_up:
+                cell.fill, cell.font = _FOLLOW_UP_FILL, _FOLLOW_UP_FONT
+            elif entry and (header == 'Site tag colour' or
+                            (header == 'Compliance declaration' and not individual_follow_up)):
+                style = _TAG_STYLES.get(record.get('Site tag colour'))
+                if style and (header == 'Site tag colour' or record.get('Owner testing company') == 'Coates'):
+                    cell.fill, cell.font = style
             cell.alignment = Alignment(vertical='center', wrap_text=header in ('Equipment description', 'Action / notes'))
         sheet.row_dimensions[index].height = 29
     name = 'MMG' + title.replace(' ', '')
@@ -136,14 +167,24 @@ def _sheet(book, title, caption, headers, records, *, editable=False, source="")
 
 
 def _month_text(month):
-    return date.fromisoformat(month + '-01').strftime('%B %Y') if month else None
+    if not isinstance(month, str) or len(month) != 7:
+        return None
+    try:
+        return date.fromisoformat(month + '-01').strftime('%B %Y')
+    except ValueError:
+        return None
 
 
 def _owner_testing(record):
-    testing = record.get('coates_declaration') or record.get('owner_testing') or {}
+    declaration = record.get('coates_declaration') or {}
+    testing = declaration or record.get('owner_testing') or {}
     electrical = testing.get('category') == 'electrical'
+    tag = declaration_tag(declaration.get('month')) if declaration.get('category') in ('electrical', 'height', 'lifting') else None
+    colour = tag['name'] if tag else None
+    if not declaration:
+        colour = testing.get('colour')
     return {'Owner testing company': testing.get('company'), 'Owner testing month': _month_text(testing.get('month')),
-            'Site tag colour': testing.get('colour'), 'Compliance declaration': testing.get('label'),
+            'Site tag colour': colour, 'Compliance declaration': testing.get('label'),
             'Declared inspector': None if electrical else testing.get('inspector'),
             'Electrical tester': testing.get('inspector') if electrical else None, 'Electrical test ID': testing.get('test_no')}
 
@@ -194,6 +235,7 @@ def _identity(asset):
             'Recorded inspection company': evidence.get('inspection_company'), 'Recorded inspector': evidence.get('inspector'),
             'Recorded inspection month': _month_text(evidence.get('inspection_month')),
             'Recorded electrical test ID': evidence.get('electrical_test_no'), 'Annual inspection date': evidence.get('annual_inspected_on'),
+            _INDIVIDUAL_STATUS: _STATUS_LABELS.get(asset.get('status')),
             **_owner_testing(asset)}
 
 
@@ -257,13 +299,14 @@ def build(register):
             else:
                 label = f"{declaration['company']} {title.lower()} inspector · {declaration['inspector']}"
             sheet_source = '  |  '.join(filter(None, (source, label)))
-        _sheet(book, title, caption, HEADERS[group], entries[group], editable=True, source=sheet_source)
+        _sheet(book, title, caption, HEADERS[group], entries[group], editable=True, source=sheet_source,
+               tag_guide=group in ('electrical', 'height', 'lifting'))
     _sheet(book, 'Stock quantities', 'Sales Stock' + (' · ' + str(register['sales_as_at']) + ' AEST' if register.get('sales_as_at') else '')
            + '. Each line identifies a product type.', _STOCK, stock, source=register.get('catalogue_notice') or '')
     _sheet(book, 'Latest inspections', 'Latest recorded inspection per individual asset. Use the category sheets to enter new results.',
            _LATEST, latest)
-    _sheet(book, 'Compliance', 'Owner declarations for the November shutdown. Asset counts cover individually identified equipment. See the category sheets for evidence recorded against each item.',
-           _COMPLIANCE, _compliance_summary(register.get('coates_declarations', {}), scoped_assets))
+    _sheet(book, 'Compliance', 'Owner declarations are dated to their testing month. Asset counts cover individually identified equipment. See Latest inspections for individual results.',
+           _COMPLIANCE, _compliance_summary(register.get('coates_declarations', {}), scoped_assets), tag_guide=True)
     destination = BytesIO()
     try:
         book.save(destination)

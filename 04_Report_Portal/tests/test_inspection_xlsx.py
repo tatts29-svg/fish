@@ -138,3 +138,37 @@ class InspectionWorkbook(unittest.TestCase):
         self.assertIn('Electrical test ID 0012', book['Electrical']['A3'].value)
         declarations = [row(book['Compliance'], n) for n in (5, 6)]
         self.assertEqual([(r['Equipment register'], r['Assets covered']) for r in declarations], [('Electrical', 1), ('Lifting', 0)])
+
+    def test_annual_colour_guide_and_dated_declarations_keep_individual_findings_visible(self):
+        november = dict(company='Coates', category='electrical', label='Coates compliant', month='2026-11')
+        december = dict(november, category='lifting', month='2026-12')
+        self.reg['coates_declarations'] = {'electrical': november, 'lifting': december}
+        self.reg['assets'][0].update(coates_declaration=november, status='failed')
+        self.reg['assets'][0]['latest'].update(result='fail')
+        self.reg['assets'][1].update(coates_declaration=december)
+        self.reg['assets'].append(dict(self.reg['assets'][1], id='site:124', coates_declaration=None,
+                                       owner_testing={'company': 'MMG', 'month': '2026-12'}))
+        self.reg['assets'].append(dict(self.reg['assets'][1], id='site:125',
+                                       coates_declaration=dict(december, month='unknown')))
+        book = self.load()
+        for name in ('Electrical', 'Height safety', 'Lifting', 'Compliance'):
+            sheet = book[name]
+            self.assertEqual(sheet['C1'].value, 'Coates tag colours\nby month')
+            self.assertEqual([(cell.value, cell.fill.fgColor.rgb[-6:]) for cell in sheet[1][3:7]], [
+                ('Red\nDecember–February', 'E5322D'), ('Green\nMarch–May', '2FA84F'),
+                ('Blue\nJune–August', '2F6FE0'), ('Yellow\nSeptember–November', 'F5C518')])
+        self.assertIsNone(book['Battery gear']['C1'].value)
+        def fields(name, row):
+            return dict(zip([cell.value for cell in book[name][4]], book[name][row]))
+        failed = fields('Electrical', 5)
+        self.assertEqual(failed['Site tag colour'].value, 'Yellow')
+        self.assertEqual(failed['Site tag colour'].fill.fgColor.rgb[-6:], 'F5C518')
+        self.assertEqual(failed['Individual inspection status'].value, 'Failed')
+        self.assertIsNone(failed['Compliance declaration'].fill.patternType)
+        self.assertIsNone(failed['Result'].value)
+        self.assertEqual(book['Latest inspections']['F5'].value, 'Fail')
+        for cells in (fields('Lifting', 5), fields('Compliance', 6)):
+            self.assertEqual(cells['Site tag colour'].value, 'Red')
+            self.assertEqual(cells['Compliance declaration'].fill.fgColor.rgb[-6:], 'E5322D')
+        self.assertIsNone(fields('Lifting', 6)['Site tag colour'].value)
+        self.assertIsNone(fields('Lifting', 7)['Site tag colour'].value)

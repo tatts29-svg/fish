@@ -8,6 +8,7 @@ from pathlib import Path
 
 import inspection_workbook_evidence
 from stocktake_store import QUEENSLAND
+from tag_colours import TAG_PERIODS
 
 CATEGORIES = {"electrical", "height", "lifting", "radio", "radio_battery", "battery"}
 RESULTS = {"pass", "fail", "withdrawn"}
@@ -242,7 +243,9 @@ def view(data_dir, asset_id=None):
             groups = inspection_catalog.stock_memberships(row)
             if groups:
                 stock.append(dict(row, category=groups[0], registers=groups))
-        return {**catalogue, "assets": result, "stock_lines": stock}
+        periods = [{"months": months, "name": name, "hex": colour, "span": span}
+                   for months, name, colour, span in TAG_PERIODS]
+        return {**catalogue, "assets": result, "stock_lines": stock, "tag_periods": periods, "site_date": today.isoformat()}
 
 
 def _validate_mark(assets, stock, asset_id, mark):

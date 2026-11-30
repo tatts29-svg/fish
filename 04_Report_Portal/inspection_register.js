@@ -30,10 +30,20 @@
   const buckets = {all:'All equipment',primary:'Primary equipment',related:'Related equipment and accessories'};
   const order = ['failed','withdrawn','overdue','due','due_soon','unrecorded','passed'];
   const perPage = 25;
+  const inspectionCategories = new Set(['electrical','height','lifting']);
   const requestedCategory=new URLSearchParams(location.search).get('register');
   let category=Object.hasOwn(categories,requestedCategory)?requestedCategory:'electrical';
   let catalog = null, currentPage = 0, loadSequence = 0, detailSequence = 0, saving = false;
   let categoryCounts={},shownCategory='';
+  let siteMidnightTimer, nextSiteRefresh=0;
+  const tagGuide=get('tag-guide');
+  if ('IntersectionObserver' in window) {
+    let inView=false;
+    const updateMotion=()=>tagGuide.toggleAttribute('data-motion-visible',inView && !document.hidden);
+    const observer=new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;updateMotion();});
+    observer.observe(tagGuide);
+    document.addEventListener('visibilitychange',updateMotion);
+  }
 
   function el(tag, text, cls) {
     const node = document.createElement(tag);
@@ -57,6 +67,40 @@
   function monthLabel(month) {
     return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? new Intl.DateTimeFormat('en-AU',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T00:00:00Z')) : month;
   }
+  function tagPeriod(month) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
+    const number=Number(month.slice(5));
+    return catalog?.tag_periods?.find(period=>period.months.includes(number));
+  }
+  function setTagColour(node,period) {
+    if (!period) return;
+    node.dataset.colour=period.name.toLowerCase();
+    node.style.setProperty('--ir-tag',period.hex);
+  }
+  function renderTagCalendar() {
+    const siteDate=catalog.site_date, current=tagPeriod(siteDate?.slice(0,7));
+    get('tag-date').textContent=siteDate?'Site date · '+stamp(siteDate):'';
+    const periods=(catalog.tag_periods || []).map(period=>{
+      const item=el('li',null,'ir-tag-period');
+      setTagColour(item,period);
+      const tag=el('span',period.name,'ir-tag-chip');
+      item.append(tag,el('span',period.span,'ir-period-months'));
+      if (period===current) {
+        item.setAttribute('aria-current','date');
+        item.append(el('small','Current','ir-period-current'));
+      }
+      return item;
+    });
+    get('tag-year').replaceChildren(...periods);
+  }
+  function refreshAtSiteMidnight() {
+    clearTimeout(siteMidnightTimer);
+    if (document.hidden || !isEquipmentOpen()) return;
+    // Queensland observes UTC+10 year-round. Only an open register needs the new site date.
+    const day=86400000, siteOffset=10*3600000, now=Date.now();
+    nextSiteRefresh=now+day-(now+siteOffset)%day+1000;
+    siteMidnightTimer=setTimeout(()=>{if (!dialog.open) load();},nextSiteRefresh-now);
+  }
   function inCategory(asset) { return (asset.registers || [asset.category]).includes(category); }
   function serialView() { return category==='radio' || category==='battery'; }
   function serialApplicable(asset) {
@@ -78,9 +122,13 @@
   }
   function declaration(d,linkedCount) {
     const box=el('div',null,'ir-declaration');
+    const period=tagPeriod(d.month);
+    setTagColour(box,period);
     const title=el('div',null,'ir-declaration-title');
     const scope=linkedCount==null?'':' · '+linkedCount+' linked '+(linkedCount===1?'asset':'assets');
-    title.append(el('strong',d.label),el('small','Owner declaration · '+monthLabel(d.month)+scope));
+    const heading=el('strong',d.label);
+    if (period) heading.append(tagChip(period.name));
+    title.append(heading,el('small',['Owner declaration',monthLabel(d.month)].filter(Boolean).join(' · ')+scope));
     const facts=el('dl',null,'ir-declaration-facts');
     for (const [label,value] of [['Company',d.company],[d.category==='electrical'?'Electrical tester':'Inspector',d.inspector],['Electrical test ID',d.test_no]]) {
       if (value==null || value==='') continue;
@@ -89,7 +137,11 @@
     box.append(title,facts); return box;
   }
   function declaredBadge(asset) {
-    const badge=el('span',asset.coates_declaration.label,'ir-pill'); badge.dataset.state='declared'; return badge;
+    const d=asset.coates_declaration, period=tagPeriod(d.month);
+    const badge=el('span',period?d.label+' · '+period.name+' tag':d.label,'ir-pill');
+    badge.dataset.state='declared';
+    setTagColour(badge,period);
+    return badge;
   }
   function assetName(asset) { return asset.description || asset.physical_ref || asset.source_ref || 'Equipment'; }
   function coatesRental(asset) {
@@ -131,6 +183,12 @@
           if(category===key) return;
           category=key; currentPage=0; get('scope').value='all'; get('filter').value=''; get('serialfilter').value=''; get('stock').open=false;
           draw();
+          if (catalog && matchMedia('screen and (prefers-reduced-motion: no-preference)').matches) {
+            view.querySelector('.ir-overview').animate(
+              [{transform:'translateY(4px)',opacity:.65},{transform:'none',opacity:1}],
+              {duration:260,easing:'ease-out'}
+            );
+          }
         });
         button.replaceChildren(el('span',label),el('small',null,'ir-nav-count'));
         button.className=''; button.dataset.category=key; button.setAttribute('aria-label',label); group.append(button);
@@ -229,7 +287,7 @@
       metrics.push(metric('Stock lines',stock.length,'documented'),metric('Available units',known?stock.reduce((sum,item)=>sum+item.available,0):'—','neutral'));
     } else {
       const withEvidence=assets.filter(asset=>Object.keys(workbookFields(asset)).length).length;
-      if (['electrical','height','lifting'].includes(category)) {
+      if (inspectionCategories.has(category)) {
         metrics.push(metric('Owner-confirmed assets',assets.filter(asset=>asset.coates_declaration || asset.owner_testing).length,'declared',assets.length),metric('With workbook details',withEvidence,'documented',assets.length));
       } else {
         metrics.push(metric('With workbook details',withEvidence,'documented'),metric('With an inspection result',assets.filter(asset=>asset.latest).length,'neutral'));
@@ -250,12 +308,16 @@
     }
   }
   function tagChip(colour) {
-    const chip=el('span',colour+' tag','ir-tag-chip'); chip.dataset.colour=String(colour).toLowerCase(); return chip;
+    const chip=el('span',colour+' tag','ir-tag-chip');
+    chip.dataset.colour=String(colour).toLowerCase();
+    setTagColour(chip,catalog?.tag_periods?.find(period=>period.name===colour));
+    return chip;
   }
   function draw() {
     drawCategories();
     if (!catalog) return;
     const assets=catalog.assets.filter(inCategory), allStock=(catalog.stock_lines||[]).filter(inCategory);
+    get('tag-guide').hidden=!inspectionCategories.has(category) || !catalog.tag_periods?.length;
     const owners=[...new Set([...assets,...allStock].map(a=>a.owner).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en-AU'));
     const ownerSelect=get('owner'), selectedOwner=ownerSelect.value;
     ownerSelect.replaceChildren(new Option('All owners',''),...owners.map(name=>new Option(name,name)));
@@ -288,7 +350,7 @@
     get('content').hidden=false; get('enrol').hidden=!catalog.can_edit;
     get('count').textContent=rows.length===0?'0 matching assets':(currentPage*perPage+1)+'–'+Math.min((currentPage+1)*perPage,rows.length)+' of '+rows.length+' '+(rows.length===1?'asset':'assets');
     const outcomes=rows.filter(asset=>asset.latest).length;
-    get('results').textContent=rows.length && ['electrical','height','lifting'].includes(category)?outcomes+' '+(outcomes===1?'asset':'assets')+' with an individual inspection result':'';
+    get('results').textContent=rows.length && inspectionCategories.has(category)?outcomes+' '+(outcomes===1?'asset':'assets')+' with an individual inspection result':'';
     get('snapshot').textContent=catalog.as_at?'Inventory snapshot · '+stamp(catalog.as_at):'';
     get('list').replaceChildren(...rows.slice(currentPage*perPage,(currentPage+1)*perPage).map(assetRow));
     if (!rows.length) get('list').append(el('li',assets.length?'No assets match the selected filters.':'No individual assets recorded in this category.','ir-empty'));
@@ -309,12 +371,14 @@
       const data=await request('register');
       if (seq!==loadSequence) return;
       if (!Array.isArray(data.assets)) throw Error('The equipment register could not be read.');
-      catalog=data; categoryCounts=countCategories(data); say('status',data.catalogue_notice || ''); draw();
+      catalog=data; renderTagCalendar(); categoryCounts=countCategories(data); say('status',data.catalogue_notice || ''); draw();
     } catch (error) {
       if (seq!==loadSequence) return;
       if (catalog) { catalog=null; categoryCounts={}; drawCategories(); get('enrol').hidden=true; get('content').hidden=true; get('snapshot').textContent=''; }
       say('status',error.message,true);
-    } finally { if (seq===loadSequence) get('refresh').disabled=false; }
+    } finally {
+      if (seq===loadSequence) { get('refresh').disabled=false; refreshAtSiteMidnight(); }
+    }
   }
   function startDialog(title) {
     if (!dialog.open) dialog.showModal();
@@ -459,7 +523,10 @@
   get('enrol').addEventListener('click',()=>openEnrol());
   get('refresh').addEventListener('click',load); get('close').addEventListener('click',closeDialog);
   dialog.addEventListener('cancel',event=>{if(saving) event.preventDefault();});
-  dialog.addEventListener('close',()=>{detailSequence++;detail.replaceChildren();say('feedback','');});
+  dialog.addEventListener('close',()=>{
+    detailSequence++; detail.replaceChildren(); say('feedback','');
+    if (nextSiteRefresh && Date.now()>=nextSiteRefresh && !document.hidden && isEquipmentOpen()) load();
+  });
   for (const [val,name] of Object.entries({'':'All statuses',...states})) addOption(get('filter'),val,name);
   for (const [val,name] of Object.entries(buckets)) addOption(get('scope'),val,name);
   for (const key of ['search','filter','scope','owner','serialfilter']) get(key).addEventListener(key==='search'?'input':'change',()=>{currentPage=0;draw();});
@@ -469,9 +536,13 @@
   get('prev').addEventListener('click',()=>{currentPage--;draw();}); get('next').addEventListener('click',()=>{currentPage++;draw();});
   const isEquipmentOpen=()=>view.classList.contains('on') && !view.hasAttribute('data-ir-sds');
   let active=isEquipmentOpen();
-  new MutationObserver(()=>{const open=isEquipmentOpen();if(open!==active){active=open;if(open)load();}})
+  new MutationObserver(()=>{const open=isEquipmentOpen();if(open!==active){active=open;if(open)load();else clearTimeout(siteMidnightTimer);}})
     .observe(view,{attributes:true,attributeFilter:['class','data-ir-sds']});
   view.addEventListener('register-sheets-change',()=>{shownCategory='';drawCategories();});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden && active && !dialog.open)load();});
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden) clearTimeout(siteMidnightTimer);
+    else if (active && !dialog.open) load();
+    else if (active && Date.now()<nextSiteRefresh) refreshAtSiteMidnight();
+  });
   drawCategories(); if(active)load();
 })();

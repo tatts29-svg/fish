@@ -40,6 +40,16 @@ class InspectionStore(unittest.TestCase):
         self.enterContext(patch.object(store, "_now",
             return_value=dt.datetime(2026, 11, 29, 15, 30, tzinfo=store.QUEENSLAND)))
 
+    def test_annual_tag_guide_follows_the_site_day_independently_of_the_stock_pull(self):
+        with patch.object(store, "_now", return_value=dt.datetime(2026, 12, 1, 0, 1, tzinfo=store.QUEENSLAND)):
+            catalogue = store.view(self.root)
+        self.assertEqual(catalogue["site_date"], "2026-12-01")
+        self.assertTrue(catalogue["as_at"].startswith("2026-11"))
+        periods = catalogue["tag_periods"]
+        self.assertEqual(sorted(m for period in periods for m in period["months"]), list(range(1, 13)))
+        self.assertEqual([p["name"] for p in periods if 12 in p["months"]], ["Red"])
+        self.assertEqual([p["name"] for p in periods if 11 in p["months"]], ["Yellow"])
+
     def test_latest_is_by_inspection_date_and_history_survives_catalogue_replacement(self):
         key = "rental:native1"
         initial = store.view(self.root, key)["asset"]

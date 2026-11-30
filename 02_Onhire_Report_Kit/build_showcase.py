@@ -39,6 +39,7 @@ from onhire_record import age_fields, display_name_order
 import shift_movements
 import stock_categories
 from stock_palette import STOCK_PALETTE_CSS
+from tag_colours import period_for_month
 import tooling_photos
 import stocktake  # noqa: E402
 import sds_register  # noqa: E402
@@ -218,12 +219,6 @@ def _fonts(kit_folder):
     return out
 
 
-#  Test-and-tag / inspection colour, the standard three-monthly scheme
-#  (Andrew, 26 Nov 2026): Dec-Feb red, Mar-May green, Jun-Aug blue, Sep-Nov yellow.
-_TAG = [((12, 1, 2), "Red", "#E5322D", "Dec to Feb"), ((3, 4, 5), "Green", "#2FA84F", "Mar to May"),
-        ((6, 7, 8), "Blue", "#2F6FE0", "Jun to Aug"), ((9, 10, 11), "Yellow", "#F5C518", "Sep to Nov")]
-
-
 def qr_rows(text):
     """The QR code for a SiteIQ barcode, as one hex number per row (bit set = dark
     module, no quiet zone), led by the width: "25:1fc...,...". None when there is
@@ -242,9 +237,7 @@ def qr_rows(text):
 
 
 def tag_colour(day):
-    for months, name, hexv, span in _TAG:
-        if day.month in months:
-            return {"name": name, "hex": hexv, "span": span}
+    return period_for_month(day.month)
 
 
 _ELEC = re.compile(r"240V|415V|ELECTRIC|EXTENSION LEAD|EARTH LEAKAGE|POWER PACK|DISTRIBUTION BOARD|WELDER|"
