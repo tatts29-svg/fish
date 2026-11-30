@@ -27,6 +27,7 @@
   const states = {overdue:'Overdue', due:'Due today', due_soon:'Due within 30 days', failed:'Failed', withdrawn:'Withdrawn', unrecorded:'No individual result', passed:'Pass recorded'};
   const evidenceLabels={electrical_test_no:'Electrical test ID', inspection_month:'Inspection month', inspector:'Tested or inspected by', inspection_company:'Inspection company', annual_inspected_on:'Annual inspection date', make:'Make or model', serial:'Serial number in workbook'};
   const results = {pass:'Pass',fail:'Fail',withdrawn:'Withdrawn'};
+  const radioLinks={matched:'Linked to register',unlinked:'Inventory link pending',ambiguous:'Multiple inventory matches',conflict:'Review serial numbers'};
   const buckets = {all:'All equipment',primary:'Primary equipment',related:'Related equipment and accessories'};
   const order = ['failed','withdrawn','overdue','due','due_soon','unrecorded','passed'];
   const perPage = 25;
@@ -239,7 +240,7 @@
   }
   function textMatch(row,query) {
     if (!query) return true;
-    const text=[row.description,row.physical_ref,serialApplicable(row)?row.serial:'',row.source_ref,row.barcode,row.owner,row.location,row.subtype,row.scope,row.latest?.tag,...Object.values(workbookFields(row)),...Object.values(row.coates_declaration || {})].join(' ').toLowerCase();
+    const text=[row.description,row.physical_ref,serialApplicable(row)?row.serial:'',row.radio_photo?.candidate,row.radio_photo?.serial,row.source_ref,row.barcode,row.owner,row.location,row.subtype,row.scope,row.latest?.tag,...Object.values(workbookFields(row)),...Object.values(row.coates_declaration || {})].join(' ').toLowerCase();
     return query.split(/\s+/).every(part=>text.includes(part));
   }
   function assetRow(asset) {
@@ -252,8 +253,13 @@
     const status=el('span',null,'ir-status-col');
     const declared=asset.coates_declaration && asset.status==='unrecorded';
     if (serialView() && serialApplicable(asset)) {
-      const badge=el('span',asset.serial?'Serial recorded':'Serial to add','ir-pill');
-      badge.dataset.state=asset.serial?'documented':'unrecorded';
+      const photo=asset.radio_photo;
+      let label=asset.serial?'Serial recorded':'Serial to add';
+      if (photo?.status==='conflict') label='Review serial numbers';
+      else if (photo?.candidate && !asset.serial) label='Confirm handset serial';
+      else if (photo?.serial && asset.serial) label='Serial from handset label';
+      const badge=el('span',label,'ir-pill');
+      badge.dataset.state=photo?.status==='conflict'?'due_soon':asset.serial?'documented':'unrecorded';
       if (asset.latest) status.append(pill(asset));
       status.append(badge);
       if (declared) status.append(declaredBadge(asset));
@@ -339,6 +345,39 @@
     setTagColour(chip,catalog?.tag_periods?.find(period=>period.name===colour));
     return chip;
   }
+  function radioLinkLabel(reading) {
+    if (reading.status==='conflict' && !reading.asset_id) return 'Review inventory match';
+    if (reading.status==='matched' && reading.match==='archived_reference') return 'Linked by earlier rental record';
+    return radioLinks[reading.status] || 'Inventory link pending';
+  }
+  function drawRadioLabels(assets,query,owner,status,serial) {
+    const section=get('radio-labels'), notice=get('radio-photo-notice');
+    section.hidden=true;
+    notice.textContent=category==='radio' ? (catalog.radio_photo_notice || '') : '';
+    notice.hidden=!notice.textContent;
+    if (category!=='radio' || !catalog.radio_photo_records?.length) return;
+    const byId=new Map(assets.map(asset=>[asset.id,asset]));
+    const readings=catalog.radio_photo_records.filter(reading=>{
+      const asset=byId.get(reading.asset_id);
+      if ((owner && asset?.owner!==owner) || (status && asset?.status!==status)) return false;
+      if (serial && (!asset || (serial==='recorded')!==Boolean(asset.serial))) return false;
+      const text=[reading.mark,reading.serial,reading.candidate,reading.recorded_serial,asset?.description].join(' ').toLowerCase();
+      return query.split(/\s+/).every(word=>text.includes(word));
+    });
+    if (!readings.length) return;
+    section.hidden=false;
+    if (query) section.open=true;
+    get('radio-label-title').textContent='Handset label readings · '+readings.length;
+    get('radio-label-list').replaceChildren(...readings.map(reading=>{
+      const row=el('li',null,'ir-radio-label-row'), identity=el('span',null,'ir-entry');
+      identity.append(el('strong',reading.mark),el('small',reading.serial?'Handset serial '+reading.serial:'Provisional reading '+reading.candidate));
+      if (reading.recorded_serial && reading.recorded_serial!==reading.serial) identity.append(el('small','Register serial '+reading.recorded_serial));
+      const linked=byId.has(reading.asset_id);
+      const label=radioLinkLabel(reading);
+      const record=linked?action(label,()=>openHistory(reading.asset_id),true):el('small',label);
+      row.append(identity,record); return row;
+    }));
+  }
   function draw() {
     drawCategories();
     if (!catalog) return;
@@ -349,6 +388,7 @@
     ownerSelect.replaceChildren(new Option('All owners',''),...owners.map(name=>new Option(name,name)));
     ownerSelect.value=owners.includes(selectedOwner)?selectedOwner:'';
     const owner=ownerSelect.value, query=get('search').value.trim().toLowerCase(), status=get('filter').value, scope=get('scope').value, serial=get('serialfilter').value;
+    drawRadioLabels(assets,query,owner,status,serial);
     const matching=assets.filter(a=>(!owner||a.owner===owner) && (scope==='all'||a.priority===scope) && textMatch(a,query));
     const candidates=matching.filter(a=>!status||a.status===status);
     const rows=candidates.filter(a=>!serial || (serialApplicable(a) && (serial==='recorded')===Boolean(a.serial)));
@@ -455,6 +495,13 @@
         lead.dataset.state='declared';
       }
       detail.append(lead,el('p',identity(a),'ir-summary'));
+      if (a.radio_photo) {
+        const reading=a.radio_photo, section=el('section',null,'ir-evidence');
+        section.append(el('h4','Handset label'),el('p',reading.serial?'Serial read from photo · '+reading.serial:'Provisional reading · '+reading.candidate,'ir-summary'));
+        if (reading.status==='conflict') section.append(el('p','Check the serial against the physical handset.','ir-summary'));
+        else if (reading.candidate && !a.serial) section.append(el('p','Confirm the reading on the handset before recording the serial.','ir-summary'));
+        detail.append(section);
+      }
       const meta=[a.owner,a.subtype||categories[a.category],a.scope,a.location].filter(Boolean);
       if (meta.length) detail.append(el('p',meta.join(' · '),'ir-summary'));
       if (data.can_edit) {

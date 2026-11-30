@@ -8,6 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from upload_policy import MMG_SCHEDULE
+import stocktake_completions
 
 QUEENSLAND = dt.timezone(dt.timedelta(hours=10), "AEST")
 COUNT_ROLES = {"manager", "store"}
@@ -43,7 +44,8 @@ def _review_inputs(path, revision):
     stocktake = report.get("stocktake")
     if not stocktake or stocktake.get("schedule") != MMG_SCHEDULE:
         raise CountError("A published MMG stocktake is needed for shift review.", 409)
-    return stocktake, (report.get("costs") or {}).get("roster", [])
+    stamps = {"zero_available": report.get("sales_asat"), "failed_baseplan": report.get("asat")}
+    return stocktake, (report.get("costs") or {}).get("roster", []), stamps
 
 
 def _published_review_inputs(data_dir):
@@ -51,9 +53,9 @@ def _published_review_inputs(data_dir):
     try:
         while True:
             revision = report_version(path.stat())
-            stocktake, roster = _review_inputs(path, revision)
+            stocktake, roster, stamps = _review_inputs(path, revision)
             if revision == report_version(path.stat()):
-                return revision, stocktake, roster
+                return revision, stocktake, roster, stamps
     except CountError:
         raise
     except (OSError, ValueError, TypeError, AttributeError) as exc:
@@ -64,7 +66,7 @@ def team_trends(data_dir, entries):
     from stocktake import team_count_trends
 
     try:
-        _, stocktake, _ = _published_review_inputs(data_dir)
+        _, stocktake, _, _ = _published_review_inputs(data_dir)
     except CountError:
         # The existing ledger can still be viewed while its report is unavailable.
         return None
@@ -76,9 +78,10 @@ def shift_review(data_dir):
     # The portal's rebuild module adds the report kit to the application path.
     from stocktake import shift_analysis
 
-    revision, stocktake, roster = _published_review_inputs(data_dir)
+    revision, stocktake, roster, _ = _published_review_inputs(data_dir)
     ledger_asat = dt.datetime.now(QUEENSLAND).isoformat(timespec="microseconds")
-    analysis = shift_analysis(stocktake, roster, all_entries(data_dir), ledger_asat)
+    analysis = shift_analysis(stocktake, roster, all_entries(data_dir), ledger_asat,
+                              approved_completions=approved_completions(data_dir))
     return {**analysis, "report_version": revision}
 
 
@@ -121,7 +124,44 @@ def connect(data_dir):
         shift_date TEXT NOT NULL, description TEXT NOT NULL, expected_quantity INTEGER,
         stock_status TEXT NOT NULL, PRIMARY KEY(schedule, request_id)
     )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS closeout_approvals (
+        schedule TEXT NOT NULL, reason TEXT NOT NULL, approved_on TEXT NOT NULL,
+        approved_source_asat TEXT NOT NULL, approved_keys TEXT,
+        last_source_asat TEXT NOT NULL, active_keys TEXT, PRIMARY KEY(schedule, reason)
+    )""")
     return conn
+
+
+def _completions(data_dir, job_dir, report_path=None):
+    from publication_lock import published_files
+
+    root = Path(data_dir)
+    path = Path(report_path) if report_path is not None else root / "report.html"
+    with published_files(root):
+        try:
+            stocktake, _, stamps = _review_inputs(path, report_version(path.stat()))
+        except (CountError, OSError, ValueError, TypeError, AttributeError):
+            return [], {}, {}
+        if len(stocktake.get("rounds") or []) < 2 or not stocktake.get("rows"):
+            return [], {}, stocktake
+        sources = stocktake_completions.eligible_sources(stocktake["rows"], stamps, Path(job_dir or root / "job"))
+        if not sources:
+            return [], {}, stocktake
+        with closing(connect(root)) as conn, conn:
+            if report_path is None:
+                conn.execute("BEGIN IMMEDIATE")
+            rows, captured = stocktake_completions.reconcile(conn, sources, preview=report_path is not None)
+    return rows, captured, stocktake
+
+
+def approved_completions(data_dir, *, job_dir=None, report_path=None):
+    """Preview a staged report, or apply the release approval to the published closeout."""
+    return _completions(data_dir, job_dir, report_path)[0]
+
+
+def completion_summary(data_dir, *, job_dir=None):
+    rows, captured, stocktake = _completions(data_dir, job_dir)
+    return stocktake_completions.summary(rows, captured, stocktake, all_entries(data_dir)) if captured else {}
 
 
 def all_entries(data_dir):

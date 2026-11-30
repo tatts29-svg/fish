@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -32,7 +33,7 @@ from portal_design import save_browser_pdf
 import upload_receipt
 from publication_lock import published_files
 from upload_policy import check_workbook, is_mmg, MMG_SCHEDULE, uploaders
-from stocktake_store import all_entries, published_report, QUEENSLAND
+from stocktake_store import CountError, all_entries, approved_completions, published_report, QUEENSLAND
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -300,6 +301,19 @@ def build(job, out):
     return run.stdout.strip().splitlines()[-1] if run.stdout.strip() else ""
 
 
+def stamp_stocktake_approvals(data_dir, job, report):
+    """Embed the approved lines still eligible in this specific staged snapshot."""
+    approvals = approved_completions(data_dir, job_dir=job, report_path=report)
+    if not approvals:
+        return
+    marker = b'"approved_completions": []'
+    source = report.read_bytes()
+    if source.count(marker) != 1:
+        raise Stop("The stocktake approvals could not be matched to the staged report.")
+    payload = json.dumps(approvals, ensure_ascii=False).replace("<", "\\u003c").encode()
+    report.write_bytes(source.replace(marker, b'"approved_completions": ' + payload, 1))
+
+
 def pdfs(out):
     from playwright.sync_api import sync_playwright
     page_url = "file://" + os.path.join(out, "report.html")
@@ -352,6 +366,8 @@ def main(job, data_dir, current=False, *, uploader=None, batch=None):
             previous = Path(job) / "kit" / "Data_SiteIQ" / "STOCKTAKE.xlsx"
             if "STOCKTAKE" in got and previous.is_file():
                 saved_stocktake = archive_stocktake(job, previous)
+        if is_mmg(job) and (Path(data_dir) / "report.html").is_file():
+            approved_completions(data_dir, job_dir=job)
         copy_in(job, got, back)
         if is_mmg(job):
             rental = Path(job) / "kit" / "Data_SiteIQ" / "RENTAL_STOCK.xlsx"
@@ -374,6 +390,8 @@ def main(job, data_dir, current=False, *, uploader=None, batch=None):
                     build(job, out)
                     capture_opening(Path(out) / "report.html", staged_baseline, "first_successful_inventory")
         build(job, out)
+        if is_mmg(job):
+            stamp_stocktake_approvals(data_dir, job, Path(out) / "report.html")
         made = os.environ.get("REBUILD_SKIP_PDF") != "1"
         if made:
             pdfs(out)
@@ -410,6 +428,11 @@ def main(job, data_dir, current=False, *, uploader=None, batch=None):
             # Stage the scoped data and document set before the main report's public commit point.
             ordered = [entry for entry in ready if entry[0] != "report.html"] + [ready[0]]
             publish_outputs(ordered, Path(data_dir), staged_baseline if new_baseline else None)
+            try:
+                approved_completions(data_dir, job_dir=job)
+            except (CountError, OSError, sqlite3.Error):
+                # The report is already committed. The next ledger read retries reconciliation.
+                print("Stocktake approval reconciliation deferred until the next ledger read.", file=sys.stderr)
         else:
             for name, path in ready:
                 os.replace(path, os.path.join(data_dir, name))

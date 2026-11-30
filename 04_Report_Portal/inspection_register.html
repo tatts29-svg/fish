@@ -28,6 +28,12 @@
         <label data-ir="scopefield"><span id="ir-scope-label">Equipment scope</span><select data-ir="scope" aria-labelledby="ir-scope-label"></select></label>
         <label data-ir="serialfield" hidden><span id="ir-serial-label">Serial number</span><select data-ir="serialfilter" aria-labelledby="ir-serial-label"><option value="">All assets</option><option value="recorded">Serial recorded</option><option value="needed">Serial to add</option></select></label>
       </div>
+      <p data-ir="radio-photo-notice" class="ir-status" role="status" hidden></p>
+      <details class="ir-stock ir-radio-labels" data-ir="radio-labels" hidden>
+        <summary data-ir="radio-label-title">Handset label readings</summary>
+        <p class="sub">Each photo pairs the SD mark with the serial on the same handset. Fleet totals count inventory records.</p>
+        <ul class="ir-list" data-ir="radio-label-list"></ul>
+      </details>
       <div class="ir-listhead"><span><span data-ir="count" aria-live="polite"></span> <button type="button" class="ir-reset" data-ir="reset" hidden>Clear filters</button></span><span data-ir="results"></span></div>
       <ul class="ir-list" data-ir="list"></ul>
       <div class="ir-pages" data-ir="pages" hidden><button class="btn ghost" type="button" data-ir="prev">Previous</button><span data-ir="page"></span><button class="btn ghost" type="button" data-ir="next">Next</button></div>

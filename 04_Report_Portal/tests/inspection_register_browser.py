@@ -203,9 +203,18 @@ def exercise(browser, host, role, width):
         pane.get_by_role('button',name='Radios',exact=True).click()
         expect(pane.locator('[data-ir="tag-guide"]')).to_be_hidden()
         expect(pane.locator('[data-ir="metrics"]')).to_contain_text('Serial to add')
-        search.fill('SD010/002')
+        labels=pane.locator('[data-ir="radio-labels"]')
+        search.fill('DEMO456')
+        expect(row).to_have_count(0)
+        expect(labels.locator('li')).to_be_visible()
+        expect(labels.locator('li')).to_contain_text('SD010/099')
+        expect(labels.locator('li')).to_contain_text('Inventory link pending')
+        search.fill('DEMO123')
         expect(row).to_have_count(1)
+        expect(labels.locator('li')).to_contain_text('Provisional reading DEMO123')
         row.click()
+        expect(dlg.get_by_role('heading',name='Handset label')).to_be_visible()
+        expect(dlg).to_contain_text('Provisional reading · DEMO123')
         if role=='store':
             dlg.get_by_role('button',name='Add serial number',exact=True).click()
             dlg.get_by_label('Serial number on the equipment').fill('MOTOROLA-TEST-766')
@@ -336,7 +345,8 @@ if __name__=='__main__':
                                        'coates_asset_ids':['rental:test-lead-202'],
                                        'coates_declarations':declarations}))
         host='http://%s:%s' % case.httpd.server_address
-        with patch.dict(os.environ,{'MMG_REGISTER_WORKBOOK_FILE':str(fixture)}), sync_playwright() as playwright:
+        readings=json.dumps([{'mark':'SD010/002','candidate':'DEMO123'},{'mark':'SD010/099','serial':'DEMO456'}])
+        with patch.dict(os.environ,{'MMG_REGISTER_WORKBOOK_FILE':str(fixture),'MMG_RADIO_LABELS':readings}), sync_playwright() as playwright:
             browser=playwright.chromium.launch(executable_path=shutil.which('chromium'))
             check_tag_calendar(browser,host,case.root)
             exercise(browser,host,'store',390)

@@ -727,7 +727,7 @@ def team_count_trends(st, entries, ledger_asat):
     return _count_trends(events, {}, windows, begin, limit, team_only=True)
 
 
-def shift_analysis(st, roster=None, recorded_entries=None, ledger_asat=None):
+def shift_analysis(st, roster=None, recorded_entries=None, ledger_asat=None, *, approved_completions=None):
     """Manager view of recorded physical counts and follow-up on the current register.
 
     An export's requested window establishes the reporting boundary only. These
@@ -745,7 +745,11 @@ def shift_analysis(st, roster=None, recorded_entries=None, ledger_asat=None):
     for r in counts:
         if r['close'] and r['key'] in register:
             first_close.setdefault(r['key'],r['time'])
-    pending = register.keys() - first_close.keys()
+    approved = st.get('approved_completions', ()) if approved_completions is None else approved_completions
+    approved_keys = {(a['kind'], str(a['item_id']).casefold()) for a in approved
+                     if a.get('reason') in ('zero_available', 'failed_baseplan')}
+    completed = first_close.keys() | (register.keys() & approved_keys)
+    pending = register.keys() - completed
     shifts = []
     for key in sorted(shift_keys):
         planned = plans.get(key, ())
@@ -770,7 +774,8 @@ def shift_analysis(st, roster=None, recorded_entries=None, ledger_asat=None):
             s['follow_up'][dimension] = _review_groups(register,checked,field,touched=touch,still_pending=pending) if touch else []
         shifts.append(s)
     follow = dict(round='closeout' if len(st.get('rounds',[]))>1 else 'since_arrival',
-                  categories=_review_groups(register,first_close,'category'),areas=_review_groups(register,first_close,'storage_unit'),
+                  approved_count=len(completed - first_close.keys()),
+                  categories=_review_groups(register,completed,'category'),areas=_review_groups(register,completed,'storage_unit'),
                   pending_ids=[{'kind':r['kind'],'key':r['key']} for k,r in register.items() if k in pending],
                   unlocated={label:sum(r['kind']==kind and not text(r.get('storage_unit')) for r in register.values())
                              for kind,label in [('tool','tools'),('cons','cons')]})

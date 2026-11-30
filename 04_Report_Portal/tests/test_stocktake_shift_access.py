@@ -8,6 +8,20 @@ from test_swms import PortalHTTPCase
 
 
 class ShiftReviewAccess(PortalHTTPCase):
+    def test_approved_closeout_lines_are_separate_from_staff_counts_on_all_views(self):
+        source = self.root / 'report.html'
+        source.write_text('const D={"stocktake": null};')
+        approved = [{'kind': 'cons', 'item_id': 'demo-sku', 'reason': 'zero_available'}]
+        with patch.object(stocktake_store, 'approved_completions', return_value=approved):
+            self.assertEqual(self.request('GET', '/stocktake/entries')[0], 401)
+            for user in ('client', 'store', 'testmanager'):
+                status, _, body = self.request('GET', '/stocktake/entries', user)
+                self.assertEqual(status, 200)
+                ledger = json.loads(body)
+                self.assertEqual(ledger['approved_completions'], approved)
+                self.assertEqual(ledger['entries'], [])
+                self.assertEqual(ledger['report_version'], stocktake_store.report_version(source.stat()))
+
     def test_manager_can_open_review_and_other_screens_keep_their_existing_permissions(self):
         endpoint = "/stocktake/shift-review"
         with patch.object(stocktake_store, "shift_review", return_value={"shifts": []}) as review:

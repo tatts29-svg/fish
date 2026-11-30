@@ -48,9 +48,14 @@ _STOCK = ('Category', 'Equipment group', 'Equipment description', 'Product / sto
           'Owner', 'Available stock', 'Quantity issued', 'Quantity returned') + _OWNER_TEST
 _LATEST = ('Category', 'Equipment description', 'Physical asset ID / engraving', 'Serial number', 'Inspection date',
            'Result', 'Next due', 'Inspector', 'Test tag / certificate no.', 'Action / notes', 'SiteIQ item number')
+_RADIO_READINGS = ('Physical asset ID / engraving', 'Serial read from photo', 'Provisional reading',
+                   'Register serial', 'Inventory match')
+_RADIO_LINK = {'matched': 'Linked to register', 'unlinked': 'Inventory link pending',
+               'ambiguous': 'Multiple inventory matches', 'conflict': 'Review serial numbers'}
 _DATES = {'Inspection date', 'Next due', 'Date manufactured', 'Date first used', 'Annual inspection date'}
 _IDENTIFIERS = {'Scan barcode', 'Physical asset ID / engraving', 'Serial number', 'Test tag / certificate no.', 'SiteIQ item number',
-                'Product / stock code', 'Stock barcode', 'Recorded electrical test ID', 'Electrical test ID', _SERIAL_BASELINE}
+                'Product / stock code', 'Stock barcode', 'Recorded electrical test ID', 'Electrical test ID', _SERIAL_BASELINE,
+                'Serial read from photo', 'Provisional reading', 'Register serial'}
 _INPUT = {'Physical asset ID / engraving', 'Serial number', 'Inspection date', 'Result', 'Next due', 'Inspector',
           'Test tag / certificate no.', 'Location checked', 'Date manufactured', 'Date first used', 'Inspection findings',
           'Lifting / inspection details', 'Test type / readings', 'Manufacturer / model', 'Action / notes'}
@@ -359,6 +364,10 @@ def build(register, *, images=None):
                    'Enter serial numbers in the blue cells in column D.')
         caption += ' For an inspection, enter its date, result and inspector. Edit one row per asset across the register sheets.'
         sheet_source = source
+        if group == 'radio' and register.get('radio_photo_records'):
+            caption += ' See Radio label readings for the photographed SD marks and provisional serials.'
+        if group == 'radio' and register.get('radio_photo_notice'):
+            sheet_source = '  |  '.join(filter(None, (source, register['radio_photo_notice'])))
         if group in ('lifting', 'height'):
             caption += ' For stock lines, enter each physical tag on its own row.'
         declaration = register.get('coates_declarations', {}).get(group) or {}
@@ -372,6 +381,22 @@ def build(register, *, images=None):
             sheet_source = '  |  '.join(filter(None, (source, label)))
         _sheet(book, title, caption, HEADERS[group], entries[group], editable=True, source=sheet_source,
                tag_guide=group in ('electrical', 'height', 'lifting'), photos=photos)
+    readings = register.get('radio_photo_records', ())
+    if readings:
+        serials = {asset['id']: asset.get('serial') for asset in scoped_assets}
+        label_rows = []
+        for reading in readings:
+            state = _RADIO_LINK[reading['status']]
+            if reading['status'] == 'conflict' and not reading.get('asset_id'):
+                state = 'Review inventory match'
+            elif reading['status'] == 'matched' and reading.get('match') == 'archived_reference':
+                state = 'Linked by earlier rental record'
+            label_rows.append({'Physical asset ID / engraving': reading['mark'], 'Serial read from photo': reading.get('serial'),
+                               'Provisional reading': reading.get('candidate'), 'Register serial': serials.get(reading.get('asset_id')),
+                               'Inventory match': state})
+        _sheet(book, 'Radio label readings',
+               'SD marks and serials transcribed from handset photographs. Confirm provisional readings on the handset.',
+               _RADIO_READINGS, label_rows)
     _sheet(book, 'Stock quantities', 'Sales Stock' + (' · ' + str(register['sales_as_at']) + ' AEST' if register.get('sales_as_at') else '')
            + '. Each line identifies a product type.', _STOCK, stock, source=register.get('catalogue_notice') or '', photos=photos)
     _sheet(book, 'Latest inspections', 'Latest recorded inspection per individual asset. Use the category sheets to enter new results.',

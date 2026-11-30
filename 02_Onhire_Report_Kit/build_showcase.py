@@ -1303,6 +1303,7 @@ def main(argv=None):
     if a.stocktake_ledger and data.get("stocktake"):
         with open(a.stocktake_ledger, encoding="utf-8") as f:
             snapshot = json.load(f)
+        data["stocktake"]["approved_completions"] = []  # populated against staged inventory before PDF rendering
         data["stocktake"]["recorded_entries"] = snapshot["recorded_entries"]
         data["stocktake"]["ledger_asat"] = snapshot["ledger_asat"]
     contacts_path = os.path.join(a.kit_folder, "contacts.json")

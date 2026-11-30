@@ -1243,7 +1243,8 @@ class Handler(BaseHTTPRequestHandler):
         if role != "manager":
             return self._send(403, b"Manager sign-in required for shift review.", "text/plain")
         try:
-            analysis = stocktake_store.shift_review(DATA_DIR)
+            with published_files(DATA_DIR):
+                analysis = stocktake_store.shift_review(DATA_DIR)
         except stocktake_store.CountError as exc:
             return self._send(exc.status, json.dumps({"error": str(exc)}).encode(), "application/json")
         except sqlite3.Error:
@@ -1267,8 +1268,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if not write:
                 entries = stocktake_store.all_entries(DATA_DIR)
+                with published_files(DATA_DIR):
+                    approvals = stocktake_store.approved_completions(DATA_DIR, job_dir=JOB_DIR)
+                    version = publication_revision(DATA_DIR)
                 payload = {"entries": entries, "controllers": roster, "can_record": can_record,
-                           "can_review_shifts": role == "manager"}
+                           "can_review_shifts": role == "manager", "approved_completions": approvals,
+                           "report_version": version}
                 if role != "manager":
                     payload["trends"] = stocktake_store.team_trends(DATA_DIR, entries)
                 return self._stocktake_json(200, payload)
@@ -1612,9 +1617,33 @@ def _warm_register_pictures(register):
         print("MMG register photo catalogue unavailable at startup.", flush=True)
 
 
+def _log_radio_labels(register):
+    records = register.get("radio_photo_records", [])
+    if not records:
+        return
+    readings = sorted((row["mark"], row.get("serial") or "", row.get("candidate") or "") for row in records)
+    digest = hashlib.sha256(json.dumps(readings, separators=(",", ":")).encode()).hexdigest()
+    statuses = {status: sum(row["status"] == status for row in records)
+                for status in ("matched", "unlinked", "ambiguous", "conflict")}
+    print(f"MMG radio label readings: {len(records)} handsets, {sum(bool(s) for _, s, _ in readings)} confirmed, "
+          f"{sum(bool(c) for _, _, c in readings)} provisional. Inventory matches: {json.dumps(statuses)}. "
+          f"Reading digest {digest}.", flush=True)
+
+
+def _stocktake_closeout_summary():
+    try:
+        summary = stocktake_store.completion_summary(DATA_DIR, job_dir=JOB_DIR)
+        print("MMG stocktake closeout approvals: " + json.dumps(summary, sort_keys=True), flush=True)
+    except (OSError, sqlite3.Error, stocktake_store.CountError) as exc:
+        print(f"MMG stocktake closeout approvals unavailable ({type(exc).__name__}).", flush=True)
+
+
 def main():
     port = int(os.environ.get("PORT", "8080"))
-    if os.environ.get("MMG_NOVEMBER_REGISTER_DATA") and is_mmg(JOB_DIR):
+    mmg = is_mmg(JOB_DIR)
+    if mmg:
+        threading.Thread(target=_stocktake_closeout_summary, daemon=True).start()
+    if os.environ.get("MMG_NOVEMBER_REGISTER_DATA") and mmg:
         # Keep deployment diagnostics at inventory-count level.
         try:
             register = inspection_store.view(DATA_DIR)
@@ -1627,6 +1656,7 @@ def main():
                   f"{counts['radio_battery']} radio batteries, {counts['battery']} battery gear, "
                   f"{packs} battery packs tracked by asset marking, "
                   f"{declared} covered by Coates declarations.", flush=True)
+            _log_radio_labels(register)
             threading.Thread(target=_warm_register_pictures, args=(register,), daemon=True).start()
         except (OSError, sqlite3.Error, inspection_store.RegisterError):
             print("MMG equipment registers could not be loaded at startup.", flush=True)

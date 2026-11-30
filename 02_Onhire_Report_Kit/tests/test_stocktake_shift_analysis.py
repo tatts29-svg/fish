@@ -48,6 +48,19 @@ def operator(shift, name):
 
 
 class ShiftAnalysisTests(unittest.TestCase):
+    def test_approved_lines_complete_followup_without_changing_counter_activity(self):
+        st = model([stock("Checked"), stock("Missing"), stock("Shelf", "cons")],
+                   [scan("Checked", "08:10")], cutoff=at("12:00"))
+        roster = [plan("A")]
+        original = stocktake.shift_analysis(st, roster)
+        approvals = [{"kind": "cons", "item_id": "Shelf", "reason": "zero_available"},
+                     {"kind": "tool", "item_id": "Checked", "reason": "failed_baseplan"}]
+        updated = stocktake.shift_analysis(st, roster, approved_completions=approvals)
+        self.assertEqual(updated["follow_up"]["pending_ids"], [{"kind": "tool", "key": "Missing"}])
+        self.assertEqual(updated["follow_up"]["approved_count"], 1)
+        self.assertEqual(original["trends"], updated["trends"])
+        self.assertEqual(original["shifts"][0]["operators"], updated["shifts"][0]["operators"])
+
     def test_boundaries_and_asat_handover_pending_ids(self):
         st = model([stock(k) for k in ("One", "Two", "Three", "Four")], [
             scan("One", "16:00"), scan("Two", "18:00"), scan("Three", "02:00", day=NEXT),

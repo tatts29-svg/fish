@@ -181,6 +181,21 @@ def _upgrade_stocktake_chart(page):
                      page[call + len(old_call):]))
 
 
+def _upgrade_stocktake_closeout(page):
+    """Refresh the register views in saved reports while preserving their submitted inventory."""
+    if b'setApprovals(data.approved_completions)' in page:
+        return page
+    begin, end = b'function stocktakeShiftReview(', b'\nif(!D.stocktake)'
+    start = page.rfind(begin)
+    stop = page.find(end, start) if start >= 0 else -1
+    if stop < 0:
+        return page
+    kit = Path(os.environ.get('KIT_CODE') or Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit')
+    template = (kit / 'showcase_page.html').read_bytes()
+    current = template.index(begin)
+    return page[:start] + template[current:template.index(end, current)] + page[stop:]
+
+
 def _upgrade_people_ratings(page):
     """Update the unscored worker and company views in a saved MMG report."""
     kit = page.find(b'<script data-onhire-gear>')
@@ -376,7 +391,7 @@ class ReportCache:
                             # Management-only fields stay inside the private version on disk.
                             html = upload_receipt.STAMP.sub(b"", html, count=1)
                             html = _upgrade_handback_view(upgrade_saved_dashboard(html))
-                            html = _upgrade_stocktake_chart(html)
+                            html = _upgrade_stocktake_closeout(_upgrade_stocktake_chart(html))
                             html = _upgrade_people_ratings(html)
                             html = _upgrade_onhire_print_actions(html)
                             html = _inspection_tag_guide(html)

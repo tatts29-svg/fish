@@ -63,6 +63,28 @@ class InspectionWorkbook(unittest.TestCase):
         for sheet in ('Electrical', 'Height safety', 'Lifting', 'Radios', 'Radio batteries', 'Battery gear', 'Stock quantities'):
             self.assertEqual(book[sheet]['A3'].value, self.reg['catalogue_notice'])
 
+    def test_radio_label_readings_preserve_fleet_count_and_provisional_values(self):
+        confirmed = {'mark': 'SD-DEMO/01', 'serial': '000123', 'status': 'matched', 'asset_id': 'rental:001'}
+        provisional = {'mark': 'SD-DEMO/02', 'candidate': '000007', 'status': 'matched', 'asset_id': 'rental:002'}
+        unlinked = {'mark': 'SD-DEMO/03', 'serial': '000135', 'status': 'unlinked'}
+        conflict = {'mark': 'SD-DEMO/04', 'serial': '000146', 'recorded_serial': '000147',
+                    'status': 'conflict', 'asset_id': 'rental:004'}
+        self.reg['radio_photo_records'] = [confirmed, provisional, unlinked, conflict]
+        self.reg['assets'] = [dict(category='radio', description='Sample handset', physical_ref=record['mark'],
+                                   id=record['asset_id'], serial=serial, radio_photo=record)
+                              for record, serial in [(confirmed, '000123'), (provisional, ''), (conflict, '000147')]]
+        book = self.load()
+        radios = book['Radios']
+        self.assertEqual(radios.max_row, 7)
+        self.assertEqual([radios[f'D{i}'].value for i in (5, 6, 7)], ['000123', None, '000147'])
+        labels = book['Radio label readings']
+        self.assertEqual(labels.max_row, 8)
+        self.assertEqual([labels[f'{c}6'].value for c in 'ABCDE'],
+                         ['SD-DEMO/02', None, '000007', None, 'Linked to register'])
+        self.assertEqual(labels['C6'].number_format, '@')
+        self.assertEqual(labels['E7'].value, 'Inventory link pending')
+        self.assertEqual([labels[f'{c}8'].value for c in 'BDE'], ['000146', '000147', 'Review serial numbers'])
+
     def test_embeds_one_small_photo_for_repeated_items_across_register_and_stock_sheets(self):
         image = BytesIO()
         Image.new('RGB', (450, 300), 'navy').save(image, 'PNG')

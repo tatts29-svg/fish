@@ -4507,10 +4507,10 @@ function stocktakeShiftReview({when, day, number, openEntries, openPending, refr
     const selector=$('#st-area-type');selector.value=areaMode;
     const limit=8,shown=remaining.slice(0,limit),extra=remaining.slice(limit);
     const list=xs=>xs.map(x=>{const index=entries.indexOf(x);
-      return '<li><div><strong>'+esc(x.name)+'</strong><small>'+(x.kind==='cons'?'Consumables':'Tools')+' · '+number(x.checked)+' of '+number(x.total)+' checked</small></div><button type="button" class="btn ghost" data-review-pending="'+index+'" aria-label="Review '+number(x.remaining)+' outstanding '+esc(x.name)+' lines">'+number(x.remaining)+' remaining</button></li>';
+      return '<li><div><strong>'+esc(x.name)+'</strong><small>'+(x.kind==='cons'?'Consumables':'Tools')+' · '+number(x.checked)+' of '+number(x.total)+(follow.approved_count?' complete':' checked')+'</small></div><button type="button" class="btn ghost" data-review-pending="'+index+'" aria-label="Review '+number(x.remaining)+' outstanding '+esc(x.name)+' lines">'+number(x.remaining)+' remaining</button></li>';
     }).join('');
     box.innerHTML=remaining.length?'<ul class="st-follow">'+list(shown)+'</ul>'+(extra.length?'<details><summary>Show '+number(extra.length)+' more</summary><ul class="st-follow">'+list(extra)+'</ul></details>':''):
-      '<p class="empty">'+(entries.length?'All listed lines have a physical count.':'No register breakdown is available.')+'</p>';
+      '<p class="empty">'+(entries.length?'All listed lines are complete.':'No register breakdown is available.')+'</p>';
   }
   function paint(){
     const ordered=orderedShifts();
@@ -4613,6 +4613,20 @@ function initStocktake(st) {
   let round=carry?1:-1,page=0,logPage=0,groupPage=0,categoryPage=0,groupFilter='',manual=st.recorded_entries||[],staff=[],canRecord=false,target=null,sequence=0;
   let requestId='',busy=false,intent='',events=[],checks=new Map(),coverage=new Map(),closeByCategory=new Map();
   let reviewLog=null,reviewInventory=null;
+  const approvalReasons={zero_available:'Zero available in Sales Stock',failed_baseplan:'Failed Baseplan in Rental Stock'};
+  const approvalFilter=new Option('Complete by approval','approved');
+  $('#st-progress').add(approvalFilter);
+  let approved=new Map(),approvalCount=0;
+  function setApprovals(records){
+    approved=new Map();
+    for(const row of records||[]){
+      const id=key(row.kind,row.item_id);
+      if(byKey.has(id)&&Object.hasOwn(approvalReasons,row.reason)) approved.set(id,approvalReasons[row.reason]);
+    }
+  }
+  setApprovals(st.approved_completions);
+  const acceptsApproval=()=>round!==0;
+  const approvedReason=(kind,id)=>acceptsApproval()?approved.get(key(kind,id)):'';
   const arrival=st.arrival||st.rounds[0]?.start||'';
   const scope=r=>r<0?'Since arrival':r===0?'Opening':'Close-out';
   $('#st-mode').add(new Option('Physical counts since arrival','since-arrival'),1);
@@ -4683,7 +4697,7 @@ function initStocktake(st) {
     // Stable sorting keeps the last-inserted manual recount for a same-second tie.
     events.sort((a,b)=>b.time.localeCompare(a.time));
     checks=new Map();coverage=new Map(directory.map(c=>[c.key,openingView()?c.checked:0]));
-    closeByCategory=new Map();
+    closeByCategory=new Map();approvalCount=0;
     const register=openingView()?baselineByKey:byKey;
     for(const e of events){
       const k=key(e.row.kind,e.row.key);
@@ -4698,12 +4712,21 @@ function initStocktake(st) {
         checks.set(k,e);if(!openingView()){const ck=catKey(byKey.get(k));coverage.set(ck,coverage.get(ck)+1)}
       }
     }
+    for(const [id] of approved){
+      const categoryId=catKey(byKey.get(id));
+      if(!closeByCategory.has(categoryId)) closeByCategory.set(categoryId,{items:new Set(),time:'',people:new Set()});
+      closeByCategory.get(categoryId).items.add(id);
+      if(acceptsApproval()&&!checks.has(id)){
+        coverage.set(categoryId,coverage.get(categoryId)+1);
+        approvalCount++;
+      }
+    }
   }
   const late=e=>e.round===0&&st.rounds[0].end&&e.time.slice(0,10)>=st.rounds[0].end;
   const difference=e=>e&&e.expected!=null&&e.quantity!=null&&Number(e.quantity)!==Number(e.expected);
   function latestCloseCount(categoryKey){
     const latest=closeByCategory.get(categoryKey);
-    if(!latest)return 'No close-out count recorded';
+    if(!latest?.time)return 'No physical close-out count recorded';
     return timeText(latest.time)+' · '+[...latest.people].sort().join(', ');
   }
   function gauge(kind,title,checked,total,verb){
@@ -4717,7 +4740,7 @@ function initStocktake(st) {
     if(basis&&!baselineAvailable)balance.textContent='Opening accepted by carry-forward. Item totals unavailable.';
     else{
       const percentage=coverageRatio(done,total)===null?'':'<strong>'+esc(pct(done,total))+' '+(basis?'covered':'complete')+'</strong> · ';
-      balance.innerHTML=percentage+fmt(done)+' of '+fmt(total)+(basis?' lines in the accepted baseline':' checked · '+fmt(total-done)+' outstanding across the store');
+      balance.innerHTML=percentage+fmt(done)+' of '+fmt(total)+(basis?' lines in the accepted baseline':(approvalCount?' complete':' checked')+' · '+fmt(total-done)+' outstanding across the store');
     }
     // The log groups by shift start date, shift and operator. Use that same key for drill-through.
     const latestShift=new Map(),sessions=new Map();
@@ -4758,12 +4781,12 @@ function initStocktake(st) {
     const attribution=carry?[carry.approved_by,carry.role].filter(Boolean).join(', '):'';
     const openingNote=carry?'Completed by carry-forward'+(acceptedTotal!=null?' · '+fmt(acceptedTotal)+' lines':''):(r.start?dateText(r.start):'Opening')+' to '+dateText(openingEnd?.toISOString().slice(0,10));
     const due=st.departure?'Before departure · '+dateText(st.departure):'Before departure';
-    const captions={[-1]:arrival?'From '+dateText(arrival):'All supplied dates',0:openingNote,1:carry?fmt(closeCount)+' of '+fmt(rows.length)+' checked · '+due:due};
+    const captions={[-1]:arrival?'From '+dateText(arrival):'All supplied dates',0:openingNote,1:carry?fmt(closeCount)+' of '+fmt(rows.length)+(approved.size?' complete · ':' checked · ')+due:due};
     $('#st-rounds').innerHTML=(carry?[0,1]:[-1,0,1]).map(n=>`<button type="button" class="card st-round" aria-pressed="${round===n}" data-round="${n}"><span class="st-round-head"><b>${scope(n)}${n<0?'':carry&&n===0?' baseline':' count'}</b></span><small>${esc(captions[n])}</small></button>`).join('');
     const kinds={tool:{total:0,checked:0},cons:{total:0,checked:0}};
     for(const c of directory){kinds[c.kind].total+=c.total;kinds[c.kind].checked+=coverage.get(c.key)}
     const total=kinds.tool.total+kinds.cons.total,done=kinds.tool.checked+kinds.cons.checked;
-    const basis=openingView(),verb=basis?'covered':'checked';
+    const basis=openingView(),verb=basis?'covered':approvalCount?'complete':'checked';
     const snapshotTime=t=>/^\d{4}-\d{2}-\d{2}T/.test(t)?timeText(t):t+' AEST';
     const openingPulls=basis&&baselineAvailable?[['Rental stock',carry.rental_asat],['Sales stock',carry.sales_asat]].filter(([,t])=>t).map(([label,t])=>label+' · '+snapshotTime(t)).join(' / '):'';
     const details=carry?`<p class="st-baseline-attribution"><strong>Opening complete by carry-forward.</strong> ${esc(attribution)} approved the opening baseline${approvedDate?' on '+esc(approvedDate):''}.${openingPulls?'<br>'+esc(openingPulls):''}</p>`:'';
@@ -4779,6 +4802,7 @@ function initStocktake(st) {
       const earliest=new Map();for(const e of eligible)earliest.set(key(e.row.kind,e.row.key),e.time.slice(0,10));
       const dates=[...earliest.values()];note=`${fmt(dates.filter(d=>d<st.departure).length)} first checked before departure day · ${fmt(dates.filter(d=>d===st.departure).length)} on departure day (time to confirm) · ${fmt(dates.filter(d=>d>st.departure).length)} after the deadline.`;
     }else note='Each current tool asset or consumable stock line counts once, including lines with zero physically counted.';
+    if(approvalCount) note=fmt(checks.size)+' physically counted · '+fmt(approvalCount)+' complete by approval. '+(eligible.length?note:'');
     showShiftHandover(total,done);
     const recent=eligible[0];
     const measures=basis&&!baselineAvailable?'':`<div class="st-measures">${gauge('all','Whole register',done,total,verb)}${gauge('tool','Tool assets',kinds.tool.checked,kinds.tool.total,verb)}${gauge('cons','Consumable lines',kinds.cons.checked,kinds.cons.total,verb)}</div>`;
@@ -4792,13 +4816,13 @@ function initStocktake(st) {
   function renderPrintCategories(){
     if(carry){
       const printCategories=ordered(new Map([...cats,...baselineCats]).values());
-      $('#st-print-categories').innerHTML=table(['Category','Item type','Opening covered / total','Close-out checked / total','Still to check','Latest close-out count'],printCategories.map(c=>{
+      $('#st-print-categories').innerHTML=table(['Category','Item type','Opening covered / total',approved.size?'Close-out complete / total':'Close-out checked / total','Still to check','Latest close-out count'],printCategories.map(c=>{
         const start=baselineCats.get(c.key),current=cats.get(c.key),n=closeByCategory.get(c.key)?.items.size||0;
         const openText=start?`${fmt(start.checked)} / ${fmt(start.total)} · ${pct(start.checked,start.total)}`:baselineAvailable?'Outside opening baseline':'Snapshot unavailable';
         return `<tr><td>${esc(c.name)}</td><td>${noun(c.kind)}</td><td>${esc(openText)}</td><td>${current?fmt(n)+' / '+fmt(current.total)+' · '+pct(n,current.total):'Outside current register'}</td><td>${current?fmt(current.total-n):'—'}</td><td>${current?esc(latestCloseCount(c.key)):'—'}</td></tr>`;
       }).join(''));
     }else{
-      $('#st-print-categories').innerHTML=table(['Category','Item type','Checked / total','Remaining','Coverage'],directory.map(c=>{
+      $('#st-print-categories').innerHTML=table(['Category','Item type',approvalCount?'Complete / total':'Checked / total','Remaining','Coverage'],directory.map(c=>{
         const n=coverage.get(c.key);return `<tr><td>${esc(c.name)}</td><td>${noun(c.kind)}</td><td>${fmt(n)} / ${fmt(c.total)}</td><td>${fmt(c.total-n)}</td><td>${pct(n,c.total)}</td></tr>`;
       }).join(''));
     }
@@ -4815,12 +4839,12 @@ function initStocktake(st) {
       const n=coverage.get(c.key),rate=coverageRatio(n,c.total);
       const remaining=c.total-n;
       const label=c.kind==='tool'?(c.total===1?'tool asset':'tool assets'):(c.total===1?'stock line':'stock lines');
-      const progressText=handover?fmt(n)+' of '+fmt(c.total)+' '+label+' checked':coverageNote(n,c.total,openingView()?'covered':'checked');
-      const recent=handover?`<span class="st-cat-last">${n?'Last count · ':''}${esc(latestCloseCount(c.key))}</span>`:'';
-      const resume=handover?`<span class="st-cat-resume">${remaining?'View '+fmt(remaining)+' still to check':'View counted items'} &#8250;</span>`:`<small class="st-cat-label">${rate===null?'':fmt(remaining)+' remaining'}</small>`;
+      const progressText=handover?fmt(n)+' of '+fmt(c.total)+' '+label+(approvalCount?' complete':' checked'):coverageNote(n,c.total,openingView()?'covered':approvalCount?'complete':'checked');
+      const recent=handover?`<span class="st-cat-last">${latest(c)?'Last count · ':''}${esc(latestCloseCount(c.key))}</span>`:'';
+      const resume=handover?`<span class="st-cat-resume">${remaining?'View '+fmt(remaining)+' still to check':'View completed items'} &#8250;</span>`:`<small class="st-cat-label">${rate===null?'':fmt(remaining)+' remaining'}</small>`;
       const fill=rate===null?'':`<i style="--w:${100*rate}%">${rate>0?horizontalStreams():''}</i>`;
       return `<button type="button" class="st-category-tile"${rate===null?'':' data-motion-gauge'} data-st-category="${esc(c.key)}" data-progress="${remaining===0?'complete':n?'partial':'pending'}" aria-pressed="${selected===c.key}"><span class="st-cat-label">${noun(c.kind)}</span><strong class="st-cat-name">${esc(c.name)}</strong><span class="st-cat-amount"><span>${progressText}</span><strong>${rate===null?'—':gaugeDigits(100*rate,pct(n,c.total))}</strong></span><span class="meter st-coverage-meter" aria-hidden="true">${fill}</span>${recent}${resume}</button>`;
-    }).join('')||(openingView()&&!baselineAvailable?'<p class="empty">The opening category snapshot is unavailable.</p>':pendingOnly&&!q&&!type&&directory.length?'<p class="empty">Every category has a recorded count for each register line.</p>':'<p class="empty">No categories match.</p>');
+    }).join('')||(openingView()&&!baselineAvailable?'<p class="empty">The opening category snapshot is unavailable.</p>':pendingOnly&&!q&&!type&&directory.length?'<p class="empty">Every category is complete.</p>':'<p class="empty">No categories match.</p>');
     pager($('#st-category-pages'),list.length,categoryPage,n=>{categoryPage=n;categories()},size);
   }
   function pager(el,total,current,act,size=pageSize){
@@ -4835,10 +4859,12 @@ function initStocktake(st) {
     const q=$('#st-q').value,exact=matchingAssetKeys(q),type=$('#st-kind').value,state=$('#st-progress').value,picked=$('#st-cat-filter').value;
     const basis=openingView(),canEnter=canRecord&&!basis;
     $('#st-inventory-sub').textContent=basis?'This list uses the approved opening register. Recorded opening scans, where available, show the person, time and physical quantity.':'Tools include assets on hire. A recorded zero completes the check and keeps the quantity difference visible.';
-    $('#st-progress option[value=done]').textContent=basis?'Covered by baseline':'Count recorded';
+    $('#st-progress option[value=done]').textContent=basis?'Covered by baseline':acceptsApproval()&&approved.size?'Complete':'Count recorded';
+    approvalFilter.hidden=!acceptsApproval()||!approved.size;
     const matches=(basis?baselineRows:rows).filter(r=>{
       const e=checks.get(key(r.kind,r.key));
-      return (!reviewInventory||reviewInventory.ids.has(key(r.kind,r.key)))&&(!type||r.kind===type)&&(!picked||catKey(r)===picked)&&(!state||state==='done'&&(basis||e)||state==='open'&&!basis&&!e||state==='variance'&&difference(e))
+      const reason=approvedReason(r.kind,r.key);
+      return (!reviewInventory||reviewInventory.ids.has(key(r.kind,r.key)))&&(!type||r.kind===type)&&(!picked||catKey(r)===picked)&&(!state||state==='done'&&(basis||e||reason)||state==='approved'&&reason&&!e||state==='open'&&!basis&&!e&&!reason||state==='variance'&&difference(e))
        &&(exact?r.kind==='tool' && exact.has(r.key):words([r.name,r.key,r.kind==='tool'?equipmentBarcode(r.key,r.barcode,r.owner):r.barcode,r.owner,r.status,category(r),r.family,r.storage_unit,r.product,r.tool_store].join(' '),q));
     });
     $('#st-inventory-title').textContent=scope(round)+' inventory';
@@ -4846,11 +4872,11 @@ function initStocktake(st) {
     const reviewNote=$('#st-review-inventory');reviewNote.hidden=!reviewInventory;
     if(reviewInventory){reviewNote.innerHTML=esc(reviewInventory.label)+' · <button type="button" class="btn ghost">Clear review filter</button>';reviewNote.querySelector('button').onclick=()=>{reviewInventory=null;page=0;inventory()}}
     const body=matches.slice(page*pageSize,(page+1)*pageSize).map(r=>{
-      const e=checks.get(key(r.kind,r.key)),diff=difference(e), label=basis?'Carried forward':e?(diff?'Quantity difference':'Checked'):'Awaiting count';
+      const e=checks.get(key(r.kind,r.key)),reason=approvedReason(r.kind,r.key),diff=difference(e),label=basis?'Carried forward':e?(diff?'Quantity difference':'Checked'):reason?'Complete by approval':'Awaiting count';
       const dataKey=esc(key(r.kind,r.key));
       return `<tr><td><b>${esc(r.name)}</b><small class="st-row-meta">${noun(r.kind)} · ${esc(category(r))} · ${esc(stocktakeReference(r))}${r.storage_unit?' · '+esc(r.storage_unit):''}</small></td>
         <td data-label="${basis?'Opening register':'Current register'}">${r.kind==='tool'?esc(r.status||'Status unavailable'):r.expected!=null?fmt(r.expected)+' available':'Quantity unavailable'}</td>
-        <td data-label="Progress"><span class="st-chip ${diff?'diff':basis||e?'checked':''}">${label}</span>${e?`<small>Counted ${fmt(e.quantity)}${e.expected!=null?' · expected '+fmt(e.expected):''}</small>`:''}</td>
+        <td data-label="Progress"><span class="st-chip ${diff?'diff':basis||e||reason?'checked':''}">${label}</span>${e?`<small>Counted ${fmt(e.quantity)}${e.expected!=null?' · expected '+fmt(e.expected):''}</small>`:reason?`<small>${esc(reason)}</small>`:''}</td>
         <td data-label="Latest count">${e?esc(personName(e))+'<small>'+esc(timeText(e.time))+'</small>':'—'}</td>
         ${canEnter?`<td><button class="btn ghost" type="button" data-count="${dataKey}">${e?'Recount':'Count'}</button></td>`:''}</tr>`;
     }).join('');
@@ -4933,7 +4959,12 @@ function initStocktake(st) {
       if(!res.ok)throw Error('Could not load portal counts.');
       const data=await res.json();if(serial!==sequence)return;
       if(!Array.isArray(data.entries)||!Array.isArray(data.controllers))throw Error('Invalid portal ledger.');
-      manual=data.entries;staff=data.controllers;canRecord=data.can_record===true;
+      const version=document.querySelector('meta[name="mmg-report-version"]')?.content;
+      if(version&&data.report_version&&version!==data.report_version){
+        $('#st-live-status').textContent='A newer stocktake is available. Reload to see its completion totals.';
+        return;
+      }
+      manual=data.entries;staff=data.controllers;canRecord=data.can_record===true;setApprovals(data.approved_completions);
       if(data.can_review_shifts!==true)reviewInventory=reviewLog=null;
       scanReview.permission(data.can_review_shifts===true, data.trends);
       $('#st-live-status').textContent=(st.asat?'SiteIQ stocktake imported through '+timeText(st.asat)+'. ':'')+'Additional count entries saved in the portal: '+fmt(manual.length)+'.';update();

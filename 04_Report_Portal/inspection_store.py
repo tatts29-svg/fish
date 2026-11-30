@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 import inspection_workbook_evidence
+import inspection_radio_labels
 from stocktake_store import QUEENSLAND
 from tag_colours import TAG_PERIODS
 
@@ -175,7 +176,8 @@ def _assets(db, catalogue):
             asset["physical_ref"] = number
         for field in ("serial", "physical_ref", "subtype", "source_ref", "location", "owner"):
             asset.setdefault(field, "")
-    return assets
+    photo_evidence = inspection_radio_labels.attach(assets)
+    return assets, photo_evidence
 
 
 def _event(row, asset):
@@ -210,7 +212,7 @@ def view(data_dir, asset_id=None):
                 raise
             catalogue = {"as_at": "", "assets": [], "stock_lines": [],
                          "catalogue_notice": "Showing saved register records. The current stock inventory is temporarily unavailable."}
-        assets = _assets(db, catalogue)
+        assets, photo_evidence = _assets(db, catalogue)
         today = _now().date()
         if asset_id is not None:
             if asset_id not in assets or (not assets[asset_id]["registers"] and not db.execute(
@@ -245,7 +247,8 @@ def view(data_dir, asset_id=None):
                 stock.append(dict(row, category=groups[0], registers=groups))
         periods = [{"months": months, "name": name, "hex": colour, "span": span}
                    for months, name, colour, span in TAG_PERIODS]
-        return {**catalogue, "assets": result, "stock_lines": stock, "tag_periods": periods, "site_date": today.isoformat()}
+        return {**catalogue, **photo_evidence, "assets": result, "stock_lines": stock, "tag_periods": periods,
+                "site_date": today.isoformat()}
 
 
 def _validate_mark(assets, stock, asset_id, mark):
@@ -276,7 +279,7 @@ def submit(data_dir, kind, body):
         catalogue = _catalogue(data_dir)
         if catalogue.get("catalogue_notice"):
             raise RegisterError(catalogue["catalogue_notice"], 503)
-        assets = _assets(db, catalogue)
+        assets, _ = _assets(db, catalogue)
         asset_id = "site:" + request_id if kind == "asset" else fields["asset_id"]
         if kind != "asset" and (asset_id not in assets or not assets[asset_id]["registers"]):
             raise RegisterError("This asset could not be found. Refresh the register.", 404)
@@ -307,7 +310,11 @@ def submit(data_dir, kind, body):
         _validate_mark(assets, catalogue.get("stock_lines", []), asset_id, mark)
 
         # Keep the last registered description even if a later stock upload drops the asset.
-        snapshot = {k: v for k, v in asset.items() if k != "in_inventory"}
+        snapshot = {k: v for k, v in asset.items() if k not in ("in_inventory", "radio_photo")}
+        # Re-evaluate a photographed identity after every inventory refresh and manual edit.
+        for field in ("serial", "physical_ref"):
+            if snapshot.pop(field + "_source", None) == "Radio label photo":
+                snapshot[field] = ""
         db.execute("""INSERT INTO inspection_assets(id,snapshot) VALUES(?,?)
                       ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot""",
                    (asset_id, json.dumps(snapshot, ensure_ascii=False)))
