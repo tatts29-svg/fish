@@ -1603,6 +1603,11 @@ def _warm_register_pictures(register):
         stock_with_photo = sum(bool(line.get("photo_url")) for line in lines)
         print(f"MMG register product photos: {with_photo}/{len(assets)} assets, "
               f"{stock_with_photo}/{len(lines)} stock lines.", flush=True)
+        # Only report catalogue product descriptions. Site-entered text and asset markings stay private.
+        missing_products = sorted({" ".join(row["description"].split())[:120] for row in assets
+                                   if not row.get("photo_url") and row.get("id", "").startswith("rental:")})
+        if missing_products:
+            print("Register products awaiting a photo: " + ", ".join(missing_products[:10]), flush=True)
     except (OSError, ValueError):
         print("MMG register photo catalogue unavailable at startup.", flush=True)
 
