@@ -5,7 +5,7 @@ from pathlib import Path
 
 from portal_design import DESIGN_META
 from mobile_brand import ICON_LINKS
-from qr_brand import ACCESS_SURFACE_CSS, lockup
+from qr_brand import ACCESS_SURFACE_CSS, WORDMARK_CSS, lockup
 from qr_palette import STOCK_PALETTE_CSS
 
 
@@ -73,7 +73,7 @@ def page(scope, *, barcode_ready=True, job_dir=None, story_preview=False):
 <link rel="stylesheet" href="qr_report.css"><link rel="stylesheet" href="qr_direction.css">
 <link rel="stylesheet" href="qr_item_query.css"><link rel="stylesheet" href="qr_handover.css">
 <style>{STOCK_PALETTE_CSS}
-{ACCESS_SURFACE_CSS}</style>{preview_assets}
+{ACCESS_SURFACE_CSS}{WORDMARK_CSS}</style>{preview_assets}
 <script defer src="qr_motion.js"></script><script defer src="qr_item_query.js"></script>
 <script defer src="qr_handover.js"></script><script defer src="qr_store_story.js"></script>
 <script defer src="final_handback.js"></script><script defer src="qr_report.js"></script></head>

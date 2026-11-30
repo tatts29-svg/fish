@@ -277,8 +277,7 @@ flex-wrap:wrap;line-height:1.45;color:#d1dae5;font-size:inherit}
 }
 @media screen and (max-height:520px) and (orientation:landscape){.top:has(.portal-masthead){top:auto}}
 @media(min-width:2400px){
- .bar .brand-lockup{gap:.65rem}.bar .brand-lockup .logo{font-size:1rem;gap:.45rem}
- .bar .brand-lockup .wm i{font-size:.75rem}.bar .brand-lockup .mk svg{width:1.7rem;height:1.7rem}
+ .bar .brand-lockup{gap:.65rem}.bar .brand-lockup .logo>svg{width:8rem}
  .bar .brand-client img{height:1.8rem}.bar .brand-divider{height:1.4rem}
 }
 """

@@ -199,8 +199,7 @@ body{background:radial-gradient(ellipse at 12% 18%,#d3815020,transparent 38rem),
 .portal-heading{width:100%;border-top:4px solid var(--hq-orange);border-bottom:1px solid var(--hq-rule);background:#11171b}
 .portal-heading>.portal-masthead{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:4.4rem;
  padding:.55rem max(var(--hq-pad),env(safe-area-inset-right)) .55rem max(var(--hq-pad),env(safe-area-inset-left))}
-.portal-heading .logo{font-size:1.3rem}.portal-heading .mk svg{width:1.9rem;height:1.9rem}
-.portal-heading .brand-client img{height:1.8rem}.portal-heading .wm i{font-size:.9rem}
+.portal-heading .brand-client img{height:1.8rem}
 .portal-heading .portal-site{flex-direction:row;align-items:center;gap:.75rem;font-size:.86rem}
 .portal-heading .portal-site b{color:#ff9869;font-size:.69rem}.portal-heading .portal-site span{border-left:1px solid var(--hq-rule);padding-left:.75rem}
 .wrap>.card{width:min(calc(100% - 2 * var(--hq-pad)),72rem);margin:clamp(1.6rem,6svh,5rem) auto;

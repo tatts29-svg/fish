@@ -171,7 +171,7 @@ class ReportDelivery(unittest.TestCase):
             response, data = self.get("/",dict(self.auth, **{"Accept-Encoding":"gzip"}))
             self.assertEqual(response.status,200)
             body = gzip.decompress(data)
-            self.assertIn(b'<span class="wm">My<span>Gear</span> <i>HQ</i>',body)
+            self.assertIn((Path(__file__).resolve().parents[1] / "mygear-hq-wordmark.svg").read_bytes().strip(), body)
             self.assertIn(b'<b>COATES</b><span>Dugald River</span>',body)
             self.assertIn(b'<input id="gs-q">',body)
             self.assertIn(b'<nav>Stock</nav>',body)
