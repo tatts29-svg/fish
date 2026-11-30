@@ -1,0 +1,127 @@
+"""Exercise the invoice comparison with synthetic billing records."""
+import gzip
+import json
+import os
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+from test_swms import PortalHTTPCase
+import shutdown_invoice
+
+
+SCHEDULE = "Example shutdown February 2030"
+
+
+def invoice(**changes):
+    record = {
+        "schedule": SCHEDULE, "number": "TEST-INV-17", "issued": "2030-02-15",
+        "proforma": "TEST-PF-18", "po": "TEST-PO-19",
+        "period_start": "2030-02-05T06:30", "period_end": "2030-02-08T06:29",
+        "subtotal_cents": 125056, "gst_cents": 12506, "total_cents": 137562,
+        "coverage": "Includes the example tooling hire.",
+        "reconciliation": "Synthetic rates include rounding.",
+    }
+    return {**record, **changes}
+
+
+def snapshot(total=1250.14, title="MMG Dugald River", schedule=SCHEDULE):
+    return {"job": {"title": title, "schedule": schedule}, "costs": {
+        "total": total, "sofar": 500, "days": [{"iso": "2030-02-02"}, {"iso": "2030-02-10"}],
+    }}
+
+
+class InvoiceComparison(unittest.TestCase):
+    def test_compares_ex_gst_against_the_whole_plan_and_shows_both_periods(self):
+        data = snapshot()
+        card = shutdown_invoice.card(json.dumps(invoice()), data)
+        for label, amount in (("Invoice subtotal (ex GST)", "$1,250.56"),
+                              ("Whole-shutdown plan (ex GST)", "$1,250.14"),
+                              ("Difference (ex GST)", "$0.42 over plan"),
+                              ("GST", "$125.06"), ("Invoice total (incl GST)", "$1,375.62")):
+            with self.subTest(label=label):
+                self.assertIn(f"<dt>{label}</dt><dd>{amount}</dd>", card)
+        for value in ("TEST-INV-17", "TEST-PF-18", "TEST-PO-19", "15 Feb 2030",
+                      "5 Feb 2030", "06:30", "8 Feb 2030", "06:29", "AEST",
+                      "2 Feb 2030", "10 Feb 2030", invoice()["coverage"], invoice()["reconciliation"]):
+            with self.subTest(value=value):
+                self.assertIn(value, card)
+        self.assertNotIn("$500.00", card)
+        self.assertEqual(data, snapshot())
+
+    def test_on_plan_and_under_plan_to_the_cent(self):
+        on_plan = shutdown_invoice.card(invoice(), snapshot(total=1250.56))
+        self.assertIn("<dd>On plan</dd>", on_plan)
+        self.assertIn("$0.42 under", shutdown_invoice.card(invoice(), snapshot(total=1250.98)))
+
+    def test_escapes_invoice_and_reconciliation_text(self):
+        for field in ("number", "proforma", "po", "coverage", "reconciliation"):
+            with self.subTest(field=field):
+                label = "<synthetic> & review"
+                card = shutdown_invoice.card(invoice(**{field: label}), snapshot())
+                self.assertIn("&lt;synthetic&gt; &amp; review", card)
+                self.assertNotIn(label, card)
+
+    def test_omits_unusable_invoice_or_plan(self):
+        for record in (None, "incomplete JSON", {}, invoice(total_cents=137563),
+                       invoice(issued="2030-02-30"), invoice(period_end="2030-02-04T06:30"),
+                       invoice(schedule="Other shutdown"), invoice(subtotal_cents=125056.5)):
+            with self.subTest(record=record):
+                self.assertEqual(shutdown_invoice.card(record, snapshot()), "")
+        for data in (None, {}, snapshot(total=None), snapshot(schedule="Other shutdown")):
+            with self.subTest(data=data):
+                self.assertEqual(shutdown_invoice.card(invoice(), data), "")
+
+
+class InvoiceDelivery(PortalHTTPCase):
+    def publish(self, data, *, rebuilt=False):
+        kit = Path(__file__).resolve().parents[2] / "02_Onhire_Report_Kit"
+        template = (kit / "showcase_page.html").read_text()
+        start = template.index('<section class="view pb" id="v-costs"')
+        section = template[start:template.index("</section>", start) + len("</section>")]
+        payload = "const D=" + json.dumps(data)
+        script = ('<script type="text/plain" id="report-snapshot">' if rebuilt else "<script>")
+        source = f"<html><head></head><body><main>{section}</main>{script}{payload}</script></body></html>"
+        path = self.root / "report.html"
+        pending = self.root / "next.html"
+        pending.write_bytes(source.encode())
+        pending.replace(path)
+        return source.encode(), payload.encode()
+
+    def test_private_comparison_tracks_retained_and_rebuilt_reports(self):
+        self.enterContext(patch.dict(os.environ, {"MMG_SHUTDOWN_INVOICE": json.dumps(invoice())}))
+        for rebuilt, total, expected in ((False, 1250.14, b"$0.42 over"), (True, 1250.98, b"$0.42 under")):
+            with self.subTest(rebuilt=rebuilt):
+                original, payload = self.publish(snapshot(total=total), rebuilt=rebuilt)
+                code, headers, compressed = self.request("GET", "/", "client", headers={"Accept-Encoding": "gzip"})
+                self.assertEqual((code, headers["Cache-Control"], headers["Content-Encoding"]), (200, "no-store", "gzip"))
+                page = gzip.decompress(compressed)
+                section = page.split(b'id="v-costs"', 1)[1].split(b"</section>", 1)[0]
+                self.assertIn(expected, section)
+                self.assertEqual(page.count(b'id="shutdown-invoice"'), 1)
+                self.assertIn(payload, page)
+                self.assertEqual((self.root / "report.html").read_bytes(), original)
+                code, _, public = self.request("GET", "/")
+                self.assertEqual(code, 303)
+                self.assertNotIn(b"TEST-INV-17", public)
+                self.assertNotIn(b"TEST-INV-17", self.request("GET", "/login")[2])
+
+    def test_cached_report_tracks_invoice_configuration_and_site(self):
+        self.publish(snapshot())
+        with patch.dict(os.environ, {"MMG_SHUTDOWN_INVOICE": json.dumps(invoice())}):
+            self.assertIn(b"TEST-INV-17", self.request("GET", "/", "client")[2])
+            os.environ["MMG_SHUTDOWN_INVOICE"] = json.dumps(invoice(number="TEST-INV-20"))
+            updated = self.request("GET", "/", "client")[2]
+            self.assertIn(b"TEST-INV-20", updated)
+            self.assertNotIn(b"TEST-INV-17", updated)
+            for raw in ("", "invalid JSON"):
+                os.environ["MMG_SHUTDOWN_INVOICE"] = raw
+                code, _, page = self.request("GET", "/", "client")
+                self.assertEqual(code, 200)
+                self.assertNotIn(b'id="shutdown-invoice"', page)
+            os.environ["MMG_SHUTDOWN_INVOICE"] = json.dumps(invoice())
+            self.publish(snapshot(title="Other site"))
+            self.assertNotIn(b"TEST-INV-17", self.request("GET", "/", "client")[2])
+            self.publish(snapshot())
+            (self.root / "job/kit/JOB.txt").write_text("customer: Example\nlocation: Elsewhere\n")
+            self.assertNotIn(b"TEST-INV-17", self.request("GET", "/", "client")[2])

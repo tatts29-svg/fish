@@ -19,6 +19,7 @@ except ImportError:  # Minimal/offline installations can still serve gzip.
 import upload_receipt
 import qr_product_art
 import inspection_photos
+import shutdown_invoice
 from stocktake_store import QUEENSLAND, report_version
 from portal_design import upgrade_saved_dashboard
 from mobile_brand import web_report_html
@@ -384,6 +385,8 @@ class ReportCache:
                         if not os.path.samestat(stat, os.stat(path)):
                             continue
                         version += (receipt and receipt["name"], receipt and receipt["finished"])
+                    invoice = os.environ.get("MMG_SHUTDOWN_INVOICE") if mmg_job is not None else None
+                    version += (invoice,)
                     if version != self.version:
                         source.seek(0)
                         html = upgrade_saved_dashboard(source.read())
@@ -402,10 +405,29 @@ class ReportCache:
                             html = html.replace(b"</body>", _WORKER_LABELS + b"</body>", 1)
                         self.report = WebReport(html)
                         if mmg_job is not None:
+                            if invoice:
+                                _add_shutdown_invoice(self.report, invoice)
                             # A browser can request a register picture on a freshly restarted worker.
                             self.report.images.update(inspection_photos.packaged_references()[1])
                         self.version = version
                     return self.report
+
+
+def _add_shutdown_invoice(report, invoice):
+    section = report.html.find(b'<section class="view pb" id="v-costs"')
+    if section < 0:
+        return
+    header = b'<p id="cs-lead"></p></div>'
+    location = report.html.find(header, section, report.html.find(b'</section>', section))
+    if location < 0:
+        return
+    card = shutdown_invoice.card(invoice, qr_product_art.published_mmg_snapshot(report))
+    if card:
+        markup = card.encode()
+        end = location + len(header)
+        report.html = report.html[:end] + markup + report.html[end:]
+        # Verify the published comparison without writing commercial details to service logs.
+        print("Shutdown invoice comparison published. Digest " + hashlib.sha256(markup).hexdigest(), flush=True)
 
 
 def _coding_weights(header):
