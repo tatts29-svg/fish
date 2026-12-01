@@ -113,25 +113,48 @@
     const items = element('ul', 'mgo-list');
     items.id = 'mgo-list-' + key;
     items.setAttribute('role', 'list');
-    const limit = 3;
-    const button = element('button', 'mgo-more');
-    button.type = 'button';
-    button.dataset.focusKey = 'list-' + key;
-    button.setAttribute('aria-controls', items.id);
-    function paint() {
-      const expanded = !!state.open[key];
-      const visible = expanded ? rows : rows.slice(0, limit);
-      items.classList.toggle('mgo-expanded', expanded);
-      if (expanded) items.tabIndex = 0;
-      else items.removeAttribute('tabindex');
-      items.replaceChildren(...visible.map(rowFor));
-      button.setAttribute('aria-expanded', String(expanded));
-      button.textContent = expanded ? 'Show fewer' : 'Show all ' + number.format(rows.length) + ' ' + noun;
+    if (rows.length <= 10) {
+      items.replaceChildren(...rows.map(rowFor));
+      parent.append(items);
+      return;
     }
-    button.onclick = () => { state.open[key] = !state.open[key]; paint(); };
+
+    const group = element('div', 'mgo-switch');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Number of ' + noun + ' shown');
+    const prefix = rows[0].rank == null ? 'First ' : 'Top ';
+    const choices = [10];
+    if (rows.length >= 20) choices.push(20);
+    if (rows.length !== 20) choices.push(Infinity);
+
+    function paint() {
+      const count = Math.min(state.limits[key] ?? 10, rows.length);
+      const scrollable = count > 20;
+      items.classList.toggle('mgo-expanded', scrollable);
+      if (scrollable) items.tabIndex = 0;
+      else items.removeAttribute('tabindex');
+      items.replaceChildren(...rows.slice(0, count).map(rowFor));
+      items.scrollTop = 0;
+      choices.forEach((limit, i) => {
+        group.children[i].setAttribute('aria-pressed', String(count === Math.min(limit, rows.length)));
+      });
+    }
+    for (const limit of choices) {
+      const all = limit === Infinity;
+      const label = all ? 'All ' + number.format(rows.length) : prefix + limit;
+      const button = element('button', '', label);
+      button.type = 'button';
+      button.setAttribute('aria-label', 'Show ' + label.toLowerCase() + (all ? ' ' + noun : ''));
+      button.setAttribute('aria-controls', items.id);
+      button.dataset.focusKey = 'size-' + key + '-' + limit;
+      button.onclick = () => {
+        state.limits[key] = limit;
+        paint();
+      };
+      group.append(button);
+    }
+    parent.append(group, items);
     paint();
-    parent.append(items);
-    if (rows.length > limit) parent.append(button);
   }
 
   function targetLink(article, target, text) {
@@ -202,7 +225,7 @@
     }
     let state = views.get(root);
     if (!state) {
-      state = {usage:'tools', order:'lowest', open:{}};
+      state = {usage:'tools', order:'lowest', open:{}, limits:{}};
       views.set(root, state);
     } else if (state.data === data && state.evidence === evidence) return;
     const activity = model.summarize(data, evidence, typeof assetReference === 'function' ? assetReference : undefined);
