@@ -12,6 +12,7 @@ import catalogue
 
 # Exact SiteIQ PROJECT SCHEDULE spelling. Dates are Brisbane local time.
 NOVEMBER_SCHEDULE = "MMG Shutdown Novermber26-December26"
+NOVEMBER_DEPARTURE = "2026-12-02"
 NOVEMBER_ROUNDS = [
     {"label": "Opening stocktake", "start": "2026-11-22", "end": "2026-11-25"},
     {"label": "Closeout stocktake", "start": "2026-11-25", "end": "2026-12-03",
@@ -164,7 +165,7 @@ def build(folder, current_file, schedule, rental, stock, opening_baseline=None, 
     if config.is_file():
         policy = json.loads(config.read_text(encoding="utf-8"))
     elif schedule == NOVEMBER_SCHEDULE:
-        policy = {"rounds": NOVEMBER_ROUNDS, "departure": "2026-12-02"}
+        policy = {"rounds": NOVEMBER_ROUNDS, "departure": NOVEMBER_DEPARTURE}
     else:
         return None
     items = inventory(rental, stock)

@@ -21,6 +21,21 @@
   flex:1;
   background:linear-gradient(90deg,var(--line),transparent);
 }
+#mmg-overview-activity .mgo-participation {
+  display:flex;order:1;align-items:center;gap:.85rem;margin:0;padding:.45rem .85rem;
+  color:var(--tx);background:var(--panel);border:1px solid var(--line);border-radius:.75rem;
+}
+#mmg-overview-activity .mgo-participation dt {font-size:.88rem;font-weight:650;line-height:1.25}
+#mmg-overview-activity .mgo-participation small {display:block;margin-top:.15rem;font-size:.76rem;font-weight:450;color:var(--mu)}
+#mmg-overview-activity .mgo-participation dd {
+  margin:0;color:var(--stock-fleet,var(--tx));font-size:1.65rem;font-weight:740;line-height:1.2;font-variant-numeric:tabular-nums;
+}
+#mmg-overview-activity .mgo-participation dd.mgo-unknown {font-size:.87rem;color:var(--mu)}
+@media (max-width:570px) {
+  #mmg-overview-activity .mgo-header {flex-direction:column;align-items:stretch;gap:.6rem}
+  #mmg-overview-activity .mgo-header::after {display:none}
+  #mmg-overview-activity .mgo-participation {justify-content:space-between}
+}
 #mmg-overview-activity .mgo-grid {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));

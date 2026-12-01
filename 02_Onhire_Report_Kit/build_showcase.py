@@ -808,7 +808,8 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                        return_instruction=data["return_instruction"], movement_archive=movement_archive,
                        stock_issue_archive=stock_issue_archive, mmg_barcodes=data.get("mmg_asset_barcodes"),
                        barcode_observations=barcode_observations,
-                       shift_roster=shift_roster, shift_opening_date=(data.get("stocktake") or {}).get("arrival"))
+                       shift_roster=shift_roster, shift_opening_date=(data.get("stocktake") or {}).get("arrival"),
+                       shift_closing_date=(data.get("stocktake") or {}).get("departure"))
         data["overview_activity"] = mmg_overview_evidence.build(private_facts, kit.person_name)
         data["holder_return_patterns"] = rental_return_patterns.holder_summaries(private_facts, kit.person_name)
         from worker_shifts import unconfirmed

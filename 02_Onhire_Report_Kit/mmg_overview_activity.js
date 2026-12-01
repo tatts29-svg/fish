@@ -183,7 +183,9 @@ const MMGOverviewActivity = (() => {
 
   function summarize(data, evidence, assetReference) {
     const source = evidence || data.overview_activity || {};
-    return { ...rentalIssues(data, source), ...consumableIssues(data), ...storeUsers(data, source),
+    const count = source.distinct_store_users;
+    const distinctStoreUsers = Number.isSafeInteger(count) && count >= 0 ? count : null;
+    return { distinctStoreUsers, ...rentalIssues(data, source), ...consumableIssues(data), ...storeUsers(data, source),
       ...returnRates(data, source), outstanding: outstandingGear(data, assetReference) };
   }
 
