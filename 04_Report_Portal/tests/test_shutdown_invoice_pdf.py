@@ -33,12 +33,13 @@ def check_ex_gst_pdf(site, browser, *, has_budget=True):
     financial = next(page for page in pages[1:] if "siteiqproformatest-pf-18" in page)
     assert "test-inv-17" in financial and "$1,250.56" in financial
     if has_budget:
-        assert "$1,250.14" in financial and "$0.42over" in financial
+        assert "whole-shutdownplan(exgst)" in financial and "$1,250.14" in financial
         assert any("dailycostplan" in page and "$1,250.14" in page for page in pages)
     else:
         assert all("$1,250.14" not in page and "$0.42" not in page for page in pages)
     for number, page in enumerate(pages, 1):
-        for value in ("125.06", "1375.62", "inclgst", "includinggst", "inclusiveofgst", "gstinclusive"):
+        for value in ("$0.42", "difference(exgst)", "125.06", "1375.62", "inclgst",
+                      "includinggst", "inclusiveofgst", "gstinclusive"):
             assert value not in page.replace(",", ""), (number, value)
 
 
@@ -103,15 +104,16 @@ class InvoicePdfDelivery(PortalHTTPCase):
         self.assertIn(b"TEST-INV-23", self.renderer.call_args.args[0])
         self.assertEqual(self.renderer.call_count, 4)
 
-    def test_ignores_cached_copy_from_gst_inclusive_layout(self):
+    def test_ignores_cached_copies_from_previous_invoice_layouts(self):
         invoice_data = os.environ["MMG_SHUTDOWN_INVOICE"].encode()
         release = os.environ.get("RAILWAY_GIT_COMMIT_SHA", "").encode()
-        legacy = hashlib.sha256(b"invoice-dashboard-pdf-v1\0" + release + b"\0" + invoice_data)
-        for name in ("report.html", "report.pdf"):
-            stat = (self.root / name).stat()
-            legacy.update(str((stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)).encode())
-        cached = self.root / f".invoice-report-{legacy.hexdigest()}.pdf"
-        cached.write_bytes(documents("GST-inclusive layout")["swms.pdf"])
+        for version in (b"v1", b"v2"):
+            legacy = hashlib.sha256(b"invoice-dashboard-pdf-" + version + b"\0" + release + b"\0" + invoice_data)
+            for name in ("report.html", "report.pdf"):
+                stat = (self.root / name).stat()
+                legacy.update(str((stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)).encode())
+            cached = self.root / f".invoice-report-{legacy.hexdigest()}.pdf"
+            cached.write_bytes(documents("Previous invoice layout")["swms.pdf"])
         code, _, body = self.request("GET", "/report.pdf", "client")
         self.assertEqual((code, body), (200, self.printed))
         self.renderer.assert_called_once()

@@ -329,7 +329,7 @@ def dashboard_revision(publication, invoice):
     if not publication or not invoice:
         return publication
     digest = hashlib.sha256(invoice.encode()).hexdigest()[:16]
-    return f"{publication}.invoiced-ex-gst-{digest}"
+    return f"{publication}.invoiced-ex-gst-v2-{digest}"
 
 
 class WebReport:

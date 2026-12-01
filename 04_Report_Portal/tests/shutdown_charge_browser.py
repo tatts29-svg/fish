@@ -42,6 +42,12 @@ def check_charge(page, host, *, has_budget):
     expect(card).to_be_visible()
     expect(card).to_contain_text("TEST-INV-17")
     expect(card.locator("[data-charge-subtotal]")).to_have_text("$1,250.56")
+    metrics = card.locator(".invoice-comparison dt")
+    labels = ["Shutdown charge (ex GST)"]
+    if has_budget:
+        labels.append("Whole-shutdown plan (ex GST)")
+    expect(metrics).to_have_text(labels)
+    expect(card).not_to_contain_text(re.compile(r"difference \(ex gst\)|\b(?:over|under|on) plan\b", re.I))
     lead = page.locator("#cs-lead")
     expect(lead).to_contain_text("$1,250.56")
     expect(lead).to_contain_text("ex GST")
@@ -56,7 +62,7 @@ def check_charge(page, host, *, has_budget):
         expect(tax.locator(selector)).to_be_visible()
         expect(tax.locator(selector)).to_have_text(amount)
     if has_budget:
-        expect(card).to_contain_text("$0.42 over")
+        expect(card.locator("[data-whole-plan]")).to_have_text("$1,250.14")
         expect(page.locator("#cs-stats")).to_contain_text("$1,250.14")
         expect(page.locator("#cs-stats")).to_contain_text("$750.14")
         expect(page.locator("#cs-table")).to_contain_text("$500.00")
@@ -67,7 +73,6 @@ def check_charge(page, host, *, has_budget):
         expect(page.locator("#cs-table")).not_to_contain_text("$1,375.62")
     else:
         expect(card).not_to_contain_text("$0.00")
-        expect(card).not_to_contain_text("over plan")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.emulate_media(media="print")
     expect(card).to_be_visible()

@@ -85,7 +85,7 @@ def render_invoice_pdf(html, target):
 def _variant(directory, invoice):
     # The report is replaced atomically. No document content is needed on a cache hit.
     release = os.environ.get("RAILWAY_GIT_COMMIT_SHA", "")
-    digest = hashlib.sha256(b"invoice-dashboard-pdf-v2\0" + release.encode() + b"\0" + invoice.encode())
+    digest = hashlib.sha256(b"invoice-dashboard-pdf-v3\0" + release.encode() + b"\0" + invoice.encode())
     for name in ("report.html", "report.pdf"):
         stat = (directory / name).stat()
         digest.update(str((stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)).encode())
