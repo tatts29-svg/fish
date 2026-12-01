@@ -31,6 +31,7 @@ from pathlib import Path
 
 from portal_design import save_browser_pdf
 import upload_receipt
+import invoice_report_pdf
 from publication_lock import published_files
 from upload_policy import check_workbook, is_mmg, MMG_SCHEDULE, uploaders
 from stocktake_store import CountError, all_entries, approved_completions, published_report, QUEENSLAND
@@ -319,18 +320,7 @@ def pdfs(out):
     page_url = "file://" + os.path.join(out, "report.html")
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--no-sandbox"])
-        pg = b.new_page(viewport={"width": 1280, "height": 900})
-        pg.goto(page_url + "?static")
-        pg.wait_for_timeout(1000)
-        asat = pg.eval_on_selector("#asat", "x => x.textContent")
-        title = pg.title()
-        foot = ('<div style="width:100%;font-family:Arial,sans-serif;font-size:7.5px;color:#5A6472;padding:0 9mm;display:flex;justify-content:space-between">'
-                '<span>Created by Andrew Fisher · Report design © 2026 Andrew Fisher.</span><span>{} · SiteIQ pull {}</span>'
-                '<span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>').format(title, asat)
-        report = pg.pdf(format="A4", landscape=True, print_background=True, scale=0.64,
-               display_header_footer=True, header_template="<span></span>", footer_template=foot,
-               margin={"top": "9mm", "bottom": "13mm", "left": "8mm", "right": "8mm"})
-        save_browser_pdf(Path(out) / "report.pdf", report)
+        asat = invoice_report_pdf.print_dashboard(b, Path(out) / "report.html", Path(out) / "report.pdf")
         q = b.new_page(viewport={"width": 1000, "height": 1300})
         q.goto(page_url + "?static&ohreport")
         q.wait_for_timeout(900)

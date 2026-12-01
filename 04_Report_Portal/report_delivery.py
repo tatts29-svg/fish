@@ -324,6 +324,14 @@ def publication_revision(data_dir):
         return None
 
 
+def dashboard_revision(publication, invoice):
+    """Changes to billing refresh open dashboards without changing the stocktake revision."""
+    if not publication or not invoice:
+        return publication
+    digest = hashlib.sha256(invoice.encode()).hexdigest()[:16]
+    return f"{publication}.invoiced-{digest}"
+
+
 class WebReport:
     def __init__(self, html):
         self.images = {}
@@ -400,34 +408,57 @@ class ReportCache:
                             html = _inspection_tag_guide(html)
                             html = _inspection_register_tab(html)
                             html = _report_masthead(web_report_html(html), logo, receipt)
-                            meta = f'<meta name="mmg-report-version" content="{report_version(stat)}">'.encode()
+                            revision = report_version(stat)
+                            meta = f'<meta name="mmg-report-version" content="{revision}">'.encode()
+                            if invoice:
+                                visible_revision = dashboard_revision(revision, invoice)
+                                meta += f'<meta name="mmg-display-version" content="{visible_revision}">'.encode()
+                                # Retained dashboards include their original polling script.
+                                html = html.replace(b"const original = document.querySelector('meta[name=\"mmg-report-version\"]')",
+                                                    b"const original = document.querySelector('meta[name=\"mmg-display-version\"]')", 1)
                             html = html.replace(b"</head>", meta + b'<meta name="mmg-onhire-exports" content="enabled"></head>', 1)
                             html = html.replace(b"</body>", _WORKER_LABELS + b"</body>", 1)
                         self.report = WebReport(html)
                         if mmg_job is not None:
                             if invoice:
-                                _add_shutdown_invoice(self.report, invoice)
+                                self.report.html = invoice_report_html(self.report.html, invoice)
                             # A browser can request a register picture on a freshly restarted worker.
                             self.report.images.update(inspection_photos.packaged_references()[1])
                         self.version = version
                     return self.report
 
 
-def _add_shutdown_invoice(report, invoice):
-    section = report.html.find(b'<section class="view pb" id="v-costs"')
-    if section < 0:
-        return
+def invoice_report_html(source, raw_invoice):
+    """Apply the same private charge to the portal and the full printable dashboard."""
+    section = source.find(b'<section class="view pb" id="v-costs"')
+    if not raw_invoice or section < 0:
+        return source
+    section_end = source.find(b'</section>', section)
     header = b'<p id="cs-lead"></p></div>'
-    location = report.html.find(header, section, report.html.find(b'</section>', section))
-    if location < 0:
-        return
-    card = shutdown_invoice.card(invoice, qr_product_art.published_mmg_snapshot(report))
-    if card:
-        markup = card.encode()
-        end = location + len(header)
-        report.html = report.html[:end] + markup + report.html[end:]
-        # Verify the published comparison without writing commercial details to service logs.
-        print("Shutdown invoice comparison published. Digest " + hashlib.sha256(markup).hexdigest(), flush=True)
+    location = source.find(header, section, section_end)
+    body_end = source.rfind(b'</body>')
+    if section_end < 0 or location < 0 or body_end < section_end or b'id="shutdown-invoice"' in source[section:section_end]:
+        return source
+    card = shutdown_invoice.card(raw_invoice, qr_product_art.mmg_snapshot(source))
+    if not card:
+        return source
+
+    kit = Path(os.environ.get('KIT_CODE') or Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit')
+    script = b'<script data-shutdown-charge>' + (kit / 'shutdown_charge.js').read_bytes() + b'</script>'
+    end = location + len(header)
+    remainder = source[end:body_end]
+    if '<dd data-whole-plan>' not in card:
+        # Older templates discard the Costs tab if a roster is absent. Keep the
+        # invoice in that tab and skip controls that require a dated plan.
+        remainder = source[section_end:body_end]
+        runtime = remainder.rfind(b'/* ---------- labour and costs ---------- */')
+        next_section = remainder.find(b'/* ---------- detail drawer:', runtime) if runtime >= 0 else -1
+        if next_section >= 0:
+            remainder = remainder[:runtime] + b'function initCosts(){}\n' + remainder[next_section:]
+    markup = card.encode()
+    # Allow comparison of the rendered private record with the verified source.
+    print("Shutdown invoice comparison published. Digest " + hashlib.sha256(markup).hexdigest(), flush=True)
+    return b''.join((source[:end], markup, remainder, script, source[body_end:]))
 
 
 def _coding_weights(header):

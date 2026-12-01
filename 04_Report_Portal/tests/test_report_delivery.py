@@ -244,6 +244,26 @@ class ReportDelivery(unittest.TestCase):
         self.assertEqual(self.get(path, cookie)[0].status, 404)
         self.assertNotIn(b'mmg-onhire-exports', self.get("/", cookie)[1])
 
+    def test_invoice_change_refreshes_open_dashboard_and_preserves_inventory_revision(self):
+        job = self.root / "job" / "kit"
+        job.mkdir(parents=True)
+        (job / "JOB.txt").write_text("customer: MMG\nlocation: Dugald River\n")
+        kit = Path(__file__).resolve().parents[2] / "02_Onhire_Report_Kit"
+        self.path.write_bytes(b"<html><head></head><body><script>" + (kit / "report_updates.js").read_bytes()
+                              + b"</script></body></html>")
+        cookie = {"Cookie": "s=" + server._session("test")}
+        inventory = report_delivery.publication_revision(self.root)
+        revisions = []
+        for number in ("TEST-A", "TEST-B"):
+            with patch.dict(os.environ, {"MMG_SHUTDOWN_INVOICE": json.dumps({"number": number})}):
+                revision = json.loads(self.get("/report-revision", cookie)[1])["revision"]
+                page = self.get("/", cookie)[1]
+                self.assertIn(f'name="mmg-display-version" content="{revision}"'.encode(), page)
+                self.assertIn(b"const original = document.querySelector('meta[name=\"mmg-display-version\"]')", page)
+                self.assertIn(f'name="mmg-report-version" content="{inventory}"'.encode(), page)
+                revisions.append(revision)
+        self.assertNotEqual(*revisions)
+
     def test_content_coding_is_lazy_concurrent_and_falls_back_to_gzip(self):
         with patch.object(report_delivery, "brotli", None):
             with patch.object(report_delivery.gzip, "compress", wraps=gzip.compress) as compressor:
