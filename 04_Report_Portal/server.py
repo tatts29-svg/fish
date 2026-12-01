@@ -845,15 +845,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if role not in ("manager", "store", "client"):
                 return self._send(403, b"Portal sign-in required.", "text/plain")
-            from qr_staff_returns import staff_number_rows, staff_store_use_rows
+            from qr_staff_returns import staff_number_rows, staff_store_use_rows, staff_overview_activity
             try:
                 with published_files(DATA_DIR):
                     rows = staff_number_rows(DATA_DIR, include_activity=role == "manager")
                     store_use = staff_store_use_rows(DATA_DIR, include_activity=role == "manager")
+                    overview = staff_overview_activity(DATA_DIR, include_activity=role == "manager")
                     revision = publication_revision(DATA_DIR)
             except (OSError, ValueError):
                 return self._send(503, b"Worker numbers are temporarily unavailable.", "text/plain")
-            payload = {"revision": revision, "workers": rows, "store_use": store_use, "onhire_only": role == "client"}
+            payload = {"revision": revision, "workers": rows, "store_use": store_use,
+                       "overview_activity": overview, "onhire_only": role == "client"}
             return self._send(200, json.dumps(payload).encode(), "application/json")
         if path == "/report-revision" and is_mmg(JOB_DIR):
             if not self._role(read_cookie=True):

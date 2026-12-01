@@ -11,6 +11,7 @@
   let personNumbers;
   let storeUse;
   let onHireOnly;
+  let enhancedOverview = false;
   const optionNames = new WeakMap();
   let loading = false;
   let sequence = 0;
@@ -122,6 +123,11 @@
       personNumbers = new Map(data.workers.filter(row => row.person_record).map(row => [key(row.company, row.worker), row.number]));
       numbers = new Map(data.workers.map(row => [key(row.company, row.worker), row.number]));
       for (const root of roots) paint(root);
+      if (data.overview_activity && typeof renderMmgOverviewActivity === 'function' && typeof D !== 'undefined'
+          && (!D.overview_activity || data.overview_activity.worker_scope === 'all_workers')) {
+        renderMmgOverviewActivity(D, data.overview_activity);
+        enhancedOverview = data.overview_activity.worker_scope === 'all_workers';
+      }
     } catch {
       // On-hire information remains usable during a roster or network interruption.
     } finally {
@@ -135,6 +141,10 @@
     personNumbers = null;
     storeUse = null;
     loading = false;
+    if (enhancedOverview) {
+      renderMmgOverviewActivity(D, D.overview_activity);
+      enhancedOverview = false;
+    }
     for (const option of onHire.querySelectorAll('#oh-holder option')) {
       if (optionNames.has(option)) {
         option.text = optionNames.get(option);

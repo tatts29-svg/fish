@@ -33,6 +33,8 @@ import historical_stock_readings
 from mmg_schedule_history import schedule_register
 import shut_costs  # noqa: E402
 import mmg_asset_barcodes
+import mmg_overview_assets
+import mmg_overview_evidence
 import qr_facts
 import report_identity
 import rental_return_patterns
@@ -807,6 +809,7 @@ def build_data(kit, folder, reference=None, minmax=None, history=None, shuts=Non
                        stock_issue_archive=stock_issue_archive, mmg_barcodes=data.get("mmg_asset_barcodes"),
                        barcode_observations=barcode_observations,
                        shift_roster=shift_roster, shift_opening_date=(data.get("stocktake") or {}).get("arrival"))
+        data["overview_activity"] = mmg_overview_evidence.build(private_facts, kit.person_name)
         data["holder_return_patterns"] = rental_return_patterns.holder_summaries(private_facts, kit.person_name)
         from worker_shifts import unconfirmed
         shifts = {(row["company"], kit.person_name(row["hirer"])): row["shift_evidence"] for row in private_facts["hires"]}
@@ -1068,6 +1071,7 @@ def render(data, fonts, logo=None, client="MMG"):
         page = f.read()
     if client == "MMG" and (data.get("job") or {}).get("title") == "MMG Dugald River":
         page = report_identity.standalone_header(page)
+        page = mmg_overview_assets.attach(page.encode("utf-8")).decode("utf-8")
     page = page.replace("/*__STOCK_PALETTE_CSS__*/", STOCK_PALETTE_CSS)
     feature_assets = {
         "shift_trends": data.get("shift_movements") or (data.get("stocktake") or {}).get("schedule") == shut_costs.MMG_SCHEDULE,

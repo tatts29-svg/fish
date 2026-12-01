@@ -2,6 +2,7 @@
 import csv
 from collections import defaultdict
 from datetime import datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 from qr_identity import IdentityIndex, _badges, _key as identity_key
@@ -123,6 +124,20 @@ def staff_store_use_rows(data_dir, *, include_activity):
         rows.append(dict(company=company, worker=worker, active_days=record.get('active_days'),
                          mean_gap_days=record.get('mean_gap_days'), person_record=len(employers[worker.casefold()]) == 1))
     return rows
+
+
+def staff_overview_activity(data_dir, *, include_activity):
+    """Cache the role-scoped aggregates only for the matching published facts."""
+    stat = (Path(data_dir) / 'qr-report-data.json').stat()
+    return _overview_for_publication(data_dir, (stat.st_ino, stat.st_mtime_ns, stat.st_size), include_activity)
+
+
+@lru_cache(maxsize=4)
+def _overview_for_publication(data_dir, revision, include_activity):
+    from build_onhire_workbook import person_name
+    import mmg_overview_evidence
+
+    return mmg_overview_evidence.build(_facts(data_dir), person_name, all_workers=include_activity)
 
 
 def historical_projection(data_dir, current, holders):
