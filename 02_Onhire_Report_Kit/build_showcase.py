@@ -1011,6 +1011,28 @@ def contact_cards(contacts):
     return '<div class="sect">Shutdown contacts</div><div class="grid c3">' + "".join(cards) + "</div>"
 
 
+def apply_closeout(data, path):
+    """The close-out record a manager confirmed when the shut finished. Items still out at
+    close stay on each person's record for good, even once they are taken off hire."""
+    data["closeout"] = None
+    if not path or not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        rec = json.load(f)
+    if rec.get("schema") != 1:
+        return
+    data["closeout"] = rec
+    people = {p["key"]: p for p in data.get("people") or []}
+    for r in rec.get("not_returned") or []:
+        p = people.get(r["pk"])
+        if p is None:
+            p = {"key": r["pk"], "name": r["who"], "co": r["co"], "iss": 0, "ret": 0, "left": 0, "w12": None, "hold": None,
+                 "rating": None, "cons": [], "lines": [], "tools": [], "flags": [], "now": 0}
+            data.setdefault("people", []).append(p)
+            people[r["pk"]] = p
+        p.setdefault("unreturned", []).append(dict(r, shut=rec.get("shut", "")))
+
+
 def render(data, fonts, logo=None, client="MMG"):
     face = "".join("@font-face{{font-family:Inter;font-weight:{w};font-style:normal;src:url(data:font/woff;base64,{b}) format('woff')}}\n"
                    .format(w=w, b=b) for w, b in sorted(fonts.items()))
@@ -1274,6 +1296,7 @@ def main(argv=None):
     ap.add_argument("--ops", help="average-day figures from build_store_ops.py")
     ap.add_argument("--pictures", help="folder of a tool pictures pack (kept outside git)")
     ap.add_argument("--people", help="people profiles from build_people.py (kept outside git)")
+    ap.add_argument("--closeout", help="the manager's close-out record for a finished shut (kept outside git)")
     ap.add_argument("--onhire-out", help="folder to write onhire.xlsx and onhire.html (the downloadable on-hire report)")
     ap.add_argument("--day-keeper", default="")
     ap.add_argument("--night-keeper", default="")
@@ -1300,6 +1323,7 @@ def main(argv=None):
     approved_names = _read_tool_names(a.tool_names) if a.tool_names else None
     data = build_data(kit, a.kit_folder, a.reference, a.minmax, a.history, a.shuts, a.ops, (a.day_keeper, a.night_keeper), a.pictures, a.people, a.stocktake_opening_baseline, a.qr_report_data, a.qr_report_prior, approved_names, a.consumable_usage_history,
                       utilisation.load_interval_history(a.hire_interval_history) if a.hire_interval_history else (), a.return_history_dir, a.rental_snapshot_history, a.asset_reference_seed)
+    apply_closeout(data, a.closeout)
     data["variant_history"] = []
     if a.variant_history:
         with open(a.variant_history, encoding="utf-8") as f:

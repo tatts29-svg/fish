@@ -276,7 +276,8 @@ def build(job, out):
         for flag, filename in (("asset-reference-seed", PRIVATE_SEED),
                                ("hire-interval-history", "hire-interval-history.json"),
                                ("consumable-usage-history", "consumable_usage_history.json"),
-                               ("rental-snapshot-history", "historical_rental_stock.json")):
+                               ("rental-snapshot-history", "historical_rental_stock.json"),
+                               ("closeout", "shut-closeout.json")):
             saved_history = Path(out).parent / filename
             if saved_history.is_file():
                 cmd.extend(["--" + flag, str(saved_history)])

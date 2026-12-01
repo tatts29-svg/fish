@@ -1388,6 +1388,29 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return who, batch, os.path.join(DATA_DIR, ".upload-batches", hashlib.sha256(who.encode()).hexdigest()[:16] + "-" + batch)
 
+    def _put_closeout(self):
+        """The manager's close-out record for a finished shut; used from the next rebuild."""
+        role = self._role()
+        if not role:
+            return
+        if role != "manager":
+            return self._send(403, b"Manager login needed to close out the shut.", "text/plain")
+        body = self._body(2 * 1024 * 1024)
+        if body is None:
+            return
+        try:
+            rec = json.loads(body.decode("utf-8"))
+            assert rec.get("schema") == 1 and isinstance(rec.get("not_returned"), list) and isinstance(rec.get("stocktake"), dict)
+            assert all(isinstance(r, dict) and r.get("pk") and r.get("item") for r in rec["not_returned"])
+        except (ValueError, AssertionError, AttributeError):
+            return self._send(400, b"That is not a close-out record.", "text/plain")
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = os.path.join(DATA_DIR, ".shut-closeout.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(rec, f, indent=1)
+        os.replace(tmp, os.path.join(DATA_DIR, "shut-closeout.json"))
+        self._send(200, "Close-out record saved ({} items not returned). It shows from the next rebuild.".format(len(rec["not_returned"])).encode(), "text/plain")
+
     def _put_pack(self):
         role = self._role()
         if not role:
@@ -1580,6 +1603,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._put_history("RENTAL_STOCK" if path == "/upload/variant-history" else "STOCKTAKE")
         if path == "/upload/export":
             return self._put_export()
+        if path == "/upload/shut-closeout.json":
+            return self._put_closeout()
         if path == "/upload/pack.zip":
             return self._put_pack()
         name = path[len("/upload/"):] if path.startswith("/upload/") else ""
