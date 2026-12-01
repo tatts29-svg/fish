@@ -3,10 +3,12 @@ import gzip
 import json
 import os
 from pathlib import Path
+import re
 import unittest
 from unittest.mock import patch
 
 from test_swms import PortalHTTPCase
+import report_delivery
 import shutdown_invoice
 
 
@@ -35,12 +37,12 @@ class InvoiceComparison(unittest.TestCase):
     def test_compares_ex_gst_against_the_whole_plan_and_shows_both_periods(self):
         data = snapshot()
         card = shutdown_invoice.card(json.dumps(invoice()), data)
-        for label, amount in (("Invoice subtotal (ex GST)", "$1,250.56"),
+        for label, amount in (("Shutdown charge (ex GST)", "$1,250.56"),
                               ("Whole-shutdown plan (ex GST)", "$1,250.14"),
                               ("Difference (ex GST)", "$0.42 over plan"),
                               ("GST", "$125.06"), ("Invoice total (incl GST)", "$1,375.62")):
             with self.subTest(label=label):
-                self.assertIn(f"<dt>{label}</dt><dd>{amount}</dd>", card)
+                self.assertRegex(card, rf"<dt>{re.escape(label)}</dt><dd\b[^>]*>{re.escape(amount)}</dd>")
         for value in ("TEST-INV-17", "TEST-PF-18", "TEST-PO-19", "15 Feb 2030",
                       "5 Feb 2030", "06:30", "8 Feb 2030", "06:29", "AEST",
                       "2 Feb 2030", "10 Feb 2030", invoice()["coverage"], invoice()["reconciliation"]):
@@ -68,9 +70,20 @@ class InvoiceComparison(unittest.TestCase):
                        invoice(schedule="Other shutdown"), invoice(subtotal_cents=125056.5)):
             with self.subTest(record=record):
                 self.assertEqual(shutdown_invoice.card(record, snapshot()), "")
-        for data in (None, {}, snapshot(total=None), snapshot(schedule="Other shutdown")):
+        for data in (None, {}, snapshot(schedule="Other shutdown")):
             with self.subTest(data=data):
                 self.assertEqual(shutdown_invoice.card(invoice(), data), "")
+
+    def test_matching_invoice_survives_an_unavailable_budget(self):
+        for costs in (None, {}, {"total": None}, {"total": "unknown"}):
+            with self.subTest(costs=costs):
+                data = {**snapshot(), "costs": costs}
+                card = shutdown_invoice.card(invoice(), data)
+                for value in ("TEST-INV-17", "$1,250.56", "$1,375.62", "$125.06"):
+                    self.assertIn(value, card)
+                self.assertNotIn("$0.00", card)
+                self.assertNotIn("over plan", card)
+                self.assertNotIn("under plan", card)
 
 
 class InvoiceDelivery(PortalHTTPCase):
@@ -101,6 +114,7 @@ class InvoiceDelivery(PortalHTTPCase):
                 self.assertEqual(page.count(b'id="shutdown-invoice"'), 1)
                 self.assertIn(payload, page)
                 self.assertEqual((self.root / "report.html").read_bytes(), original)
+                self.assertEqual(report_delivery.invoice_report_html(page, json.dumps(invoice())), page)
                 code, _, public = self.request("GET", "/")
                 self.assertEqual(code, 303)
                 self.assertNotIn(b"TEST-INV-17", public)

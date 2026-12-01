@@ -51,6 +51,7 @@ if kit_code not in sys.path:
     sys.path.append(kit_code)
 
 import inspection_store
+import invoice_report_pdf
 import inspection_photos
 import stocktake_store
 import sds_library
@@ -64,7 +65,7 @@ import qr_work_notes
 import worker_register
 from portal_design import DESIGN_META
 from publication_lock import published_files
-from report_delivery import ReportCache, accepts_gzip, publication_revision
+from report_delivery import ReportCache, accepts_gzip, dashboard_revision, publication_revision
 from mobile_brand import MOBILE_HEAD, MOBILE_FILES, public_asset
 from upload_policy import uploaders, check_workbook, is_mmg, is_mmg_pack
 from rebuild import Stop, import_history, archive_stocktake, mmg_daily_kind, MMG_DAILY_KINDS, KINDS
@@ -751,6 +752,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, _shell(EMPTY), FILES["report.html"])
             return self._send(404, b"Picture not found", "text/plain")
         if path == "/":
+            invoice = os.environ.get("MMG_SHUTDOWN_INVOICE")
+            if invoice and is_mmg(JOB_DIR):
+                invoice_report_pdf.warm(DATA_DIR, invoice)
             headers = [("Vary", "Accept-Encoding")]
             coding, body = report.wire_body(self.headers.get("Accept-Encoding", ""))
             if coding:
@@ -854,7 +858,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/report-revision" and is_mmg(JOB_DIR):
             if not self._role(read_cookie=True):
                 return
-            payload = {"revision": publication_revision(DATA_DIR)}
+            payload = {"revision": dashboard_revision(publication_revision(DATA_DIR), os.environ.get("MMG_SHUTDOWN_INVOICE"))}
             return self._send(200, json.dumps(payload).encode(), "application/json")
         if path == "/" or path.startswith("/report-media/"):
             return self._report_page(path)
@@ -866,6 +870,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, b"Not found", "text/plain")
         if not self._role(page=True):
             return
+        if name == "report.pdf" and is_mmg(JOB_DIR) and (invoice := os.environ.get("MMG_SHUTDOWN_INVOICE")):
+            try:
+                body = invoice_report_pdf.download(DATA_DIR, invoice)
+            except FileNotFoundError:
+                return self._send(404, b"That file is not loaded yet.", "text/plain")
+            except (invoice_report_pdf.PrintUnavailable, OSError):
+                return self._send(503, b"The invoiced report PDF could not be generated. Please try again.", "text/plain",
+                                  headers=[("Retry-After", "10")])
+            return self._send(200, body, mime)
         try:
             with open(os.path.join(DATA_DIR, name), "rb") as f:
                 body = f.read()
@@ -1642,6 +1655,8 @@ def main():
     mmg = is_mmg(JOB_DIR)
     if mmg:
         threading.Thread(target=_stocktake_closeout_summary, daemon=True).start()
+        if invoice := os.environ.get("MMG_SHUTDOWN_INVOICE"):
+            invoice_report_pdf.warm(DATA_DIR, invoice)
     if os.environ.get("MMG_NOVEMBER_REGISTER_DATA") and mmg:
         # Keep deployment diagnostics at inventory-count level.
         try:

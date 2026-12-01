@@ -17,12 +17,17 @@ def _norm(name):
 
 def published_mmg_snapshot(web):
     """Read the MMG catalogue after embedded pictures have become protected media URLs."""
+    return mmg_snapshot(web.html)
+
+
+def mmg_snapshot(html):
+    """Read the job data from either the standalone dashboard or its web edition."""
     marker = b'const D='
-    start = web.html.find(marker)
+    start = html.find(marker)
     if start < 0:
         return None
     try:
-        data, _ = json.JSONDecoder().raw_decode(web.html[start + len(marker):].decode('utf-8'))
+        data, _ = json.JSONDecoder().raw_decode(html[start + len(marker):].decode('utf-8'))
         if _norm(data['job']['title']) != 'mmg dugald river':
             return None
         return data

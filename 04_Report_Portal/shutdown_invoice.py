@@ -54,21 +54,30 @@ def _plan_span(days):
     return f" Plan dates run from {_date_label(min(dates))} to {_date_label(max(dates))}."
 
 
+def _plan_comparison(costs, subtotal):
+    """A dated cost plan is optional evidence alongside an issued invoice."""
+    total = costs.get("total")
+    if type(total) not in (float, int):
+        return ""
+    cents = Decimal(str(total)) * 100
+    if not cents.is_finite() or cents < 0 or cents != cents.to_integral_value():
+        return ""
+    variance = subtotal - int(cents)
+    comparison = "On plan"
+    if variance:
+        direction = "over" if variance > 0 else "under"
+        comparison = f"{_money(abs(variance))} {direction} plan"
+    return (f'<div><dt>Whole-shutdown plan (ex GST)</dt><dd data-whole-plan>{_money(int(cents))}</dd></div>'
+            f'<div><dt>Difference (ex GST)</dt><dd>{comparison}</dd></div>')
+
+
 def card(raw, snapshot) -> str:
-    """Return a static card only when the invoice reconciles and matches the report."""
+    """Show the issued charge for its shutdown, with a comparison if a plan exists."""
     try:
         invoice = json.loads(raw) if isinstance(raw, (bytes, str)) else raw
         schedule = invoice["schedule"]
         if not isinstance(schedule, str) or not schedule.strip() or schedule != snapshot["job"]["schedule"]:
             return ""
-        costs = snapshot["costs"]
-        total = costs["total"]
-        if type(total) not in (float, int):
-            return ""
-        plan = Decimal(str(total)) * 100
-        if not plan.is_finite() or plan < 0 or plan != plan.to_integral_value():
-            return ""
-        plan_cents = int(plan)
         subtotal, gst, gross = (invoice[k] for k in ("subtotal_cents", "gst_cents", "total_cents"))
         if any(type(v) is not int or v < 0 for v in (subtotal, gst, gross)) or subtotal + gst != gross:
             return ""
@@ -86,21 +95,18 @@ def card(raw, snapshot) -> str:
     except (KeyError, TypeError, ValueError, RecursionError):
         return ""
 
-    variance = subtotal - plan_cents
-    comparison = "On plan"
-    if variance:
-        direction = "over" if variance > 0 else "under"
-        comparison = f"{_money(abs(variance))} {direction} plan"
-    return _STYLE + f"""<article class="card" id="shutdown-invoice" aria-labelledby="shutdown-invoice-title">
+    costs = snapshot.get("costs")
+    comparison = _plan_comparison(costs, subtotal) if isinstance(costs, dict) else ""
+    span = _plan_span(costs.get("days")) if comparison else ""
+    return _STYLE + f"""<article class="card" id="shutdown-invoice" data-invoice-number="{info['number']}" aria-labelledby="shutdown-invoice-title">
 <h3 id="shutdown-invoice-title">Tax invoice {info['number']}</h3>
 <p class="invoice-refs">Issued {_date_label(issued)} · SiteIQ proforma {info['proforma']} · Purchase order {info['po']}</p>
 <dl class="invoice-comparison" aria-label="Invoice and whole-shutdown plan in Australian dollars excluding GST">
-<div><dt>Invoice subtotal (ex GST)</dt><dd>{_money(subtotal)}</dd></div>
-<div><dt>Whole-shutdown plan (ex GST)</dt><dd>{_money(plan_cents)}</dd></div>
-<div><dt>Difference (ex GST)</dt><dd>{comparison}</dd></div></dl>
-<p>Billing period from {_date_label(start)}, {start:%H:%M} to {_date_label(end)}, {end:%H:%M} AEST.{_plan_span(costs.get('days'))}</p>
+<div><dt>Shutdown charge (ex GST)</dt><dd data-charge-subtotal>{_money(subtotal)}</dd></div>
+{comparison}</dl>
+<p>Billing period from {_date_label(start)}, {start:%H:%M} to {_date_label(end)}, {end:%H:%M} AEST.{span}</p>
 <p>{info['coverage']}</p><p>{info['reconciliation']}</p>
 <dl class="invoice-tax" aria-label="Invoice tax and total in Australian dollars">
-<div><dt>GST</dt><dd>{_money(gst)}</dd></div>
-<div><dt>Invoice total (incl GST)</dt><dd>{_money(gross)}</dd></div></dl>
+<div><dt>GST</dt><dd data-charge-gst>{_money(gst)}</dd></div>
+<div><dt>Invoice total (incl GST)</dt><dd data-charge-total>{_money(gross)}</dd></div></dl>
 </article>"""
