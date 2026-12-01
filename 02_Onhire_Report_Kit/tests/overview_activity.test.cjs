@@ -2,6 +2,16 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { summarize } = require('../mmg_overview_activity.js');
 
+test('shows the shutdown headcount independently of the named workers visible to this role', () => {
+  const data = { overview_activity: { distinct_store_users: 12, worker_scope: 'current_holders',
+    workers: [{ name: 'A. Example', company: 'Example', active_days: 2 }] } };
+  assert.equal(summarize(data).distinctStoreUsers, 12);
+  assert.equal(summarize(data, { distinct_store_users: 0, workers: [] }).distinctStoreUsers, 0);
+  for (const value of [undefined, null, -1]) {
+    assert.equal(summarize(data, { distinct_store_users: value, workers: data.overview_activity.workers }).distinctStoreUsers, null);
+  }
+});
+
 test('counts rental issues in the recorded window and consumable quantities in compatible units', () => {
   const data = {
     tools: { DRILL: { name: 'Drill' } },

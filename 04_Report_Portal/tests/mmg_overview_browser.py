@@ -204,6 +204,20 @@ def check_replay(page):
     page.wait_for_function("expected => " + length + " >= expected - 0.25", arg=complete, timeout=6000)
 
 
+def check_participation(page, role):
+    headline = page.locator(".mgo-participation")
+    expect(headline).to_be_visible()
+    expect(headline).to_contain_text("People who used the store", ignore_case=True)
+    expect(headline.locator("[data-store-user-count]")).to_have_text("3")
+    workers = page.locator("#mmg-store-users")
+    if role == "testmanager":
+        expect(workers.locator(".mgo-row")).to_have_count(3)
+        expect(workers.locator(".mgo-row").first).to_contain_text("Former Visitor")
+    else:
+        expect(workers.locator(".mgo-row")).to_have_count(2)
+        expect(workers).not_to_contain_text("Former Visitor")
+
+
 def check(page, host, role):
     page.context.add_cookies([{"name": "s", "value": server._session(role), "url": host}])
     page.goto(host + "/#overview")
@@ -225,13 +239,12 @@ def check(page, host, role):
     expect(closeout).to_contain_text("17 of 17 lines sighted")
     check_rankings(page)
     check_trend(page)
+    check_participation(page, role)
     workers = page.locator("#mmg-store-users")
     if role == "testmanager":
-        expect(workers.locator(".mgo-row").first).to_contain_text("Former Visitor")
         expect(workers.locator(".mgo-value").first).to_contain_text("4")
     else:
         expect(workers).to_contain_text("Other Worker")
-        expect(workers).not_to_contain_text("Former Visitor")
     theme = page.locator("html").get_attribute("data-theme")
     page.locator("#theme").click()
     expect(page.locator("html")).to_have_attribute("data-theme", "light" if theme == "dark" else "dark")
@@ -246,7 +259,8 @@ def run(browser, site):
     publish(site.root)
     publish_activity(site.root)
     host = "http://%s:%s" % site.httpd.server_address
-    for role, width in (("client", 390), ("testmanager", 1440)):
+    roles = (("client", 390), ("store", 1440), ("testmanager", 1440))
+    for role, width in roles:
         page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
         try:
             errors = []
@@ -264,16 +278,31 @@ def run(browser, site):
     old = re.sub(rb'<script data-mmg-overview-[^>]+>.*?</script>', b'', old, flags=re.S)
     old, mounts = re.subn(rb'<script>if\(typeof D!=="undefined" && D.job\?\.title==="MMG Dugald River" '
                           rb'.*?renderMmgOverviewActivity\(D, D.overview_activity\);</script>', b'', old, count=1, flags=re.S)
-    assert (styles, mounts) == (1, 1)
+    # Older snapshots already had role-scoped worker lists without a distinct
+    # site-wide count. Each role must pick up the aggregate from current facts.
+    old, removed = re.subn(rb'"distinct_store_users": 3, |, "distinct_store_users": 3(?=\})', b'', old)
+    assert (styles, mounts, removed) == (1, 1, 1)
     saved.write_bytes(old)
-    retained = browser.new_page(reduced_motion="reduce")
-    try:
-        retained.context.add_cookies([{"name": "s", "value": server._session("client"), "url": host}])
-        retained.goto(host + "/#overview")
-        check_trend(retained)
-        check_replay(retained)
-    finally:
-        retained.close()
+    for role, width in roles:
+        retained = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+        try:
+            retained.context.add_cookies([{"name": "s", "value": server._session(role), "url": host}])
+            if role == "client":
+                pending = []
+                retained.route("**/staff/onhire/worker-numbers", lambda route: pending.append(route))
+                with retained.expect_request("**/staff/onhire/worker-numbers"):
+                    retained.goto(host + "/#overview")
+                count = retained.locator(".mgo-participation [data-store-user-count]")
+                expect(count).to_have_text("Unavailable")
+                pending[0].continue_()
+            else:
+                retained.goto(host + "/#overview")
+            check_participation(retained, role)
+            if role == "client":
+                check_trend(retained)
+                check_replay(retained)
+        finally:
+            retained.close()
 
     check_ranking_sizes(browser, site)
     publish_activity(site.root, empty=True)

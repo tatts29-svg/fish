@@ -124,7 +124,8 @@
       numbers = new Map(data.workers.map(row => [key(row.company, row.worker), row.number]));
       for (const root of roots) paint(root);
       if (data.overview_activity && typeof renderMmgOverviewActivity === 'function' && typeof D !== 'undefined'
-          && (!D.overview_activity || data.overview_activity.worker_scope === 'all_workers')) {
+          && (!D.overview_activity || data.overview_activity.worker_scope === 'all_workers'
+            || data.overview_activity.distinct_store_users !== D.overview_activity.distinct_store_users)) {
         renderMmgOverviewActivity(D, data.overview_activity);
         enhancedOverview = data.overview_activity.worker_scope === 'all_workers';
       }

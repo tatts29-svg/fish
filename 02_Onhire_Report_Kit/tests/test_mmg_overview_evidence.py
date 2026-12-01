@@ -57,3 +57,78 @@ class OverviewEvidence(unittest.TestCase):
         self.assertEqual(result["tools_through"], "2026-07-03T12:00:00")
         del self.moves[0]
         self.assertNotIn("tools", build(self.facts, str.title))
+
+class StoreVisitors(unittest.TestCase):
+    def setUp(self):
+        self.facts = dict(schedule="Example", shift_opening_date="2026-07-01", shift_closing_date="2026-07-03",
+                          period_start="2026-06-28T00:00:00", period_end="2026-07-10T23:59:59",
+                          transactions_asat="2026-07-09T12:00", asat="2026-07-09T12:00",
+                          sales_asat="2026-07-09T12:00", movements=[], hires=[], draws=[], workers=[])
+
+    def visit(self, person, company, day, *, native="", clock="10:00"):
+        return dict(hirer=person, employer=company, company=company, hirer_id=native, date=day,
+                    time=clock, quantity=1, returned=0, return_date="", return_time="")
+
+    def count(self, manager=False):
+        return build(self.facts, str.title, all_workers=manager)["distinct_store_users"]
+
+    def test_one_worker_across_repeats_companies_sources_and_both_roles(self):
+        move = movement("loan", "Pump", "Ada Reed", "First Co", "2026-07-01T09:00", "2026-07-01T10:00")
+        move["hirer_id"] = "native-one"
+        self.facts["movements"] = [move]
+        self.facts["draws"] = [self.visit("Ada - Reed", "Next Co", "2026-07-02", native="native-one"),
+                               self.visit("Ada Reed", "First Co", "2026-07-01"),
+                               self.visit("Lea Todd", "Third Co", "2026-07-03", clock="")]
+        self.facts["workers"] = [self.visit("Roster Only", "Next Co", "2026-07-02")]
+        self.assertEqual(self.count(), 2)
+        self.assertEqual(self.count(True), 2)
+        self.assertEqual(build(self.facts, str.title)["workers"], [])
+
+    def test_ambiguous_or_placeholder_names_do_not_add_people(self):
+        self.facts["draws"] = [
+            self.visit("Lee Field", "Alpha", "2026-07-02"),
+            self.visit("Lee Field", "Bravo", "2026-07-02"),
+            self.visit("Mona West", "Alpha", "2026-07-02", native="reused"),
+            self.visit("Nell East", "Bravo", "2026-07-02", native="reused"),
+            self.visit("Jay Fox", "First Co", "2026-07-02", native="duplicate-one"),
+            self.visit("Jay Fox", "First Co", "2026-07-02", native="duplicate-two"),
+            self.visit("Store Account", "Neutral Co", "2026-07-02"),
+            self.visit("Anonymous", "Neutral Co", "2026-07-02"),
+            self.visit("Anonymised Worker 201", "Neutral Co", "2026-07-02"),
+            self.visit("Neutral Co", "Neutral Co", "2026-07-02"),
+            self.visit("Neutral Co Free Issue", "Neutral Co", "2026-07-02"),
+        ]
+        self.assertIsNone(self.count())
+        self.facts["draws"].append(self.visit("Kim Banks", "Neutral Co", "2026-07-02"))
+        self.assertEqual(self.count(), 1)
+
+    def test_date_only_is_valid_on_elapsed_in_scope_days(self):
+        self.facts["sales_asat"] = "2026-07-03T12:00"
+        self.facts["draws"] = [self.visit("Able Reed", "First", "2026-07-02", clock=""),
+                               self.visit("Bea Hill", "First", "2026-07-03", clock=""),
+                               self.visit("Cat Hoy", "First", "2026-07-03", clock="13:00"),
+                               self.visit("Dan Ivy", "First", "2026-06-30"),
+                               self.visit("Eve Doe", "First", "2026-07-04")]
+        # A different source was pulled later than both the operation and the sales export.
+        self.facts["movements"] = [movement("early", "Fan", "Zee May", "First",
+                                             "2026-06-30T10:00", "2026-07-01T03:00"),
+                                   movement("late", "Fan", "Ivo Hay", "First",
+                                            "2026-07-04T10:00", "2026-07-04T13:00")]
+        self.assertEqual(self.count(), 2)
+
+    def test_no_activity_requires_store_wide_measurement_to_publish_zero(self):
+        self.assertIsNone(self.count())
+        span = [["2026-07-01T00:00:00", "2026-07-04T00:00:00"]]
+        ledger = dict(version=1, schedule=self.facts["schedule"], as_at="2026-07-09T12:00:00",
+                      windows=span, consumable_windows=span, rentals={}, consumable_lines={},
+                      excluded=0, consumable_excluded=0, consumable_partial_source=False)
+        self.facts["shift_movement_archive"] = ledger
+        self.assertEqual(self.count(), 0)
+        self.assertEqual(self.count(True), 0)
+        ledger["consumable_windows"] = []
+        self.assertIsNone(self.count())
+
+    def test_native_namesakes_remain_separate_when_distinctly_identified(self):
+        self.facts["draws"] = [self.visit("Lee Field", "Alpha", "2026-07-02", native="id-a"),
+                               self.visit("Lee Field", "Bravo", "2026-07-02", native="id-b")]
+        self.assertEqual(self.count(), 2)

@@ -87,7 +87,7 @@ def event_key(transaction, item):
     return hashlib.sha256(json.dumps([transaction, item], separators=(',', ':')).encode()).hexdigest()
 
 
-def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_date, parse_time, tool_names, cons_name, prior_path, approved_name, owner_name, *, return_instruction=None, movement_archive=None, stock_issue_archive=None, shift_roster=None, shift_opening_date=None, mmg_barcodes=None, barcode_observations=None):
+def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_date, parse_time, tool_names, cons_name, prior_path, approved_name, owner_name, *, return_instruction=None, movement_archive=None, stock_issue_archive=None, shift_roster=None, shift_opening_date=None, shift_closing_date=None, mmg_barcodes=None, barcode_observations=None):
     schedule = ref.get('schedule')
     if not schedule or sales_ref.get('schedule') != schedule or transactions and tx_ref.get('schedule') != schedule:
         raise ValueError('QR report exports must all identify the same project schedule.')
@@ -189,6 +189,8 @@ def write(path, kit, rental, sales, transactions, ref, sales_ref, tx_ref, parse_
     facts['workers'] = [dict(hirer=n, employer=c, hirer_id=i) for n, c, i in sorted(workers)]
     if shift_opening_date:
         facts['shift_opening_date'] = shift_opening_date
+    if shift_closing_date:
+        facts['shift_closing_date'] = shift_closing_date
     if facts['hires']:
         from worker_shifts import annotate
         annotate(facts, kit.person_name, shift_roster)

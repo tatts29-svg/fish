@@ -236,7 +236,16 @@
     const header = element('header', 'mgo-header');
     const title = element('h2', '', 'How the store went');
     title.id = 'mgo-activity-heading';
-    header.append(title);
+    const participation = element('dl', 'mgo-participation');
+    const hasCount = activity.distinctStoreUsers !== null;
+    const count = element('dd', '', hasCount ? number.format(activity.distinctStoreUsers) : 'Unavailable');
+    count.dataset.storeUserCount = '';
+    if (!hasCount) count.className = 'mgo-unknown';
+    participation.title = 'Each identifiable person with a recorded issue or return is counted once this shutdown.';
+    const label = element('dt', '', 'People who used the store');
+    label.append(element('small', '', 'Counted once this shutdown'));
+    participation.append(label, count);
+    header.append(title, participation);
     const grid = element('div', 'mgo-grid');
     const used = card('mmg-most-used', 'Most-used items', 'issued');
     const consumablePhotos = new Map((data.clines || []).map(line => [line.name, line.cp]));
@@ -314,6 +323,7 @@
       trend.id = 'mmg-overview-store-trend';
       root.replaceChildren(header, ...(close ? [close] : []), trend, grid);
     } else {
+      root.querySelector('.mgo-header').replaceWith(header);
       if (reportChanged) {
         root.querySelector('#mmg-shutdown-closeout-summary')?.remove();
         const close = closeoutSummary(data.closeout);

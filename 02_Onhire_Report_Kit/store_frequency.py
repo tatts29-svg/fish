@@ -75,8 +75,13 @@ def _named_profile(row, profiles):
     return ('profile', next(iter(ids))) if ids else ('name', *pair)
 
 
-def observations(data, records, profile, *, dated_sources=False):
+def observations(data, records, profile, *, dated_sources=False, elapsed_dates=False):
     """Select scoped movements, rental issues and consumable issues/credits through their source pulls."""
+    def by_pull(stamp, pull):
+        if elapsed_dates and stamp and len(stamp) == 10:
+            return bool(pull and stamp < pull[:10])
+        return _by_pull(stamp, pull)
+
     def loan(row):
         return row['item'], profile(row) or _normal_holder(row)
 
@@ -93,14 +98,14 @@ def observations(data, records, profile, *, dated_sources=False):
             if not in_scope and dated_sources and stamp and stamp == end:
                 in_scope = any(_in_window(start, p['start'], p['end']) for p in periods)
             if (stamp and (not dated_sources or data.get('transactions_asat')) and
-                    _by_pull(stamp, data.get('transactions_asat')) and in_scope):
+                    by_pull(stamp, data.get('transactions_asat')) and in_scope):
                 events.append((profile(row), stamp))
                 if stamp == start and not end:
                     open_issues[loan(row)].append(len(events) - 1)
 
     for row in records['hires']:
         stamp = _instant(row.get('date'), row.get('time'))
-        if (dated_sources and not data.get('asat')) or not _by_pull(stamp, data.get('asat')):
+        if (dated_sources and not data.get('asat')) or not by_pull(stamp, data.get('asat')):
             continue
         # The inventory snapshot independently proves this issue. Keep it
         # once, including when its transaction lies after a 05:00 export cut.
@@ -122,7 +127,7 @@ def observations(data, records, profile, *, dated_sources=False):
             pull = data.get('sales_asat')
             if dated_sources and not pull and quantity == 'quantity':
                 pull = data.get('consumable_issues_asat')
-            if row.get(quantity, 0) > 0 and (not dated_sources or pull) and _by_pull(stamp, pull):
+            if row.get(quantity, 0) > 0 and (not dated_sources or pull) and by_pull(stamp, pull):
                 events.append((profile(row), stamp))
     return events
 
