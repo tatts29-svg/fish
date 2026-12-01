@@ -37,12 +37,20 @@ class InvoiceComparison(unittest.TestCase):
     def test_compares_ex_gst_against_the_whole_plan_and_shows_both_periods(self):
         data = snapshot()
         card = shutdown_invoice.card(json.dumps(invoice()), data)
+        tax = re.search(r"<details\b([^>]*)>(.*?)</details>", card, re.S)
+        self.assertIsNotNone(tax)
+        self.assertNotRegex(tax[1], r"\bopen\b")
+        self.assertIn("<summary", tax[2])
+        headline = card[:tax.start()] + card[tax.end():]
         for label, amount in (("Shutdown charge (ex GST)", "$1,250.56"),
                               ("Whole-shutdown plan (ex GST)", "$1,250.14"),
-                              ("Difference (ex GST)", "$0.42 over plan"),
-                              ("GST", "$125.06"), ("Invoice total (incl GST)", "$1,375.62")):
+                              ("Difference (ex GST)", "$0.42 over plan")):
             with self.subTest(label=label):
-                self.assertRegex(card, rf"<dt>{re.escape(label)}</dt><dd\b[^>]*>{re.escape(amount)}</dd>")
+                self.assertRegex(headline, rf"<dt>{re.escape(label)}</dt><dd\b[^>]*>{re.escape(amount)}</dd>")
+        for label, amount in (("GST", "$125.06"), ("Invoice total (incl GST)", "$1,375.62")):
+            with self.subTest(label=label):
+                self.assertRegex(tax[2], rf"<dt>{re.escape(label)}</dt><dd\b[^>]*>{re.escape(amount)}</dd>")
+                self.assertNotIn(amount, headline)
         for value in ("TEST-INV-17", "TEST-PF-18", "TEST-PO-19", "15 Feb 2030",
                       "5 Feb 2030", "06:30", "8 Feb 2030", "06:29", "AEST",
                       "2 Feb 2030", "10 Feb 2030", invoice()["coverage"], invoice()["reconciliation"]):
@@ -119,6 +127,22 @@ class InvoiceDelivery(PortalHTTPCase):
                 self.assertEqual(code, 303)
                 self.assertNotIn(b"TEST-INV-17", public)
                 self.assertNotIn(b"TEST-INV-17", self.request("GET", "/login")[2])
+
+    def test_saved_web_edition_upgrades_its_existing_card_and_script(self):
+        raw = json.dumps(invoice())
+        for costs in (snapshot()["costs"], None):
+            with self.subTest(has_plan=bool(costs)):
+                source, payload = self.publish({**snapshot(), "costs": costs}, rebuilt=True)
+                fresh = report_delivery.invoice_report_html(source, raw)
+                old, disclosures = re.subn(rb'<details\b[^>]*><summary>Tax invoice details</summary>(.*?)</details>',
+                                            rb'\1', fresh, count=1, flags=re.S)
+                old, scripts = re.subn(rb'<script data-shutdown-charge>.*?</script>',
+                                       b'<script data-shutdown-charge>displayGrossTotal()</script>', old, flags=re.S)
+                self.assertEqual((disclosures, scripts), (1, 1))
+                updated = report_delivery.invoice_report_html(old, raw)
+                self.assertIn(payload, updated)
+                self.assertEqual(updated, fresh)
+                self.assertEqual(report_delivery.invoice_report_html(updated, raw), fresh)
 
     def test_cached_report_tracks_invoice_configuration_and_site(self):
         self.publish(snapshot())

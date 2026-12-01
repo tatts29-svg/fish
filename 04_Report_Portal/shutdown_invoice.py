@@ -13,11 +13,13 @@ _STYLE = """<style>
 #shutdown-invoice dt,#shutdown-invoice .invoice-refs{color:var(--mu);font-size:.9em}
 #shutdown-invoice dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
 #shutdown-invoice p+p{margin-top:.45rem}
+#shutdown-invoice .invoice-tax-details{margin-top:.8rem}
+#shutdown-invoice .invoice-tax-details summary{cursor:pointer;color:var(--mu)}
 @media screen and (max-width:650px){#shutdown-invoice .invoice-comparison{grid-template-columns:1fr;gap:.35rem}
  #shutdown-invoice .invoice-comparison>div{display:flex;justify-content:space-between;align-items:baseline;gap:.7rem}
  #shutdown-invoice .invoice-comparison>div+div{border-top:1px solid var(--line);padding-top:.35rem}
  #shutdown-invoice .invoice-comparison dd{text-align:right}}
-@media print{#shutdown-invoice{break-inside:avoid}}
+@media print{#shutdown-invoice{break-inside:avoid}#shutdown-invoice .invoice-tax-details{display:none!important}}
 </style>"""
 
 
@@ -106,7 +108,8 @@ def card(raw, snapshot) -> str:
 {comparison}</dl>
 <p>Billing period from {_date_label(start)}, {start:%H:%M} to {_date_label(end)}, {end:%H:%M} AEST.{span}</p>
 <p>{info['coverage']}</p><p>{info['reconciliation']}</p>
+<details class="invoice-tax-details noprint"><summary>Tax invoice details</summary>
 <dl class="invoice-tax" aria-label="Invoice tax and total in Australian dollars">
 <div><dt>GST</dt><dd data-charge-gst>{_money(gst)}</dd></div>
-<div><dt>Invoice total (incl GST)</dt><dd data-charge-total>{_money(gross)}</dd></div></dl>
+<div><dt>Invoice total (incl GST)</dt><dd data-charge-total>{_money(gross)}</dd></div></dl></details>
 </article>"""

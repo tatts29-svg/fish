@@ -5,12 +5,11 @@ function applyShutdownCharge() {
   if (!costs) return;
 
   const subtotal = invoice.querySelector('[data-charge-subtotal]')?.textContent.trim();
-  const total = invoice.querySelector('[data-charge-total]')?.textContent.trim();
   const number = invoice.dataset.invoiceNumber || invoice.querySelector('[data-invoice-number]')?.textContent.trim();
-  if (!subtotal || !total || !number) return;
+  if (!subtotal || !number) return;
 
   const label = 'Invoiced shutdown charge (ex GST)';
-  const lead = `Tax invoice ${number} records a shutdown charge of ${subtotal} ex GST (${total} incl GST).`;
+  const lead = `Tax invoice ${number} records a shutdown charge of ${subtotal} ex GST.`;
   const write = (node, value) => { if (node) node.textContent = value; };
   const textElement = (tag, text, className) => {
     const element = document.createElement(tag);
@@ -35,7 +34,7 @@ function applyShutdownCharge() {
   if (tile) {
     write(tile.querySelector('.l'), label);
     write(tile.querySelector('.n'), subtotal);
-    write(tile.querySelector('.s'), `${total} incl GST · Invoice ${number}`);
+    write(tile.querySelector('.s'), `Tax invoice ${number}`);
   }
   const table = costs.querySelector('#cs-table');
   write(costs.querySelector('.vh h2'), table ? 'Shutdown charge and labour' : 'Invoiced shutdown charge');
@@ -74,7 +73,7 @@ function applyShutdownCharge() {
     write(costs.querySelector('#cs-lead'), lead);
     const cardFor = id => costs.querySelector(id)?.closest('.card');
     write(cardFor('#cs-starts')?.querySelector('h3'), 'Dates in the cost plan');
-    write(costs.querySelector('#cs-ring .ringt .a'), 'Planned to pull date');
+    write(costs.querySelector('#cs-ring .ringt .a'), 'Planned to pull date (ex GST)');
     const categories = cardFor('#cs-cyls');
     write(categories?.querySelector('h3'), 'Planned cost by category');
     write(categories?.querySelector('.sub'), 'Each gauge shows the planned cost through the SiteIQ pull date as a share of the full plan for that category. Amounts exclude GST.');
@@ -98,7 +97,9 @@ function applyShutdownCharge() {
       if (legend.textContent === 'Faded = still to come') write(legend, 'Faded = planned after the pull date');
     }
     for (const person of costs.querySelectorAll('#cs-people .big small')) {
-      write(person, person.textContent.replace(/^to date, of /, 'planned through the pull date, of '));
+      if (!person.textContent.endsWith(' ex GST')) {
+        write(person, person.textContent.replace(/^to date, of /, 'planned through the pull date, of ') + ' ex GST');
+      }
     }
     write(cardFor('#cs-roster')?.querySelector('h3'), 'Roster and planned labour costs (ex GST)');
     for (const heading of costs.querySelectorAll('#cs-roster th')) {
@@ -118,7 +119,9 @@ function applyShutdownCharge() {
     }
     const check = costs.querySelector('#cs-check');
     write(check?.querySelector('h3'), 'Compare a line with the cost plan');
-    write(check?.querySelector('.sub'), 'Compare a single invoice line with the planned cost for its date and category, using the same GST basis. The comparison is private to this screen.');
+    write(check?.querySelector('.sub'), 'Enter the invoice line amount ex GST to compare it with the planned cost for that date and category.');
+    const amountLabel = check?.querySelector('#cs-check-amount')?.closest('label');
+    if (amountLabel?.firstChild?.nodeType === Node.TEXT_NODE) amountLabel.firstChild.nodeValue = 'Invoice subtotal (AUD, ex GST)';
     write(costs.querySelector('[aria-controls="cs-check-date"]'), 'Compare a planned cost');
   }
 

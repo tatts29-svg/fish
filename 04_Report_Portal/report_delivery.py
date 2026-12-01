@@ -329,7 +329,7 @@ def dashboard_revision(publication, invoice):
     if not publication or not invoice:
         return publication
     digest = hashlib.sha256(invoice.encode()).hexdigest()[:16]
-    return f"{publication}.invoiced-{digest}"
+    return f"{publication}.invoiced-ex-gst-{digest}"
 
 
 class WebReport:
@@ -437,15 +437,26 @@ def invoice_report_html(source, raw_invoice):
     header = b'<p id="cs-lead"></p></div>'
     location = source.find(header, section, section_end)
     body_end = source.rfind(b'</body>')
-    if section_end < 0 or location < 0 or body_end < section_end or b'id="shutdown-invoice"' in source[section:section_end]:
+    if section_end < 0 or location < 0 or body_end < section_end:
         return source
     card = shutdown_invoice.card(raw_invoice, qr_product_art.mmg_snapshot(source))
     if not card:
         return source
 
     kit = Path(os.environ.get('KIT_CODE') or Path(__file__).resolve().parents[1] / '02_Onhire_Report_Kit')
-    script = b'<script data-shutdown-charge>' + (kit / 'shutdown_charge.js').read_bytes() + b'</script>'
+    script_tag = b'<script data-shutdown-charge>'
+    script = script_tag + (kit / 'shutdown_charge.js').read_bytes() + b'</script>'
     end = location + len(header)
+    markup = card.encode()
+    if b'id="shutdown-invoice"' in source[end:section_end]:
+        # A saved web edition may already contain the previous invoice presentation.
+        article_end = source.find(b'</article>', end, section_end)
+        script_start = source.rfind(script_tag, section_end, body_end)
+        script_end = source.find(b'</script>', script_start, body_end) if script_start >= 0 else -1
+        if not source.startswith(b'<style>\n#shutdown-invoice{', end) or article_end < 0 or script_end < 0:
+            return source
+        return b''.join((source[:end], markup, source[article_end + len(b'</article>'):script_start],
+                         script, source[script_end + len(b'</script>'):]))
     remainder = source[end:body_end]
     if '<dd data-whole-plan>' not in card:
         # Older templates discard the Costs tab if a roster is absent. Keep the
@@ -455,7 +466,6 @@ def invoice_report_html(source, raw_invoice):
         next_section = remainder.find(b'/* ---------- detail drawer:', runtime) if runtime >= 0 else -1
         if next_section >= 0:
             remainder = remainder[:runtime] + b'function initCosts(){}\n' + remainder[next_section:]
-    markup = card.encode()
     # Allow comparison of the rendered private record with the verified source.
     print("Shutdown invoice comparison published. Digest " + hashlib.sha256(markup).hexdigest(), flush=True)
     return b''.join((source[:end], markup, remainder, script, source[body_end:]))

@@ -1,12 +1,45 @@
 """Verify protected whole-report print copies using synthetic billing records."""
+from functools import partialmethod
+import hashlib
+from io import BytesIO
 import json
 import os
+import shutil
 from threading import Event
 from unittest.mock import patch
 
 from test_shutdown_invoice import invoice, snapshot
 from test_swms import PortalHTTPCase, documents
 import rebuild
+
+
+def check_ex_gst_pdf(site, browser, *, has_budget=True):
+    """Exercise the authenticated download with the browser suite's synthetic invoice."""
+    from pypdf import PdfReader
+
+    original = site.root / "report.pdf"
+    if not original.is_file():
+        original.write_bytes(documents("Published plan")["swms.pdf"])
+    # Keep the download on its normal print path with the Chromium installed for this suite.
+    browser_type = type(browser.browser_type)
+    executable = shutil.which("chromium") or browser.browser_type.executable_path
+    launch = partialmethod(browser_type.launch, executable_path=executable)
+    with patch.object(browser_type, "launch", launch):
+        code, headers, body = site.request("GET", "/report.pdf", "client")
+    assert (code, headers["Content-Type"]) == (200, "application/pdf")
+    pdf = PdfReader(BytesIO(body))
+    pages = ["".join(page.extract_text().casefold().split()) for page in pdf.pages]
+    assert "invoicedshutdowncharge(exgst)" in pages[0] and "$1,250.56" in pages[0]
+    financial = next(page for page in pages[1:] if "siteiqproformatest-pf-18" in page)
+    assert "test-inv-17" in financial and "$1,250.56" in financial
+    if has_budget:
+        assert "$1,250.14" in financial and "$0.42over" in financial
+        assert any("dailycostplan" in page and "$1,250.14" in page for page in pages)
+    else:
+        assert all("$1,250.14" not in page and "$0.42" not in page for page in pages)
+    for number, page in enumerate(pages, 1):
+        for value in ("125.06", "1375.62", "inclgst", "includinggst", "inclusiveofgst", "gstinclusive"):
+            assert value not in page.replace(",", ""), (number, value)
 
 
 class InvoicePdfDelivery(PortalHTTPCase):
@@ -69,6 +102,19 @@ class InvoicePdfDelivery(PortalHTTPCase):
         self.assertEqual(self.request("GET", path, "client")[2], self.printed)
         self.assertIn(b"TEST-INV-23", self.renderer.call_args.args[0])
         self.assertEqual(self.renderer.call_count, 4)
+
+    def test_ignores_cached_copy_from_gst_inclusive_layout(self):
+        invoice_data = os.environ["MMG_SHUTDOWN_INVOICE"].encode()
+        release = os.environ.get("RAILWAY_GIT_COMMIT_SHA", "").encode()
+        legacy = hashlib.sha256(b"invoice-dashboard-pdf-v1\0" + release + b"\0" + invoice_data)
+        for name in ("report.html", "report.pdf"):
+            stat = (self.root / name).stat()
+            legacy.update(str((stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)).encode())
+        cached = self.root / f".invoice-report-{legacy.hexdigest()}.pdf"
+        cached.write_bytes(documents("GST-inclusive layout")["swms.pdf"])
+        code, _, body = self.request("GET", "/report.pdf", "client")
+        self.assertEqual((code, body), (200, self.printed))
+        self.renderer.assert_called_once()
 
     def test_new_publication_receives_its_own_print_copy(self):
         self.assertEqual(self.request("GET", "/report.pdf", "client")[2], self.printed)

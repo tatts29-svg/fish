@@ -49,6 +49,7 @@ def print_dashboard(browser, source, target):
               const charge = card?.querySelector('[data-charge-subtotal]')?.textContent.trim();
               const tile = document.querySelector('#kpis [data-go="costs"]');
               return Boolean(charge && card.getClientRects().length && tile?.getClientRects().length
+                && !card.querySelector('.invoice-tax-details')?.getClientRects().length
                 && tile.querySelector('.n')?.textContent.trim() === charge
                 && tile.querySelector('.l')?.textContent.includes('Invoiced shutdown charge'));
             }""")
@@ -84,7 +85,7 @@ def render_invoice_pdf(html, target):
 def _variant(directory, invoice):
     # The report is replaced atomically. No document content is needed on a cache hit.
     release = os.environ.get("RAILWAY_GIT_COMMIT_SHA", "")
-    digest = hashlib.sha256(b"invoice-dashboard-pdf-v1\0" + release.encode() + b"\0" + invoice.encode())
+    digest = hashlib.sha256(b"invoice-dashboard-pdf-v2\0" + release.encode() + b"\0" + invoice.encode())
     for name in ("report.html", "report.pdf"):
         stat = (directory / name).stat()
         digest.update(str((stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)).encode())

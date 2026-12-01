@@ -10,6 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 from staff_worker_numbers_browser import build_showcase, MMG_SCHEDULE, publish, server
 from test_qr_access import QrViews
 from test_shutdown_invoice import invoice
+from test_shutdown_invoice_pdf import check_ex_gst_pdf
 
 
 BUDGET = {
@@ -23,24 +24,37 @@ INVOICE = invoice(schedule=MMG_SCHEDULE, issued="2026-11-30", period_start="2026
                   period_end="2026-11-30T06:29")
 
 
+def check_ex_gst_text(locator):
+    for value in ("$1,375.62", "$125.06", re.compile(r"\binc(?:l(?:uding|usive)?)?\.?\s+(?:of\s+)?gst\b", re.I)):
+        expect(locator).not_to_contain_text(value, use_inner_text=True)
+
+
 def check_charge(page, host, *, has_budget):
     page.goto(host + "/#overview")
     kpi = page.locator('#kpis [data-go="costs"]')
     expect(kpi).to_have_count(1)
     expect(kpi.locator(".n")).to_have_text("$1,250.56")
     expect(kpi).to_contain_text("ex GST")
-    expect(kpi).to_contain_text("$1,375.62")
-    expect(kpi).to_contain_text("incl GST")
+    expect(kpi).to_contain_text("TEST-INV-17")
+    check_ex_gst_text(page.locator("#v-overview"))
     kpi.click()
     card = page.locator("#v-costs #shutdown-invoice")
     expect(card).to_be_visible()
     expect(card).to_contain_text("TEST-INV-17")
     expect(card.locator("[data-charge-subtotal]")).to_have_text("$1,250.56")
-    expect(card.locator("[data-charge-gst]")).to_have_text("$125.06")
-    expect(card.locator("[data-charge-total]")).to_have_text("$1,375.62")
     lead = page.locator("#cs-lead")
     expect(lead).to_contain_text("$1,250.56")
-    expect(lead).to_contain_text("$1,375.62")
+    expect(lead).to_contain_text("ex GST")
+    check_ex_gst_text(page.locator("#v-costs"))
+    tax = card.locator("details").filter(has=page.locator("[data-charge-total]"))
+    expect(tax).to_have_count(1)
+    expect(tax.locator("summary")).to_be_visible()
+    expect(tax.locator("[data-charge-gst]")).to_be_hidden()
+    expect(tax.locator("[data-charge-total]")).to_be_hidden()
+    tax.locator("summary").click()
+    for selector, amount in (("[data-charge-gst]", "$125.06"), ("[data-charge-total]", "$1,375.62")):
+        expect(tax.locator(selector)).to_be_visible()
+        expect(tax.locator(selector)).to_have_text(amount)
     if has_budget:
         expect(card).to_contain_text("$0.42 over")
         expect(page.locator("#cs-stats")).to_contain_text("$1,250.14")
@@ -57,8 +71,16 @@ def check_charge(page, host, *, has_budget):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.emulate_media(media="print")
     expect(card).to_be_visible()
-    expect(card.locator("[data-charge-total]")).to_be_visible()
+    expect(card.locator("[data-charge-subtotal]")).to_be_visible()
+    expect(tax.locator("[data-charge-total]")).to_be_hidden()
+    check_ex_gst_text(page.locator("body"))
     page.emulate_media(media="screen")
+    page.goto(host + "/#guide")
+    definition = page.locator("#defs [data-invoice-definition]")
+    expect(definition).to_be_visible()
+    expect(definition).to_contain_text("$1,250.56")
+    expect(definition).to_contain_text("ex GST")
+    check_ex_gst_text(page.locator("#v-guide"))
     page.goto(host + "/#onhire")
     expect(page.locator("#v-onhire")).to_be_visible()
     expect(page.locator("#v-onhire")).not_to_contain_text("TEST-INV-17")
@@ -86,9 +108,11 @@ def exercise(browser, site):
     report = site.root / "report.html"
     no_budget = report.read_bytes()
     build_showcase.main([str(site.root / "job/kit"), str(report), "--costs", str(budget_path)])
+    with_budget = report.read_bytes()
     host = "http://%s:%s" % site.httpd.server_address
     with patch.dict(os.environ, {"MMG_SHUTDOWN_INVOICE": json.dumps(INVOICE)}):
         for width, height in ((390, 844), (1440, 900)):
+            report.write_bytes(with_budget)
             page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
             try:
                 page.set_default_timeout(6000)
@@ -105,12 +129,15 @@ def exercise(browser, site):
                     expect(page.locator("#shutdown-invoice")).to_have_count(0)
                 if width == 1440:
                     check_qr_reports(site)
-                    report.write_bytes(no_budget)
-                    page.reload()
-                    check_charge(page, host, has_budget=False)
+                report.write_bytes(no_budget)
+                page.reload()
+                check_charge(page, host, has_budget=False)
                 assert not errors, errors
             finally:
                 page.close()
+        check_ex_gst_pdf(site, browser, has_budget=False)
+        report.write_bytes(with_budget)
+        check_ex_gst_pdf(site, browser)
 
 
 if __name__ == "__main__":
