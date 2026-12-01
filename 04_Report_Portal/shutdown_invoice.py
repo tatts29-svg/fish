@@ -6,7 +6,7 @@ from html import escape
 
 _STYLE = """<style>
 #shutdown-invoice{margin-block:0 1rem;overflow-wrap:anywhere}
-#shutdown-invoice .invoice-comparison{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1rem 0;padding:.85rem 1rem;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+#shutdown-invoice .invoice-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0;padding:.85rem 1rem;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
 #shutdown-invoice .invoice-comparison dd{font-size:clamp(1.15rem,2vw,1.6rem);line-height:1.3}
 #shutdown-invoice .invoice-tax{display:flex;flex-wrap:wrap;gap:.45rem 1.5rem;margin:.65rem 0}
 #shutdown-invoice .invoice-tax>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem}
@@ -56,7 +56,7 @@ def _plan_span(days):
     return f" Plan dates run from {_date_label(min(dates))} to {_date_label(max(dates))}."
 
 
-def _plan_comparison(costs, subtotal):
+def _plan_amount(costs):
     """A dated cost plan is optional evidence alongside an issued invoice."""
     total = costs.get("total")
     if type(total) not in (float, int):
@@ -64,13 +64,7 @@ def _plan_comparison(costs, subtotal):
     cents = Decimal(str(total)) * 100
     if not cents.is_finite() or cents < 0 or cents != cents.to_integral_value():
         return ""
-    variance = subtotal - int(cents)
-    comparison = "On plan"
-    if variance:
-        direction = "over" if variance > 0 else "under"
-        comparison = f"{_money(abs(variance))} {direction} plan"
-    return (f'<div><dt>Whole-shutdown plan (ex GST)</dt><dd data-whole-plan>{_money(int(cents))}</dd></div>'
-            f'<div><dt>Difference (ex GST)</dt><dd>{comparison}</dd></div>')
+    return f'<div><dt>Whole-shutdown plan (ex GST)</dt><dd data-whole-plan>{_money(int(cents))}</dd></div>'
 
 
 def card(raw, snapshot) -> str:
@@ -98,14 +92,14 @@ def card(raw, snapshot) -> str:
         return ""
 
     costs = snapshot.get("costs")
-    comparison = _plan_comparison(costs, subtotal) if isinstance(costs, dict) else ""
-    span = _plan_span(costs.get("days")) if comparison else ""
+    plan = _plan_amount(costs) if isinstance(costs, dict) else ""
+    span = _plan_span(costs.get("days")) if plan else ""
     return _STYLE + f"""<article class="card" id="shutdown-invoice" data-invoice-number="{info['number']}" aria-labelledby="shutdown-invoice-title">
 <h3 id="shutdown-invoice-title">Tax invoice {info['number']}</h3>
 <p class="invoice-refs">Issued {_date_label(issued)} · SiteIQ proforma {info['proforma']} · Purchase order {info['po']}</p>
 <dl class="invoice-comparison" aria-label="Invoice and whole-shutdown plan in Australian dollars excluding GST">
 <div><dt>Shutdown charge (ex GST)</dt><dd data-charge-subtotal>{_money(subtotal)}</dd></div>
-{comparison}</dl>
+{plan}</dl>
 <p>Billing period from {_date_label(start)}, {start:%H:%M} to {_date_label(end)}, {end:%H:%M} AEST.{span}</p>
 <p>{info['coverage']}</p><p>{info['reconciliation']}</p>
 <details class="invoice-tax-details noprint"><summary>Tax invoice details</summary>

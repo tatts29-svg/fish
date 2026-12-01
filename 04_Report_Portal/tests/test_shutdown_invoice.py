@@ -43,8 +43,7 @@ class InvoiceComparison(unittest.TestCase):
         self.assertIn("<summary", tax[2])
         headline = card[:tax.start()] + card[tax.end():]
         for label, amount in (("Shutdown charge (ex GST)", "$1,250.56"),
-                              ("Whole-shutdown plan (ex GST)", "$1,250.14"),
-                              ("Difference (ex GST)", "$0.42 over plan")):
+                              ("Whole-shutdown plan (ex GST)", "$1,250.14")):
             with self.subTest(label=label):
                 self.assertRegex(headline, rf"<dt>{re.escape(label)}</dt><dd\b[^>]*>{re.escape(amount)}</dd>")
         for label, amount in (("GST", "$125.06"), ("Invoice total (incl GST)", "$1,375.62")):
@@ -59,10 +58,16 @@ class InvoiceComparison(unittest.TestCase):
         self.assertNotIn("$500.00", card)
         self.assertEqual(data, snapshot())
 
-    def test_on_plan_and_under_plan_to_the_cent(self):
-        on_plan = shutdown_invoice.card(invoice(), snapshot(total=1250.56))
-        self.assertIn("<dd>On plan</dd>", on_plan)
-        self.assertIn("$0.42 under", shutdown_invoice.card(invoice(), snapshot(total=1250.98)))
+    def test_only_charge_and_whole_plan_are_displayed_for_any_plan_amount(self):
+        for plan in (1250.14, 1250.56, 1250.98):
+            with self.subTest(plan=plan):
+                card = shutdown_invoice.card(invoice(), snapshot(total=plan))
+                comparison = re.search(r'<dl class="invoice-comparison"[^>]*>(.*?)</dl>', card, re.S)[1]
+                self.assertEqual(re.findall(r'<dt>(.*?)</dt><dd[^>]*>(.*?)</dd>', comparison), [
+                    ("Shutdown charge (ex GST)", "$1,250.56"),
+                    ("Whole-shutdown plan (ex GST)", f"${plan:,.2f}"),
+                ])
+                self.assertNotRegex(card, r'(?i)difference \(ex GST\)|\b(?:over|under|on) plan\b')
 
     def test_escapes_invoice_and_reconciliation_text(self):
         for field in ("number", "proforma", "po", "coverage", "reconciliation"):
@@ -90,8 +95,8 @@ class InvoiceComparison(unittest.TestCase):
                 for value in ("TEST-INV-17", "$1,250.56", "$1,375.62", "$125.06"):
                     self.assertIn(value, card)
                 self.assertNotIn("$0.00", card)
-                self.assertNotIn("over plan", card)
-                self.assertNotIn("under plan", card)
+                self.assertNotIn("data-whole-plan", card)
+                self.assertNotIn("Difference (ex GST)", card)
 
 
 class InvoiceDelivery(PortalHTTPCase):
@@ -111,7 +116,7 @@ class InvoiceDelivery(PortalHTTPCase):
 
     def test_private_comparison_tracks_retained_and_rebuilt_reports(self):
         self.enterContext(patch.dict(os.environ, {"MMG_SHUTDOWN_INVOICE": json.dumps(invoice())}))
-        for rebuilt, total, expected in ((False, 1250.14, b"$0.42 over"), (True, 1250.98, b"$0.42 under")):
+        for rebuilt, total, expected in ((False, 1250.14, b"$1,250.14"), (True, 1250.98, b"$1,250.98")):
             with self.subTest(rebuilt=rebuilt):
                 original, payload = self.publish(snapshot(total=total), rebuilt=rebuilt)
                 code, headers, compressed = self.request("GET", "/", "client", headers={"Accept-Encoding": "gzip"})
@@ -119,6 +124,8 @@ class InvoiceDelivery(PortalHTTPCase):
                 page = gzip.decompress(compressed)
                 section = page.split(b'id="v-costs"', 1)[1].split(b"</section>", 1)[0]
                 self.assertIn(expected, section)
+                self.assertIn(b"$1,250.56", section)
+                self.assertNotIn(b"Difference (ex GST)", section)
                 self.assertEqual(page.count(b'id="shutdown-invoice"'), 1)
                 self.assertIn(payload, page)
                 self.assertEqual((self.root / "report.html").read_bytes(), original)
@@ -136,6 +143,11 @@ class InvoiceDelivery(PortalHTTPCase):
                 fresh = report_delivery.invoice_report_html(source, raw)
                 old, disclosures = re.subn(rb'<details\b[^>]*><summary>Tax invoice details</summary>(.*?)</details>',
                                             rb'\1', fresh, count=1, flags=re.S)
+                if costs:
+                    old = old.replace(b'<dd data-whole-plan>$1,250.14</dd></div>',
+                                      b'<dd data-whole-plan>$1,250.14</dd></div>'
+                                      b'<div><dt>Difference (ex GST)</dt><dd>$0.42 over plan</dd></div>')
+                    self.assertIn(b"$0.42 over plan", old)
                 old, scripts = re.subn(rb'<script data-shutdown-charge>.*?</script>',
                                        b'<script data-shutdown-charge>displayGrossTotal()</script>', old, flags=re.S)
                 self.assertEqual((disclosures, scripts), (1, 1))
