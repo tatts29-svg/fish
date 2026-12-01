@@ -329,7 +329,7 @@ def dashboard_revision(publication, invoice):
     """Refresh open MMG dashboards when their display or invoice changes."""
     if not publication:
         return publication
-    revision = f"{publication}.overview-v1"
+    revision = f"{publication}.overview-v2"
     if invoice:
         digest = hashlib.sha256(invoice.encode()).hexdigest()[:16]
         return f"{revision}.invoiced-ex-gst-v2-{digest}"

@@ -198,7 +198,6 @@
   letter-spacing:-.055em;
   font-variant-numeric:tabular-nums;
 }
-#mmg-overview-activity .mgo-more,
 #mmg-overview-activity .mgo-go,
 #mmg-overview-activity .mgo-small summary {
   display:inline-flex;
@@ -217,7 +216,6 @@
 }
 #mmg-overview-activity .mgo-go span {color:var(--accent)}
 #mmg-overview-activity .mgo-small summary {display:list-item;color:var(--mu)}
-#mmg-overview-activity .mgo-more:hover,
 #mmg-overview-activity .mgo-go:hover,
 #mmg-overview-activity .mgo-small summary:hover {text-decoration:underline;text-underline-offset:.2em}
 @media screen and (prefers-reduced-motion:no-preference) {
@@ -227,7 +225,7 @@
 @media (max-width:760px) {
   #mmg-overview-activity .mgo-grid {grid-template-columns:1fr}
   #mmg-overview-activity .mgo-switch button {min-height:2.35rem}
-  #mmg-overview-activity .mgo-more,#mmg-overview-activity .mgo-go,#mmg-overview-activity .mgo-small summary {min-height:2.75rem}
+  #mmg-overview-activity .mgo-go,#mmg-overview-activity .mgo-small summary {min-height:2.75rem}
 }
 @media print {#mmg-overview-activity {display:none!important}}
 #mmg-overview-activity button.mgo-name {

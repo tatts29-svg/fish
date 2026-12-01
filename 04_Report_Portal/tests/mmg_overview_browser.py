@@ -29,7 +29,7 @@ def write_export(path, sheet, rows):
     book.close()
 
 
-def publish_activity(root, *, empty=False):
+def publish_activity(root, *, empty=False, extra_groups=0):
     kit = root / "job/kit"
     source = kit / "Data_SiteIQ"
     rows = []
@@ -55,6 +55,14 @@ def publish_activity(root, *, empty=False):
     sales = [{"SKU_DESCRIPTION": "Work gloves", "SKU_NUMBER": "TEST-GLOVE",
               "COMPANY_NAME": "Example Engineering", "HIRER": "Alex Smith",
               "SALES_DATE": "24/11/2026", "SALES_TIME": "09:30", "SALES_QUANTITY": 12}]
+    for group in range(extra_groups):
+        company, worker = f"Test company {group:02}", f"Test worker {group:02}"
+        sales.append({**sales[0], "SKU_DESCRIPTION": f"Test disc {group + 1}mm", "SKU_NUMBER": f"SKU-{group}",
+                      "COMPANY_NAME": company, "HIRER": worker, "SALES_QUANTITY": group + 1})
+        for hire in range(5):
+            rows.append({**rows[0], "TRANSACTION_ID": f"HIRE-{group}-{hire}", "SKU/ITEM_NUMBER": f"A-{group}-{hire}",
+                         "SKU/ITEM DESCRIPTION": f"Test socket {group + 1}mm", "EMPLOYER_NAME": company,
+                         "HIRER_NAME": worker, "TRAN_END_DATE": "24/11/2026" if hire < group % 6 else "25/11/2026"})
     write_export(source / "TRANSACTIONS.xlsx", "TRANSACTION_WITHOUT_CHARGES", [] if empty else rows)
     write_export(source / "SALES_STOCK.xlsx", "SALES_STOCK", [] if empty else sales)
     record = {"schema": 1, "closed_label": "29 Nov 2026", "stocktake": {"complete": True, "sighted": 17, "lines": 17},
@@ -88,6 +96,63 @@ def check_rankings(page):
     expect(usage.locator(".mgo-row").first).to_contain_text(re.compile("gloves", re.I))
     expect(usage.locator(".mgo-value").first).to_contain_text("12")
     rental.click()
+
+
+def check_ranking_sizes(browser, site):
+    publish_activity(site.root, extra_groups=22)
+    host = "http://%s:%s" % site.httpd.server_address
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    try:
+        page.context.add_cookies([{"name": "s", "value": server._session("testmanager"), "url": host}])
+        page.goto(host + "/#overview")
+        usage = page.locator("#mmg-most-used")
+        workers = page.locator("#mmg-store-users")
+        companies = page.locator("#mmg-company-returns")
+
+        def size(section, number, label=None):
+            if label:
+                control = section.get_by_role("button", name=label, exact=True)
+                control.click()
+                expect(control).to_have_attribute("aria-pressed", "true")
+            expect(section.locator(".mgo-row")).to_have_count(number)
+
+        for section in (usage, workers, companies):
+            size(section, 10)
+        size(usage, 20, "Show top 20")
+        usage.get_by_role("button", name="Consumables", exact=True).click()
+        size(usage, 10)
+        size(usage, 23, "Show all 23 items")
+        usage.get_by_role("button", name="Rental gear").click()
+        size(usage, 20)
+        size(usage, 23, "Show all 23 items")
+        size(usage, 10, "Show top 10")
+
+        size(workers, 20, "Show top 20")
+        size(workers, 25, "Show all 25 workers")
+        size(companies, 10)
+        size(companies, 20, "Show top 20")
+        expect(companies.locator(".mgo-value").first).to_have_text("0%")
+        companies.get_by_role("button", name="Highest rate").click()
+        expect(companies.locator(".mgo-value").first).to_have_text("100%")
+        size(companies, 10)
+        size(companies, 24, "Show all 24 companies")
+        companies.get_by_role("button", name="Lowest rate").click()
+        size(companies, 20)
+        size(companies, 24, "Show all 24 companies")
+        size(companies, 10, "Show top 10")
+        size(workers, 25)
+        size(usage, 10)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        # Exercise both boundary sizes: fewer than twenty and precisely twenty.
+        publish_activity(site.root, extra_groups=17)
+        page.reload()
+        expect(companies.get_by_role("button", name="Show top 20")).to_have_count(0)
+        size(companies, 19, "Show all 19 companies")
+        size(workers, 20, "Show top 20")
+        expect(workers.get_by_role("button", name=re.compile("Show all"))).to_have_count(0)
+    finally:
+        page.close()
 
 
 def check_trend(page):
@@ -210,6 +275,7 @@ def run(browser, site):
     finally:
         retained.close()
 
+    check_ranking_sizes(browser, site)
     publish_activity(site.root, empty=True)
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
