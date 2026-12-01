@@ -1,7 +1,7 @@
 @echo off
 rem =====================================================================
 rem  COATES | MAKE THE ON-HIRE REPORT
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Designed by Andrew Fisher
 rem
 rem  1. Put today's SiteIQ exports in the Data_SiteIQ folder, straight
 rem     over the top of yesterday's: RENTAL_STOCK, SALES_STOCK,
@@ -14,7 +14,7 @@ rem  Nothing sends by itself. The email opens as a DRAFT and waits.
 rem
 rem  Full instructions: 0_START_HERE.txt or HOW_IT_WORKS.html
 rem =====================================================================
-cd /d "%~dp0"
+cd /d "%~dp0" 2>nul
 if not exist "%~dp0_RUN.bat" (
     echo.
     echo ==================================================================

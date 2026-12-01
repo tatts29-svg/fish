@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # =====================================================================
 #  COATES | coates_pdf.py - the PDF writer that travels with the kit
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Designed by Andrew Fisher
 #
 #  WHY THIS EXISTS
 #  The company pack has to come out as a PDF on a laptop that has
@@ -485,11 +485,12 @@ class Document(object):
     """One PDF. Make pages, draw on them, save."""
 
     def __init__(self, title="", author="", subject="", size=A4,
-                 creator="Coates On-Hire Report Kit"):
+                 creator="Coates On-Hire Report Kit", keywords=None):
         self.title = title
         self.author = author
         self.subject = subject
         self.creator = creator
+        self.keywords = keywords
         self.size = size
         self.pages = []
         self.page = None
@@ -877,6 +878,7 @@ class Document(object):
         stamp = dt.datetime.now().strftime("D:%Y%m%d%H%M%S")
         objs[3] = (b"<< /Title " + _lit(self.title) + b" /Author " + _lit(self.author)
                    + b" /Subject " + _lit(self.subject) + b" /Creator " + _lit(self.creator)
+                   + (b" /Keywords " + _lit(self.keywords) if self.keywords else b"")
                    + b" /Producer (coates_pdf.py) /CreationDate (" + stamp.encode("latin-1")
                    + b") /ModDate (" + stamp.encode("latin-1") + b") >>")
 

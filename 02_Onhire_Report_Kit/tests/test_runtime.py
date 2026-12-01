@@ -42,7 +42,7 @@ class RuntimeTests(unittest.TestCase):
             base = Path(folder)
             (base / "_lib").mkdir()
             (base / "Data_SiteIQ").mkdir()
-            for name in ("build_onhire_workbook.py", "coates_pdf.py", "JOB.txt", "_RUN.bat"):
+            for name in ("build_onhire_workbook.py", "coates_pdf.py", "design_credit.py", "JOB.txt", "_RUN.bat"):
                 (base / name).touch()
             for name in check.NEEDED:
                 (base / "Data_SiteIQ" / (name + ".xlsx")).write_bytes(b"Not an Excel file")

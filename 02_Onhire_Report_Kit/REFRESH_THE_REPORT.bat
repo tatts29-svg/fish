@@ -1,7 +1,7 @@
 @echo off
 rem =====================================================================
 rem  COATES | REFRESH_THE_REPORT.bat - THE OLD NAME, STILL WORKS
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Designed by Andrew Fisher
 rem
 rem  The button is now called 2_MAKE_THE_REPORT.bat, so the folder reads
 rem  in the order you press it: 1 check, 2 make, 3 only if 1 tells you.
@@ -10,7 +10,7 @@ rem  This file stays behind so an existing desktop shortcut, or anybody
 rem  who already knows the old name, still lands in the right place.
 rem  Nothing is duplicated - it just calls the real button.
 rem =====================================================================
-cd /d "%~dp0"
+cd /d "%~dp0" 2>nul
 if not exist "%~dp0_RUN.bat" (
     echo.
     echo ==================================================================

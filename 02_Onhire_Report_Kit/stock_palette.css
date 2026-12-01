@@ -1,0 +1,19 @@
+/* Shared by the staff, worker and company reports. */
+:root {
+  --stock-fleet: #77B8F5;
+  --stock-available: #A3D883;
+  --stock-issued: #F97840;
+  --stock-returned: #50D3C5;
+  --stock-peak: #B8A0ED;
+  --stock-net: #ECA3CE;
+  --stock-average: #91A6BA;
+}
+html[data-theme=light] {
+  --stock-fleet: #356EA5;
+  --stock-available: #48742D;
+  --stock-issued: #B94F1D;
+  --stock-returned: #06756F;
+  --stock-peak: #7459AA;
+  --stock-net: #9A3D74;
+  --stock-average: #52697F;
+}

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # =====================================================================
 #  COATES | CHECK THIS LAPTOP - will the on-hire report run here?
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Designed by Andrew Fisher
 #
 #  This changes NOTHING. It looks at the computer and the folder and
 #  answers one question in plain words: will the report run here, and if
@@ -145,7 +145,7 @@ def project_of(path):
 def main():
     out("=" * 68)
     out(" COATES | WILL THE ON-HIRE REPORT RUN ON THIS LAPTOP?")
-    out(" Author: Andrew Fisher | POWERED BY SITEIQ")
+    out(" Created by Andrew Fisher")
     out("=" * 68)
     out()
     out(" Computer : {}".format(platform.node() or "(no name)"))
@@ -193,7 +193,7 @@ def main():
                   "Extract the zip again - a file in _lib didn't make it.")
 
     # ---- 3. is the kit whole? --------------------------------------
-    missing = [f for f in ("build_onhire_workbook.py", "coates_pdf.py", "JOB.txt",
+    missing = [f for f in ("build_onhire_workbook.py", "coates_pdf.py", "design_credit.py", "JOB.txt",
                            "_RUN.bat")
                if not os.path.isfile(os.path.join(HERE, f))]
     if missing:
@@ -410,17 +410,16 @@ def main():
             for _st, title, _d, _f in warns:
                 out("   - {}".format(title))
     out()
-    out(" A copy of all of this has been saved as LAPTOP_CHECK.txt.")
-    out(" Still stuck? Email Andrew that file - it answers everything.")
     out("=" * 68)
-
     try:
         with open(os.path.join(HERE, "LAPTOP_CHECK.txt"), "w",
                   encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
+        print(" A copy of all of this has been saved as LAPTOP_CHECK.txt.")
+        print(" Still stuck? Email Andrew that file - it answers everything.")
     except OSError:
-        #  If we can't write the file we've already said why, above.
-        pass
+        print(" (This folder would not take LAPTOP_CHECK.txt - copy this screen")
+        print("  to Andrew instead. The reason is in the list above.)")
 
     return 1 if stops else 0
 

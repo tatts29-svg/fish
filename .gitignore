@@ -3,6 +3,11 @@
 01_Reporting_Suite/Updates/gear_https_cert.pem
 *.pem
 *.key
+# The owner's offline design-credit verifier contains its recovery key.
+Andrew_Fisher_MyGear_Design_Recovery.zip
+Andrew_Fisher_MyGear_Design_Recovery/
+Verify locally.html
+recovery-key.txt
 
 # The office-only roster (whole site's names + hire IDs). Never in the
 # served Gear_Lookup folder, never in git.

@@ -1,0 +1,9 @@
+{
+  "MMG Shutdown Novermber26-December26": {
+    "day_start": "2026-11-30T06:00",
+    "day_night_handover": "2026-11-30T18:00",
+    "night_finish": "2026-12-01T06:00",
+    "late_return_collection_date": "2026-12-01",
+    "timezone": "AEST"
+  }
+}

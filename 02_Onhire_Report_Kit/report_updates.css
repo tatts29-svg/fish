@@ -1,0 +1,31 @@
+.report-update-notice {
+  position: fixed;
+  z-index: 52;
+  inset-inline: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: min(36rem, calc(100% - 24px));
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem 1rem;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--or, #ff681f);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--tx);
+  padding: .65rem 1rem;
+  box-shadow: var(--shadow);
+  font-size: .875rem;
+}
+.report-update-notice button {
+  min-height: 40px;
+  color: var(--ortx);
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}

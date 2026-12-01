@@ -1,0 +1,45 @@
+#mmg-overview-store-trend {
+  padding:clamp(1rem,2.25vw,1.8rem);margin:0 0 1rem;border:1px solid var(--line);border-radius:1.1rem;
+  color:var(--tx);background:var(--panel);background:linear-gradient(134deg,color-mix(in srgb,var(--stock-fleet) 5%,var(--panel)),var(--panel) 65%);
+  box-shadow:var(--shadow);
+}
+#mmg-overview-store-trend:empty {display:none}
+#mmg-overview-store-trend .mgs-heading {display:flex;justify-content:space-between;gap:.8rem 1.2rem;align-items:start;flex-wrap:wrap}
+#mmg-overview-store-trend h3 {margin:0;font-size:clamp(1.2rem,2vw,1.65rem);line-height:1.18;letter-spacing:-.035em}
+#mmg-overview-store-trend p {color:var(--mu);margin:.35rem 0 0;font-size:.86rem;line-height:1.45}
+#mmg-overview-store-trend .mgo-switch {--accent:var(--stock-fleet)}
+#mmg-overview-store-trend .mgs-plot {margin:1rem 0 .7rem;min-width:0;border-radius:.65rem;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--stock-fleet) 5%,var(--panel)))}
+#mmg-overview-store-trend svg {width:100%;height:auto;display:block;overflow:visible;touch-action:pan-y}
+#mmg-overview-store-trend .mgs-gridline {stroke:var(--line);stroke-width:1}
+#mmg-overview-store-trend .mgs-cursor {stroke:var(--mu);stroke-width:1;stroke-dasharray:2 5;opacity:.65}
+#mmg-overview-store-trend .mgs-axis {font:550 11px Inter,Arial,sans-serif;fill:var(--mu);font-variant-numeric:tabular-nums}
+#mmg-overview-store-trend [data-series="issued"] {--trace:var(--stock-issued,#f97840)}
+#mmg-overview-store-trend [data-series="returned"] {--trace:var(--stock-returned,#50d3c5)}
+#mmg-overview-store-trend [data-series="consumable_issues"] {--trace:var(--warn,#f2c16d)}
+#mmg-overview-store-trend .mgs-tube {fill:none;stroke:var(--trace);stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#mmg-overview-store-trend .mgs-rim {stroke-width:8;stroke:color-mix(in srgb,var(--trace) 44%,#1b2430);transform:translateY(.8px)}
+#mmg-overview-store-trend .mgs-body {stroke-width:6;stroke:color-mix(in srgb,var(--trace) 76%,#323743)}
+#mmg-overview-store-trend .mgs-core {stroke-width:3.7;transform:translateY(-.6px)}
+#mmg-overview-store-trend .mgs-light {stroke-width:1.25;stroke:color-mix(in srgb,var(--trace) 40%,white);transform:translateY(-1.65px)}
+#mmg-overview-store-trend .mgs-dot {fill:var(--trace);stroke:color-mix(in srgb,var(--trace) 40%,white);stroke-width:1}
+#mmg-overview-store-trend .mgs-partial {fill:var(--panel);stroke:var(--trace);stroke-width:2.4}
+#mmg-overview-store-trend .mgs-inspector {display:flex;gap:.7rem 1.6rem;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:.85rem}
+#mmg-overview-store-trend .mgs-inspector[hidden],#mmg-overview-store-trend .mgs-key[hidden] {display:none}
+#mmg-overview-store-trend .mgs-controls {display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}
+#mmg-overview-store-trend .mgs-controls label {display:grid;gap:.2rem;color:var(--mu);font-size:.78rem;font-weight:650}
+#mmg-overview-store-trend .mgs-controls select {display:block;min-height:2.6rem;margin:0;font:inherit;font-size:.87rem;color:var(--tx);background:var(--panel2);border:1px solid var(--line);border-radius:.45rem;padding:.38rem .55rem}
+#mmg-overview-store-trend [data-replay] {padding:.42rem .5rem;min-height:2.5rem;font:inherit;font-size:.8rem;font-weight:650;border:0;border-radius:.4rem;background:transparent;color:var(--mu);cursor:pointer}
+#mmg-overview-store-trend [data-replay]:disabled {display:none}
+#mmg-overview-store-trend .mgs-readings {display:flex;gap:clamp(.8rem,2.2vw,2.2rem);flex-wrap:wrap;margin:0}
+#mmg-overview-store-trend .mgs-readings dt {color:var(--mu);font-size:.8rem;font-weight:600;white-space:nowrap}
+#mmg-overview-store-trend .mgs-readings dt::before {content:"";display:inline-block;width:.85rem;height:4px;margin-right:.32rem;vertical-align:middle;border-radius:4px;background:var(--trace)}
+#mmg-overview-store-trend .mgs-readings dd {font-size:1.1rem;font-weight:720;font-variant-numeric:tabular-nums;color:var(--tx);margin:.13rem 0 0}
+#mmg-overview-store-trend .mgs-key {margin-top:.7rem}
+#mmg-overview-store-trend .mgs-key:empty {display:none}
+#mmg-overview-store-trend .mgs-empty {padding:.7rem 0}
+@media(max-width:550px) {
+  #mmg-overview-store-trend .mgs-inspector {align-items:start}
+  #mmg-overview-store-trend .mgs-readings {width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+  #mmg-overview-store-trend .mgs-readings dt {white-space:normal;line-height:1.3}
+  #mmg-overview-store-trend .mgs-readings dd {font-size:.98rem}
+}

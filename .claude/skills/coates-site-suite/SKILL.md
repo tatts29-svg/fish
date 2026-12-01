@@ -373,7 +373,7 @@ end-to-end on the applied copy; version parity on both sides.
 
 ## Branding — every output
 
-`POWERED BY SITEIQ` · `Author: Andrew Fisher` · Coates orange `#F26222` on
+`Designed by Andrew Fisher` · Coates orange `#F26222` on
 near-black (screen) / white with the orange rule (print) · dates as
 `11 Jul 2026`, metric, 24-hour · data-as-at stamp in every footer (an
 interim sheet carries ITS OWN pulled-at time, banded INTERIM) · RAG only
