@@ -67,6 +67,30 @@ class StaffWorkerNumbers(PortalHTTPCase):
         self.assertEqual({(r['number'], r['person_record']) for r in self.numbers('testmanager')},
                          {('003', False), ('090', True)})
 
+    def test_overview_role_scopes_and_refresh_keep_manager_activity_private(self):
+        def overview(role):
+            code, headers, result = self.request("GET", self.endpoint, role)
+            self.assertEqual((code, headers["Cache-Control"]), (200, "no-store"))
+            return json.loads(result)["overview_activity"]
+
+        former = dict(self.sample.a, hirer="Earlier Worker")
+        self.sample.facts["workers"].append(former)
+        draw = dict(former, date="2026-11-26", time="17:00", quantity=2, returned=0, name="Gloves")
+        self.sample.facts["draws"].append(draw)
+        self.sample.save()
+        manager = overview("testmanager")
+        self.assertEqual(manager["worker_scope"], "all_workers")
+        self.assertIn("Earlier Worker", [row["name"] for row in manager["workers"]])
+        for role in ("client", "store"):
+            scoped = overview(role)
+            self.assertEqual(scoped["worker_scope"], "current_holders")
+            self.assertNotIn("Earlier Worker", [row["name"] for row in scoped["workers"]])
+            self.assertEqual(scoped["companies"], manager["companies"])
+            self.assertNotIn(b"Earlier Worker", self.request("GET", "/", role)[2])
+        self.sample.facts["draws"].remove(draw)
+        self.sample.save()
+        self.assertNotIn("Earlier Worker", [row["name"] for row in overview("testmanager")["workers"]])
+
     def test_store_use_is_independent_of_badges_and_follows_report_scope(self):
         def rows(role):
             status, headers, body = self.request('GET', self.endpoint, role)

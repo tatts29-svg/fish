@@ -22,6 +22,7 @@ import inspection_photos
 import shutdown_invoice
 from stocktake_store import QUEENSLAND, report_version
 from portal_design import upgrade_saved_dashboard
+from mmg_overview_assets import attach as attach_mmg_overview
 from mobile_brand import web_report_html
 from qr_brand import PORTAL_MASTHEAD_CSS, portal_masthead, public_mmg_logo
 
@@ -325,11 +326,14 @@ def publication_revision(data_dir):
 
 
 def dashboard_revision(publication, invoice):
-    """Changes to billing refresh open dashboards without changing the stocktake revision."""
-    if not publication or not invoice:
+    """Refresh open MMG dashboards when their display or invoice changes."""
+    if not publication:
         return publication
-    digest = hashlib.sha256(invoice.encode()).hexdigest()[:16]
-    return f"{publication}.invoiced-ex-gst-v2-{digest}"
+    revision = f"{publication}.overview-v1"
+    if invoice:
+        digest = hashlib.sha256(invoice.encode()).hexdigest()[:16]
+        return f"{revision}.invoiced-ex-gst-v2-{digest}"
+    return revision
 
 
 class WebReport:
@@ -407,15 +411,15 @@ class ReportCache:
                             html = _upgrade_onhire_print_actions(html)
                             html = _inspection_tag_guide(html)
                             html = _inspection_register_tab(html)
+                            html = attach_mmg_overview(html)
                             html = _report_masthead(web_report_html(html), logo, receipt)
                             revision = report_version(stat)
                             meta = f'<meta name="mmg-report-version" content="{revision}">'.encode()
-                            if invoice:
-                                visible_revision = dashboard_revision(revision, invoice)
-                                meta += f'<meta name="mmg-display-version" content="{visible_revision}">'.encode()
-                                # Retained dashboards include their original polling script.
-                                html = html.replace(b"const original = document.querySelector('meta[name=\"mmg-report-version\"]')",
-                                                    b"const original = document.querySelector('meta[name=\"mmg-display-version\"]')", 1)
+                            visible_revision = dashboard_revision(revision, invoice)
+                            meta += f'<meta name="mmg-display-version" content="{visible_revision}">'.encode()
+                            # Retained dashboards include their original polling script.
+                            html = html.replace(b"const original = document.querySelector('meta[name=\"mmg-report-version\"]')",
+                                                b"const original = document.querySelector('meta[name=\"mmg-display-version\"]')", 1)
                             html = html.replace(b"</head>", meta + b'<meta name="mmg-onhire-exports" content="enabled"></head>', 1)
                             html = html.replace(b"</body>", _WORKER_LABELS + b"</body>", 1)
                         self.report = WebReport(html)

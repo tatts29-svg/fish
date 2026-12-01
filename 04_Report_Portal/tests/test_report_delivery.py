@@ -223,7 +223,8 @@ class ReportDelivery(unittest.TestCase):
         self.path.write_bytes(b'<html><head></head><body>First</body></html>')
         _, html = self.get("/", cookie)
         self.assertIn(b'<meta name="mmg-onhire-exports" content="enabled">', html)
-        version = re.search(rb'<meta name="mmg-report-version" content="([^"]+)">', html)[1].decode()
+        version = re.search(rb'<meta name="mmg-display-version" content="([^"]+)">', html)[1].decode()
+        self.assertNotEqual(version, report_delivery.publication_revision(self.root))
         with patch.object(server.Handler, "_published_report", side_effect=AssertionError("expensive path")):
             for auth in (self.auth, cookie):
                 response, body = self.get(path, auth)
@@ -243,6 +244,42 @@ class ReportDelivery(unittest.TestCase):
         (job / "JOB.txt").write_text("customer: Another site\n")
         self.assertEqual(self.get(path, cookie)[0].status, 404)
         self.assertNotIn(b'mmg-onhire-exports', self.get("/", cookie)[1])
+
+    def test_saved_and_rebuilt_mmg_overview_use_one_kit_bundle(self):
+        import build_showcase
+        from mmg_overview_assets import attach
+
+        job = {"job": {"title": "MMG Dugald River", "schedule": "MMG test"}}
+        rebuilt = build_showcase.render(dict(job), {}, client="MMG").encode()
+        marker = b"<script data-mmg-overview-model>"
+        self.assertEqual(rebuilt.count(marker), 1)
+        self.assertLess(rebuilt.index(b"const D="), rebuilt.index(marker))
+        self.assertEqual(attach(rebuilt), rebuilt)
+        previous = re.sub(rb'<script data-mmg-overview-(?:trend|snake)>.*?</script>',
+                          b'', rebuilt, flags=re.S)
+        previous = re.sub(rb'(<style data-mmg-activity-overview>).*?(</style>)',
+                          rb'\1/* previous styles */\2', previous, flags=re.S)
+        self.assertNotEqual(previous, rebuilt)
+        self.assertEqual(attach(previous), rebuilt)
+        other = build_showcase.render(dict(job), {}, client="Other").encode()
+        self.assertNotIn(marker, other)
+
+        saved = (b'<html><head></head><body><section class="view" id="v-overview"></section>'
+                 b'<script>const D={"job":{"title":"MMG Dugald River"}};</script></body></html>')
+        self.path.write_bytes(saved)
+        cache = report_delivery.ReportCache()
+        self.assertNotIn(marker, cache.load(self.path).html)
+        hosted = cache.load(self.path, mmg_job=self.root).html
+        self.assertEqual(hosted.count(marker), 1)
+        for page in (rebuilt, hosted):
+            tags = re.findall(rb'<script data-mmg-overview-([a-z]+)>', page)
+            self.assertEqual(tags, [b'model', b'trend', b'snake', b'panel'])
+            style = re.search(rb'<style data-mmg-activity-overview>(.*?)</style>', page, re.S)[1]
+            kit = Path(build_showcase.HERE)
+            for filename in ('mmg_overview_panel.css', 'mmg_overview_snake.css'):
+                self.assertIn((kit / filename).read_bytes(), style)
+        self.assertIn(b'renderMmgOverviewActivity(D, D.overview_activity)', hosted)
+        self.assertEqual(self.path.read_bytes(), saved)
 
     def test_invoice_change_refreshes_open_dashboard_and_preserves_inventory_revision(self):
         job = self.root / "job" / "kit"
