@@ -3806,6 +3806,11 @@ function initChargeCheck(schedule){
 function initCosts(handbackPlan = null){const C=D.costs,KC={labour:['kl','lk1'],tooling:['kt','lk2'],services:['ks','lk3'],flights:['kf','lk4']};
 const sh=measuredFraction(C.sofar,C.total);
 $('#cs-lead').textContent=C.days.length?`${money(C.sofar)} of the ${money(C.total)} shutdown cost is scheduled through the end of ${C.upto}. This includes ${fmt(C.hours_done)} of ${fmt(C.hours)} rostered labour hours and all charges assigned to those dates.`:'No dated cost schedule is available for this shutdown.';
+if(D.job?.title==='MMG Dugald River'){
+  if(C.days.length)$('#cs-lead').textContent+=' All planned amounts are ex GST.';
+  $('#cs-check .sub').textContent='Enter the invoice line amount ex GST to compare it with the planned cost for that date and category.';
+  $('#cs-check-amount').closest('label').firstChild.nodeValue='Invoice subtotal (AUD, ex GST)';
+}
 $('#cs-ring').innerHTML=`<svg class="liquid-gauge curved-gauge" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
 <circle class="rg2" cx="120" cy="120" r="116"/><path class="ring-ticks" d="M120 2v8M238 120h-8M120 238v-8M2 120h8"/><g transform="translate(120 120)">${curvedGlass(100,18,-Math.PI/2,2*Math.PI,sh)}</g></svg>
 <div class="ringt"><div class="a">Scheduled to date</div><div class="b">${sh===null?money(C.sofar):gaugeDigits(C.sofar,money(C.sofar))}</div><div class="c">${sh===null?(C.total===0?'No scheduled cost':'Share unavailable'):gaugeDigits(100*sh,formatMeasuredPercent(C.sofar,C.total))+' of '+money(C.total)}</div></div>`;
@@ -3839,7 +3844,7 @@ $('#cs-table').innerHTML=`<div class="tscroll"><table class="t"><tr><th>Day</th>
 }
 if(D.costs){const C=D.costs;
 // a fifth headline tile on the overview
-$('#kpis').classList.replace('c4','c5');$('#kpis').insertAdjacentHTML('beforeend',`<button class="kpi" data-go="costs"><span class="go">→</span><div class="l">Scheduled shut cost</div><div class="n">${money(C.sofar)}</div><div class="s">${C.upto?'Through '+esc(C.upto)+' · ':''}of ${money(C.total)}</div></button>`);
+$('#kpis').classList.replace('c4','c5');$('#kpis').insertAdjacentHTML('beforeend',`<button class="kpi" data-go="costs"><span class="go">→</span><div class="l">Scheduled shut cost${mmgDugaldRiver?' (ex GST)':''}</div><div class="n">${money(C.sofar)}</div><div class="s">${C.upto?'Through '+esc(C.upto)+' · ':''}of ${money(C.total)}</div></button>`);
 $('#defs').insertAdjacentHTML('beforeend',[['Labour cost','Each rostered shift is its hours times the hourly rate for that shift, day or night.'],['Scheduled shut cost','Labour, tooling, site services and flights scheduled through the end of the SiteIQ pull date. Every shift assigned to that date is included, even if it starts after the pull time.'],['Still to come','The days after the pull, at the rostered hours and the agreed daily charges.']].map(d=>`<div class="def"><b>${d[0]}</b><span>${d[1]}</span></div>`).join(''))}
 else $('#v-costs').remove();
 
