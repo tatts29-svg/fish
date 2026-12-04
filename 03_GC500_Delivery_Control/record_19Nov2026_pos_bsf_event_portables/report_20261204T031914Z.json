@@ -1,0 +1,123 @@
+{
+ "author": "Andrew Fisher",
+ "started": "20261204T031914Z",
+ "finished": "2026-12-04T03:19:28.614Z",
+ "mode": "apply",
+ "spec": {
+  "by": "Andrew Fisher",
+  "expect": {
+   "chargeDelta": 0,
+   "costDelta": 0
+  },
+  "basis": "Andrew Fisher, 4 Dec 2026 (his Claude chat), with a screenshot of Coates PO 4663406, during the cost clean-up now the job has finished. Not on the record. Ex GST as the record's other orders: the line's unit cost 6,340.00 ex GST = 6,974.00 inc, the screen's Ordered figure.",
+  "ops": [
+   {
+    "op": "po_add",
+    "number": "4663406",
+    "patch": {
+     "supplier_name": "Event Portables",
+     "branch": "KINP",
+     "stream": "toilets",
+     "what": "Additional after-event pump-outs",
+     "amount": 6340,
+     "confirmed": true,
+     "note": "Coates PO 4663406, supplier EVE019, ref 'GC500 2026', line 'Additional after event pumpouts' 1 x 6,340.00, ordered by Brenden Meek, created 7 Oct 2026, ordered 27 Nov 2026, authorised Kephren Izzard, completed 30 Nov 2026, fully received and fully invoiced · 6,340.00 ex GST, 6,974.00 inc GST (GL major 201, KINP) · not in any of the four Event Portables quotes (Q6844-Q6847): a cost on top of them · Andrew Fisher, 4 Dec 2026"
+    },
+    "why": "Andrew Fisher, 4 Dec 2026: screenshot of 4663406 in the cost clean-up (not on the record)"
+   }
+  ]
+ },
+ "pageSha256": "f3eea79feba6c463f4337487bcca5b43dd7e143e81fc6e409a8d8134121ab78d",
+ "version": {
+  "before": 13462,
+  "after": 13465
+ },
+ "updated": {
+  "before": "2026-12-04T03:17:45.055Z",
+  "after": "2026-12-04T03:19:27.690Z"
+ },
+ "stage": [
+  {
+   "op": "po_add",
+   "id": "4663406",
+   "view": {
+    "supplier": "Event Portables",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 6340,
+    "stream": "toilets",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "result": "added - ",
+   "saved": {
+    "number": "4663406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:19:24.972Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Additional after-event pump-outs",
+    "amount": 6340,
+    "confirmed": true,
+    "note": "Coates PO 4663406, supplier EVE019, ref 'GC500 2026', line 'Additional after event pumpouts' 1 x 6,340.00, ordered by Brenden Meek, created 7 Oct 2026, ordered 27 Nov 2026, authorised Kephren Izzard, completed 30 Nov 2026, fully received and fully invoiced · 6,340.00 ex GST, 6,974.00 inc GST (GL major 201, KINP) · not in any of the four Event Portables quotes (Q6844-Q6847): a cost on top of them · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-04T03:19:24.972Z",
+    "updated_by": "Andrew Fisher"
+   }
+  }
+ ],
+ "writes": [
+  {
+   "key": "stamps/po~2f~4663406",
+   "status": 200
+  },
+  {
+   "key": "by/po~2f~4663406",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4663406",
+   "status": 200
+  }
+ ],
+ "refused": [],
+ "mapSessionsBlocked": 0,
+ "docs": {
+  "before": {
+   "stamps/po~2f~4663406": null,
+   "by/po~2f~4663406": null,
+   "purchaseOrders/4663406": null
+  },
+  "after": {
+   "stamps/po~2f~4663406": {
+    "_k": "po/4663406",
+    "v": "2026-12-04T03:19:24.972Z"
+   },
+   "by/po~2f~4663406": {
+    "_k": "po/4663406",
+    "v": "Andrew Fisher"
+   },
+   "purchaseOrders/4663406": {
+    "number": "4663406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:19:24.972Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Additional after-event pump-outs",
+    "amount": 6340,
+    "confirmed": true,
+    "note": "Coates PO 4663406, supplier EVE019, ref 'GC500 2026', line 'Additional after event pumpouts' 1 x 6,340.00, ordered by Brenden Meek, created 7 Oct 2026, ordered 27 Nov 2026, authorised Kephren Izzard, completed 30 Nov 2026, fully received and fully invoiced · 6,340.00 ex GST, 6,974.00 inc GST (GL major 201, KINP) · not in any of the four Event Portables quotes (Q6844-Q6847): a cost on top of them · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-04T03:19:24.972Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4663406"
+   }
+  }
+ },
+ "verification": {
+  "ok": true,
+  "problems": [],
+  "otherDocsChanged": [],
+  "serialisationDiffers": []
+ }
+}
