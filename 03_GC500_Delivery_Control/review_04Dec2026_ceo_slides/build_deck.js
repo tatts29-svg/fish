@@ -298,7 +298,7 @@ const items = [
   ["AMBER", `Transport: ${k(N.transportEstimate)} is estimate; no carrier invoices yet (SFL, Irwins)`, `Cost could rise about ${k1(-N.cautiousSteps[0][1])}`, "Andrew, with Finance", "11 Dec"],
   ["AMBER", `${k(N.notInvoiced)} on the job record but on no V8s invoice`, `Upside, up to ${k(N.notInvoiced)}`, "Andrew", "11 Dec"],
   ["AMBER", `Two contracts, ${k(N.tbcContracts)} (crane; diesel and labour): invoices not seen, branch to confirm`, "Revenue at risk until invoiced", "Andrew", "11 Dec"],
-  ["AMBER", `Our staff wages: ${k(N.wages)} estimated at the labour-hire rate; PM's ${k1(N.salaryAllowance)} salary allowance to confirm`, "A few thousand either way", "Finance (payroll)", "11 Dec"],
+  ["AMBER", `Our staff wages: ${k(N.wages)} estimated at the labour-hire rate; PM's ${k1(N.salaryAllowance)} salary allowance to confirm`, `About ${k1(N.wageHours.equivalent * 5)} per $5/h off the rate`, "Finance (payroll)", "11 Dec"],
   ["AMBER", `Smaller items: Job Connect invoices (${k(N.jobConnectEstimate)}), Premiair query (${k1(N.premiairQuery)}), pit-lane trailer (${k1(N.trailer)}), WAU aircons (cost unknown)`, "A few thousand either way", "Andrew", "18 Dec"],
 ];
 const t6 = [[hd("Status"), hd("Item"), hd("What it could do"), hd("Owner"), hd("Due")]];
