@@ -112,7 +112,7 @@ s.addText([
   { text: k(N.profit) + " profit", options: { color: C.background1 } },
 ], { x: 0.7, y: 2.35, w: 7.9, h: 1.2, fontSize: 60, bold: true, margin: 0, valign: "middle", isTextBox: true, objectName: "Answer" });
 s.addText([
-  { text: `on ${M2(N.revenue)} revenue: a ${pct(N.margin)} direct margin.`, options: { breakLine: true } },
+  { text: `on ${M2(N.revenue)} revenue: ${pct(N.margin)}, after our own people's wages.`, options: { breakLine: true } },
   { text: `Even on a cautious view, it's about ${k(N.scenarios[1].profit)}.` },
 ], { x: 0.7, y: 3.65, w: 7.8, h: 1.0, fontSize: 22, color: C.background2, margin: 0, valign: "top", paraSpaceAfter: 4, isTextBox: true, objectName: "Support" });
 s.addText([
@@ -122,7 +122,8 @@ s.addText([
 s.addImage({ path: COG, x: 8.85, y: 1.2, w: 3.9, h: 3.9, altText: "The Coates Way cog: Best Service and Value at the centre, the People, Operations, Assets and Financials pillars, and the seven traits", objectName: "Coates Way cog" });
 s.addText("The Coates Way: Best Service & Value", { x: 8.85, y: 5.2, w: 3.9, h: 0.35, fontSize: 12, color: "A6A6A6", align: "center", margin: 0, isTextBox: true, objectName: "Cog caption" });
 s.addNotes(
-  `The short answer is yes. GC500 made ${k(N.profit)} on ${M2(N.revenue)} of revenue, a ${pct(N.margin)} direct margin, all ex GST. ` +
+  `The short answer is yes. GC500 made ${k(N.profit)} on ${M2(N.revenue)} of revenue, ${pct(N.margin)}, all ex GST. ` +
+  `That's after our own staff's wages, about ${k(N.wages)}, which I've estimated at the labour-hire rate until payroll gives the actual; before wages it's ${k(N.profitBeforeWages)}. ` +
   `That's built from the final POs and every V8s invoice to 4 Dec, not estimates on a page. On a cautious view of the open items, it's still about ${k(N.scenarios[1].profit)}. ` +
   `Finance are auditing it this week and still need to reconcile it to the ledger, so treat these as management figures until they sign off.`
 );
@@ -133,12 +134,12 @@ s.addNotes(
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "The answer" });
 chip(s, "FINANCIALS", HEX.accent2, HEX.lt1);
 s.addText(`GC500 made ${k(N.profit)} profit on ${M2(N.revenue)}`, { placeholder: "title" });
-s.addText(`Revenue less the job's direct costs, AUD ex GST. Final orders and invoices to 4 Dec 2026.`, { placeholder: "lede" });
+s.addText(`Revenue less the job's costs, our own staff's wages included (estimated). AUD ex GST, to 4 Dec 2026.`, { placeholder: "lede" });
 const tiles = [
   ["Revenue", M2(N.revenue), d2(N.revenue), C.text1],
-  ["Direct costs", k(N.costs), d2(N.costs), C.text1],
+  ["Costs", k(N.costs), `incl. ${k(N.wages)} our wages (est.)`, C.text1],
   ["Profit", k(N.profit), d2(N.profit), C.accent1],
-  ["Direct margin", pct(N.margin), "profit ÷ revenue", C.accent1],
+  ["Margin", pct(N.margin), "profit ÷ revenue", C.accent1],
 ];
 tiles.forEach(([label, big, small, col], i) => {
   const x = 0.6 + (i % 2) * 3.05, y = 2.25 + Math.floor(i / 2) * 1.95;
@@ -147,7 +148,7 @@ tiles.forEach(([label, big, small, col], i) => {
   s.addText(big, { x: x + 0.25, y: y + 0.55, w: 2.4, h: 0.7, fontSize: 36, bold: true, color: col, margin: 0, valign: "middle", isTextBox: true, objectName: `KPI value ${label}` });
   s.addText(small, { x: x + 0.25, y: y + 1.27, w: 2.4, h: 0.3, fontSize: 12, color: MUTED, margin: 0, isTextBox: true, objectName: `KPI detail ${label}` });
 });
-const shortNames = ["Fencing rehire (Advanced)", "Toilets & water rehire", "Transport (carriers)", "People on the job", "Other rehire & consumables"];
+const shortNames = ["Fencing rehire (Advanced)", "Toilets & water rehire", "Transport (carriers)", "Labour hire, travel, salary", "Our staff wages (est.)", "Other rehire & consumables"];
 const cg = N.costGroups.map(([n, a], i) => [`${shortNames[i]} · ${Math.round(a / N.costs * 100)}%`, a]);
 s.addChart(pres.charts.BAR, [{ name: "Cost", labels: cg.map((c) => c[0]), values: cg.map((c) => Math.round(c[1] / 100) / 10) }], {
   ...chartBase(), x: 6.95, y: 2.1, w: 5.8, h: 3.75, barDir: "bar", catAxisOrientation: "maxMin", barGapWidthPct: 45,
@@ -156,13 +157,13 @@ s.addChart(pres.charts.BAR, [{ name: "Cost", labels: cg.map((c) => c[0]), values
   objectName: "Chart cost mix", altText: "Bar chart of direct costs by type: " + cg.map((c) => `${c[0]} ${k(c[1])}`).join("; "),
 });
 s.addText(
-  "People on the job: labour hire, salary allowance, accommodation and meals. Direct margin is before Coates staff wages (journalled to the branches), our fleet's ownership costs and overheads, so it isn't an EBIT figure.",
-  { x: 0.6, y: 6.2, w: 12.1, h: 0.55, fontSize: 12, color: MUTED, margin: 0, valign: "top", isTextBox: true, objectName: "Basis note" }
+  `Our staff wages: ${N.wageHours.paid.toLocaleString("en-AU")} paid hours (${N.wageHours.people.length} people) at the labour-hire rate, $${N.wageRate.toFixed(2)}/h plus overtime, until payroll gives the actual. Before them, profit is ${k(N.profitBeforeWages)} (${pct(N.marginBeforeWages)}). Not in: our fleet's ownership costs and overheads, so it isn't an EBIT figure.`,
+  { x: 0.6, y: 6.15, w: 12.1, h: 0.6, fontSize: 12, color: MUTED, margin: 0, valign: "top", isTextBox: true, objectName: "Basis note" }
 );
 s.addNotes(
   `Revenue is every invoice and contract to V8 Supercars: ${d2(N.revenue)}. Direct costs are ${d2(N.costs)}, profit ${d2(N.profit)}. ` +
   `Rehire is the big cost: fencing from Advanced at ${d0(N.costGroups[0][1])} and toilets from Event Portables at ${d0(N.costGroups[1][1])}, about 69% of the cost between them. Transport is next at ${k(N.costGroups[2][1])}. ` +
-  `Be clear it's a direct margin: our own staff wages sit in the branches, and our fleet's ownership costs and overheads aren't in it.`
+  `Our own people's wages are in: ${N.wageHours.paid} paid hours priced at the labour-hire rate, about ${k(N.wages)}, until payroll gives the real figure. What's still not in is our fleet's ownership cost and overheads, so it's not an EBIT number.`
 );
 
 // =====================================================================================
@@ -199,7 +200,7 @@ s.addTable(rows, {
   border: { type: "solid", pt: 0.75, color: "D9D9D9" }, margin: [0, 0.08, 0, 0.08], objectName: "Table by branch",
 });
 s.addText(
-  "Labour hire, accommodation, meals and the salary allowance sit mostly on KINP under the job's allocation rule. To confirm: two contracts (crane; diesel and labour) whose invoices and branch are still to be confirmed.",
+  "Our staff wages sit on the branch each shift was worked for. Labour hire, accommodation, meals and the salary allowance sit mostly on KINP. To confirm: two contracts (crane; diesel and labour), invoices and branch not yet confirmed.",
   { x: 6.6, y: 5.35, w: 6.1, h: 0.85, fontSize: 12, color: MUTED, margin: 0, valign: "top", isTextBox: true, objectName: "Branch note" }
 );
 s.addNotes(
@@ -256,7 +257,7 @@ s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Risks and actions" });
 chip(s, "FINANCIALS", HEX.accent2, HEX.lt1);
 const SC = N.scenarios;
 s.addText(`Even on a cautious view, about ${k(SC[1].profit)}`, { placeholder: "title" });
-s.addText(`${pct(N.firmPct)} of the cost is backed by final orders, supplier invoices or POs. Transport is the big estimate.`, { placeholder: "lede" });
+s.addText(`${pct(N.firmPct)} of the cost is backed by final orders, supplier invoices or POs. Transport and our own wages are the big estimates.`, { placeholder: "lede" });
 const scLabels = [`As it stands (${pct(SC[0].margin)})`, `Cautious (${pct(SC[1].margin)})`, `Estimates +20% (${pct(SC[2].margin)})`];
 s.addChart(pres.charts.BAR, [{ name: "Profit", labels: scLabels, values: SC.map((x) => Math.round(x.profit / 100) / 10) }], {
   ...chartBase(), x: 0.6, y: 2.15, w: 6.1, h: 4.1, barDir: "col", barGapWidthPct: 60,
@@ -272,12 +273,12 @@ stepRows.push([{ text: "Cautious view", options: { align: "left", bold: true, fi
 s.addTable(stepRows, { x: 7.1, y: 2.65, w: 5.6, colW: [4.4, 1.2], rowH: 0.4, fontSize: 14, color: HEX.dk1, valign: "middle", border: { type: "solid", pt: 0.75, color: "D9D9D9" }, margin: [0, 0.08, 0, 0.08], objectName: "Table cautious steps" });
 s.addText([
   { text: "Stress test: ", options: { bold: true } },
-  { text: `if every estimate, tracker and allocation (${k(N.soft)}) came in 20% higher, profit would still be ${k(SC[2].profit)}.`, options: { breakLine: true } },
+  { text: `if every estimate, tracker and allocation, our wages included (${k(N.soft)}), came in 20% higher, profit would still be ${k(SC[2].profit)}.`, options: { breakLine: true } },
   { text: "Not counted: ", options: { bold: true } },
   { text: `${k(N.notInvoiced)} on the job record that isn't on a V8s invoice yet. We'll bill it or drop it, with a reason.` },
 ], { x: 7.1, y: 4.85, w: 5.6, h: 1.4, fontSize: 14, color: C.text2, margin: 0, valign: "top", paraSpaceAfter: 8, isTextBox: true, objectName: "Stress and upside" });
 s.addNotes(
-  `How sure are we? ${k(N.firm)} of the ${k(N.costs)} cost is final: orders completed and invoiced, supplier invoices or POs. The other ${k(N.soft)} is estimate, tracker or allocation, and the biggest piece is transport, ${k(N.transportEstimate)} with no carrier invoices yet. ` +
+  `How sure are we? ${k(N.firm)} of the ${k(N.costs)} cost is final: orders completed and invoiced, supplier invoices or POs. The other ${k(N.soft)} is estimate, tracker or allocation; the biggest pieces are our own wages, about ${k(N.wages)} at the labour-hire rate, and transport, ${k(N.transportEstimate)} with no carrier invoices yet. ` +
   `The cautious view assumes the carriers charge 25% over their minimums on the event and demob runs, adds the suppliers' gear we moved on our trucks, and assumes the pit-lane toilet trailer was supplied. That's about ${k(SC[1].profit)}. ` +
   `Even a blanket 20% blow-out on every estimate leaves ${k(SC[2].profit)}. There's also up to ${k(N.notInvoiced)} we may still be able to bill.`
 );
@@ -288,33 +289,33 @@ s.addNotes(
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Risks and actions" });
 chip(s, "OPERATIONS", HEX.accent4, HEX.dk1);
 s.addText("What's left to close before the audit", { placeholder: "title" });
-s.addText("Each item has an owner and a date. None of them changes the answer: GC500 made money.", { placeholder: "lede" });
+s.addText(`Each item has an owner and a date. None of them changes the answer. Done: all 11 Advanced orders match, ${k(N.advancedTotal)}.`, { placeholder: "lede" });
 const ragCell = (r) => ({ text: r, options: { bold: true, align: "center", color: r === "AMBER" ? HEX.dk1 : HEX.lt1, fill: { color: RAG[r] }, fontSize: 12 } });
 const hd = (t) => ({ text: t, options: { bold: true, color: HEX.lt1, fill: { color: HEX.dk1 } } });
 const items = [
-  ["RED", `About ${k1(N.journalAccrual)} fencing journal into STPS (Nov). Likely October's race-week accrual not reversed when Advanced's invoice landed`,
+  ["RED", `About ${k1(N.journalAccrual)} fencing journal into STPS (Nov). Likely October's accrual not reversed`,
     "Ledger may count fencing twice. This P&L isn't affected", "Finance, with Andrew", "11 Dec"],
   ["AMBER", `Transport: ${k(N.transportEstimate)} is estimate; no carrier invoices yet (SFL, Irwins)`, `Cost could rise about ${k1(-N.cautiousSteps[0][1])}`, "Andrew, with Finance", "11 Dec"],
   ["AMBER", `${k(N.notInvoiced)} on the job record but on no V8s invoice`, `Upside, up to ${k(N.notInvoiced)}`, "Andrew", "11 Dec"],
   ["AMBER", `Two contracts, ${k(N.tbcContracts)} (crane; diesel and labour): invoices not seen, branch to confirm`, "Revenue at risk until invoiced", "Andrew", "11 Dec"],
+  ["AMBER", `Our staff wages: ${k(N.wages)} estimated at the labour-hire rate; PM's ${k1(N.salaryAllowance)} salary allowance to confirm`, "A few thousand either way", "Finance (payroll)", "11 Dec"],
   ["AMBER", `Smaller items: Job Connect invoices (${k(N.jobConnectEstimate)}), Premiair query (${k1(N.premiairQuery)}), pit-lane trailer (${k1(N.trailer)}), WAU aircons (cost unknown)`, "A few thousand either way", "Andrew", "18 Dec"],
-  ["GREEN", "Advanced fencing: all 11 orders complete, invoiced and matched", `Final at ${k(N.advancedTotal)}`, "Done", "Done"],
 ];
 const t6 = [[hd("Status"), hd("Item"), hd("What it could do"), hd("Owner"), hd("Due")]];
 items.forEach(([r, a, b, o, d]) => t6.push([ragCell(r), { text: a }, { text: b }, { text: o }, { text: d }]));
 s.addTable(t6, {
-  x: 0.6, y: 2.15, w: 12.1, colW: [1.0, 5.3, 3.3, 1.65, 0.85], fontSize: 14, color: HEX.dk1, valign: "middle",
-  rowH: [0.4, 0.6, 0.48, 0.4, 0.55, 0.55, 0.4],
+  x: 0.6, y: 2.15, w: 12.1, colW: [1.0, 5.2, 3.0, 2.05, 0.85], fontSize: 14, color: HEX.dk1, valign: "middle",
+  rowH: [0.4, 0.58, 0.45, 0.45, 0.58, 0.58, 0.58],
   border: { type: "solid", pt: 0.75, color: "D9D9D9" }, margin: [0.03, 0.08, 0.03, 0.08], objectName: "Table open items",
 });
-s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y: 5.85, w: 12.1, h: 0.8, rectRadius: 0.1, fill: { color: "FDE8DC" }, line: { type: "none" }, objectName: "Journal test box" });
+s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.6, y: 6.12, w: 12.1, h: 0.7, rectRadius: 0.1, fill: { color: "FDE8DC" }, line: { type: "none" }, objectName: "Journal test box" });
 s.addText([
   { text: "The one test for the journal: ", options: { bold: true } },
   { text: `STPS fencing cost from Advanced, all months, should total $${d0(N.advancedTotal)} ex GST. If it's around ${k(N.advancedTotal + N.journalAccrual)}, it's counted twice and the journal should be reversed.` },
-], { x: 0.85, y: 5.9, w: 11.6, h: 0.7, fontSize: 15, color: C.text1, margin: 0, valign: "middle", isTextBox: true, objectName: "Journal test text" });
+], { x: 0.85, y: 6.15, w: 11.6, h: 0.64, fontSize: 14, color: C.text1, margin: 0, valign: "middle", isTextBox: true, objectName: "Journal test text" });
 s.addNotes(
   `The red one is the ledger, not the job. Finance are looking at about $34k of fencing cost journalled into STPS in November. If STPS's Advanced cost totals more than ${d0(N.advancedTotal)}, it's counted twice, most likely October's accrual not reversed, and it needs reversing. ` +
-  `The ambers are paperwork to finish: carrier invoices, a few lines to bill or drop, two contracts to confirm, and some small items. ` +
+  `The ambers are paperwork to finish: carrier invoices, a few lines to bill or drop, two contracts to confirm, payroll's real cost for our own people, and some small items. ` +
   `The dates are what I'm working to so Finance has it all for the audit.`
 );
 

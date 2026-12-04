@@ -20,6 +20,22 @@ prof = r2(revF - costF)
 firm = r2(sum(c[2] for c in COST if c[5] in ('Final orders', 'Supplier invoice', 'PO', 'Invoice under query')))
 soft = r2(costF - firm)
 
+# ---- our own staff wages (Andrew, 4 Dec: "what about labour costs") ----
+# Coates wages are hours only on the record (no pay rates). Estimate: the pack's paid hours (running sheet, 14 Sep-13 Nov,
+# split by the run rules) priced at Job Connect's ordinary rate on this job, 55.70, with the same overtime bands
+# (x1.5, x2). The same method reproduces Job Connect's own labour-hire cost to the cent. Proxy until payroll gives the actual.
+WAGE_RATE = 55.70
+W = [x for x in D['labourJournal'] if x['kind'] == 'Coates wages']
+eqh = lambda x: x['normal'] + 1.5 * x['x15'] + 2 * x['x2']
+wagesBy = {b: r2(sum(eqh(x) for x in W if x['branch'] == b) * WAGE_RATE) for b in sorted({x['branch'] for x in W})}
+wages = r2(sum(wagesBy.values()))
+wageHours = {'paid': round(sum(x['normal'] + x['x15'] + x['x2'] for x in W), 1), 'equivalent': round(sum(eqh(x) for x in W), 1),
+             'people': sorted({x['who'] for x in W})}
+LH = [x for x in D['labourJournal'] if x['kind'] == 'Labour hire']
+assert abs(sum(eqh(x) * (55.70 if '55.70' in x['type'] else 53.05) for x in LH) - sum(x['labourHire'] for x in LH)) < 2.0, 'method check'
+profBefore, costBefore = prof, costF
+costF = r2(costF + wages); prof = r2(revF - costF); soft = r2(soft + wages)
+
 # ---- by branch: v1.26 branch figures + each change on its own branch ----
 br = {b['b']: {'rev': b['revenue'], 'cost': b['costs']} for b in D['branches']}
 br['TBC'] = {'rev': 0.0, 'cost': 0.0}
@@ -39,6 +55,7 @@ for c in COST:
         assert abs(sum(split.values()) - d) < 0.005, c[0]
         for b, a in split.items(): br[b]['cost'] += a
 branches = []
+for b, a in wagesBy.items(): br[b]['cost'] += a
 for b in ('KINP', 'STPS', 'NVAC', 'MEAD', 'TBC'):
     v = br[b]; v['rev'], v['cost'] = r2(v['rev']), r2(v['cost'])
     p = r2(v['rev'] - v['cost'])
@@ -53,6 +70,7 @@ groups = [
     ('Transport (carriers)', f['Carriers (transport)']),
     ('People: labour hire, salary allowance, accommodation, meals',
      f['Job Connect (labour hire)'] + f['Salary allowance'] + f['Accommodation (tracker)'] + f['Meals and expenses (tracker)']),
+    ('Our own staff wages (estimate)', wages),
     ('Other rehire, cranes and consumables',
      f['Premiair Services'] + f['United Rentals (Royal Wolf)'] + f['Queensland Forklifts'] + f['BSF Mobile Cranes']
      + f['CCI Supplies'] + f['Bunnings'] + f['Event Elec']),
@@ -70,6 +88,7 @@ noVar = r2(fence['profit'] - 34248.43)
 fence['profitWithoutVariation'] = noVar; fence['marginWithoutVariation'] = round(noVar / (fence['rev'] - 34248.43) * 100, 1)
 rest = {'rev': r2(revF - fence['rev']), 'cost': r2(costF - fence['cost'])}
 rest['profit'] = r2(rest['rev'] - rest['cost']); rest['margin'] = round(rest['profit'] / rest['rev'] * 100, 1)
+assert not any(x['contract'] == '9990776' for x in W)
 stps = next(x for x in branches if x['b'] == 'STPS')
 stpsRest = {'rev': r2(stps['rev'] - fence['rev']), 'cost': r2(stps['cost'] - fence['cost'])}
 stpsRest['profit'] = r2(stpsRest['rev'] - stpsRest['cost']); stpsRest['margin'] = round(stpsRest['profit'] / stpsRest['rev'] * 100, 1)
@@ -95,6 +114,8 @@ out = {
     'journalAccrual': 34568.70, 'variation': 34248.43,
     'branches': branches, 'costGroups': groups, 'fence': fence, 'rest': rest, 'stpsRest': stpsRest, 'shares': shares,
     'cautiousSteps': cautiousSteps, 'scenarios': scen,
+    'wages': wages, 'wagesBy': wagesBy, 'wageRate': WAGE_RATE, 'wageHours': wageHours, 'salaryAllowance': 14700.00,
+    'profitBeforeWages': profBefore, 'costsBeforeWages': costBefore, 'marginBeforeWages': round(profBefore / revF * 100, 1),
 }
 (HERE / 'numbers.json').write_text(json.dumps(out, indent=1))
 print(json.dumps(out, indent=1))
