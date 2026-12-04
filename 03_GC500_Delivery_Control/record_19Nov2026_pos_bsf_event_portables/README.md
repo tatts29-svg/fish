@@ -29,6 +29,7 @@ Amounts go on ex GST, as the record's other orders. The order screens' "Ordered"
 | 4 | `po_spec_4666580.json` | 13450 → 13453, 3 documents | `report_20261119T024332Z.json` |
 | 5 | `po_spec_4654789.json` | 13453 → 13456, 3 documents | `report_20261119T024438Z.json` |
 | 6 | `po_spec_4647983.json` | 13456 → 13459, 3 documents | `report_20261119T025121Z.json` |
+| 7 | `po_spec_4674406.json` (4 Dec 2026: Event Portables servicing, pump-outs and water trucks, 56,366.00 ex GST, quote Q6844) | 13459 → 13462, 3 documents | `report_20261204T031731Z.json` |
 
 Not known from the screens: the crane order's GL code and line unit cost (2,195.00 is 2,414.50 / 1.1). The whole-record backups are
 private, not in the repo.

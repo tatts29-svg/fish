@@ -1,0 +1,64 @@
+{
+ "author": "Andrew Fisher",
+ "started": "20261204T031718Z",
+ "mode": "dry",
+ "spec": {
+  "by": "Andrew Fisher",
+  "expect": {
+   "chargeDelta": 0,
+   "costDelta": 0
+  },
+  "basis": "Andrew Fisher, 4 Dec 2026 (his Claude chat), with a screenshot of Coates PO 4674406, during the cost clean-up now the job has finished. Not on the record. Ex GST as the record's other orders: the lines' unit costs add to 56,366.00 ex GST = 62,002.60 inc, the screen's Ordered figure.",
+  "ops": [
+   {
+    "op": "po_add",
+    "number": "4674406",
+    "patch": {
+     "supplier_name": "Event Portables",
+     "branch": "KINP",
+     "stream": "toilets",
+     "what": "Servicing, pump-outs and water trucks (quote Q6844)",
+     "amount": 56366,
+     "confirmed": true,
+     "note": "Coates PO 4674406, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, authorised Murray Vitlich, completed 26 Nov 2026, fully received and fully invoiced · water truck 1 x 6,800.00; FWF pump outs 726 x 38.50 = 27,951.00; waste tank pump outs 24 x 295.00 = 7,080.00; toilet block clean 51 x 185.00 = 9,435.00; pee panel empty 18 x 50.00 = 900.00; water truck 1 x 4,200.00; 56,366.00 ex GST, 62,002.60 inc GST (GL major 201, KINP) · against quote Q6844 (51,372.00, carried in the Event Portables estimate): 4,994.00 more · Andrew Fisher, 4 Dec 2026"
+    },
+    "why": "Andrew Fisher, 4 Dec 2026: screenshot of 4674406 in the cost clean-up (not on the record)"
+   }
+  ]
+ },
+ "stage": [
+  {
+   "op": "po_add",
+   "id": "4674406",
+   "view": {
+    "supplier": "Event Portables",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 56366,
+    "stream": "toilets",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "result": "added - ",
+   "saved": {
+    "number": "4674406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:17:27.525Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Servicing, pump-outs and water trucks (quote Q6844)",
+    "amount": 56366,
+    "confirmed": true,
+    "note": "Coates PO 4674406, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, authorised Murray Vitlich, completed 26 Nov 2026, fully received and fully invoiced · water truck 1 x 6,800.00; FWF pump outs 726 x 38.50 = 27,951.00; waste tank pump outs 24 x 295.00 = 7,080.00; toilet block clean 51 x 185.00 = 9,435.00; pee panel empty 18 x 50.00 = 900.00; water truck 1 x 4,200.00; 56,366.00 ex GST, 62,002.60 inc GST (GL major 201, KINP) · against quote Q6844 (51,372.00, carried in the Event Portables estimate): 4,994.00 more · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-04T03:17:27.525Z",
+    "updated_by": "Andrew Fisher"
+   }
+  }
+ ],
+ "plan": [
+  "stamps/po~2f~4674406",
+  "by/po~2f~4674406",
+  "purchaseOrders/4674406"
+ ]
+}
