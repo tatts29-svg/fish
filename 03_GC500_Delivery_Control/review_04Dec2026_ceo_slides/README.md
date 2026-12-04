@@ -13,7 +13,7 @@ Seven slides answering the business's question, "does GC500 make money?", from t
 5. How firm: 72.2% of cost backed by final orders, supplier invoices or POs. Cautious view 411,890.27
    (carriers 25% over minimums on the 45,870 of unpriced runs, suppliers' gear moved 2,220.44, pit-lane trailer 3,350.00);
    stress test, every estimate 20% higher, 393,864.64.
-6. Open items with status, owner and date (dates proposed by Claude for Andrew to confirm).
+6. Open items with status, owner and date (dates proposed by Claude; Andrew, 4 Dec: 'What ever u think', so they stand: 11 Dec, small items 18 Dec).
 7. For 2027: price fencing off Advanced's rates; no PO, no supply; match carrier invoices weekly.
 
 `numbers.py` works out every figure from `build_final.py`'s own data and `pack_v126.json` (private) and writes `numbers.json`;
