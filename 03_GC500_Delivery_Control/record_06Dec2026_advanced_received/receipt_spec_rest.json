@@ -1,0 +1,248 @@
+{
+ "by": "Andrew Fisher",
+ "expect": {
+  "chargeDelta": 0,
+  "costDelta": 0
+ },
+ "basis": "Andrew Fisher, 6 Dec 2026 (his Claude chat): 'treat everything we have done as complete and paid', then 'everything needs to match though you have all the data'. Every order on the record that carries an amount and is not yet receipted is marked received in full. A read-only probe on record 13477 showed no change to the page's money for any of them, one by one or all together. Receipting only: no amount, period, note or confirmation changes. The six Job Connect orders with no amount on the record are left as they are.",
+ "ops": [
+  {
+   "op": "po_receipt",
+   "number": "4647983",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Queensland Forklifts",
+    "branch": "STPS",
+    "amount": 2820
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4654789",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "amount": 950
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4655573",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Bunnings",
+    "branch": "STPS",
+    "amount": 100
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4663216",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "CCI Supplies",
+    "branch": "STPS",
+    "amount": 2538.64
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4663406",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "amount": 6340
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4666580",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "amount": 144
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4666720",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "BSF Mobile Cranes",
+    "branch": "KINP",
+    "amount": 2896
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4669481",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Bunnings",
+    "branch": "NVAC",
+    "amount": 42.33
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4670270",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Event Elec",
+    "branch": "NVAC",
+    "amount": 579.68
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4670876",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Bunnings",
+    "branch": "KINP",
+    "amount": 180
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4674399",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "amount": 2975
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4674402",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "amount": 42175
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4674406",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "amount": 56366
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4675281",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "BSF Mobile Cranes",
+    "branch": "KINP",
+    "amount": 2195
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4676389",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Queensland Forklifts",
+    "branch": "NVAC",
+    "amount": 2090
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4657010",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Job Connect",
+    "branch": "KINP",
+    "amount": 3023.7
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4660565",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_name": "Job Connect",
+    "branch": "KINP",
+    "amount": 1299.74
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+  }
+ ]
+}

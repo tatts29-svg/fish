@@ -1,0 +1,1531 @@
+{
+ "author": "Andrew Fisher",
+ "started": "20261206T065332Z",
+ "mode": "dry",
+ "spec": {
+  "by": "Andrew Fisher",
+  "expect": {
+   "chargeDelta": 0,
+   "costDelta": -26752.7
+  },
+  "basis": "Andrew Fisher, 6 Dec 2026 (his Claude chat): 'advanced all recieved', after his upload 'Advanced_Fencing.xlsx' (Coates PO lines, sha256 030876221e45370f...): all 11 Advanced orders Qty Received 1, Qty Invoiced 1, GL 201.STPS.2127. The six construction-week orders are already receipted in full on the record; these five are not. Receipting only: no amount, period, note or confirmation changes.",
+  "ops": [
+   {
+    "op": "po_receipt",
+    "number": "4647522",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_code": "ZINC001",
+     "supplier_name": "Advanced Temporary Fencing",
+     "branch": "STPS",
+     "amount": 80762
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4647523",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_code": "ZINC001",
+     "supplier_name": "Advanced Temporary Fencing",
+     "branch": "STPS",
+     "amount": 17035
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4647525",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_code": "ZINC001",
+     "supplier_name": "Advanced Temporary Fencing",
+     "branch": "STPS",
+     "amount": 7600
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4647527",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_code": "ZINC001",
+     "supplier_name": "Advanced Temporary Fencing",
+     "branch": "STPS",
+     "amount": 8800
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4658850",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_code": "ZINC001",
+     "supplier_name": "Advanced Temporary Fencing",
+     "branch": "STPS",
+     "amount": 195
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+   }
+  ]
+ },
+ "stage": [
+  {
+   "op": "po_receipt",
+   "id": "4647522",
+   "before": {
+    "number": "4647522",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:12:25.206Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "period": "Event week",
+    "programme_sheet": "EVENT WEEK",
+    "kind": "subhire",
+    "invoice_no": null,
+    "amount": 80762,
+    "note": "GC500 Event week · work 19-25 Oct 2026, including the race-day crew 24493-24495 (63 h standard + 147.5 h overtime at $142) · Advanced's re-issued invoice-totals sheet $80,762.00 ex GST, settled 4 Nov 2026 · Coates PO 4647522 'GC500 26' Event Week', 88,838.20 inc GST, authorised Murray Vitlich, completed 9 Nov 2026, fully received and fully invoiced · Andrew Fisher, 19 Nov 2026",
+    "confirmed": true,
+    "stream": "fencing",
+    "what": "Event week",
+    "updated_at": "2026-11-19T02:12:25.206Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 80762,
+    "stream": "fencing",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4647522",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:12:25.206Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "period": "Event week",
+    "programme_sheet": "EVENT WEEK",
+    "kind": "subhire",
+    "invoice_no": null,
+    "amount": 80762,
+    "note": "GC500 Event week · work 19-25 Oct 2026, including the race-day crew 24493-24495 (63 h standard + 147.5 h overtime at $142) · Advanced's re-issued invoice-totals sheet $80,762.00 ex GST, settled 4 Nov 2026 · Coates PO 4647522 'GC500 26' Event Week', 88,838.20 inc GST, authorised Murray Vitlich, completed 9 Nov 2026, fully received and fully invoiced · Andrew Fisher, 19 Nov 2026",
+    "confirmed": true,
+    "stream": "fencing",
+    "what": "Event week",
+    "updated_at": "2026-12-06T06:53:42.484Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4647523",
+   "before": {
+    "number": "4647523",
+    "by": "Andrew Fisher",
+    "at": "2026-11-16T02:43:22.327Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "period": "Demob week 1",
+    "programme_sheet": "DECON WK1",
+    "kind": "subhire",
+    "invoice_no": null,
+    "amount": 17035,
+    "note": "",
+    "confirmed": true,
+    "stream": "fencing",
+    "what": "Demob week 1",
+    "updated_at": "2026-11-16T02:57:44.405Z",
+    "updated_by": "Andrew Fisher via Claude",
+    "supplier_pricing": {
+     "schema": 1,
+     "currency": "AUD",
+     "basis": "ex GST",
+     "source": {
+      "file": "Copy_of_P003-25003-01-GC600_2026_Coates_Hire_Fencing_Programme_-_DECON_WEEK_1_-_INV_TOTALS_-_06-11-2026_-_UPDATE.pdf",
+      "sha256": "c6e6604a89dc4e903df03e777a5c39e2846649a8d1a41fdf12aed1e431cf6240",
+      "date": "2026-11-06",
+      "page": 1,
+      "author": "Andrew Fisher",
+      "sheet": "GC500 - COATES HIRE - FENCING INSTALLATION PROGRAMME (DECON WK1) - INV TOTALS - UPDATE",
+      "po_as_printed": "4647523",
+      "invoice_total_as_printed": 17035,
+      "supplied": "Andrew Fisher, 16 Nov 2026"
+     },
+     "records": [
+      {
+       "book": "red",
+       "id": "F-AF-0074",
+       "number": "36777",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 82.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 825
+        },
+        {
+         "column": "v_gates",
+         "name": "Vehicle gate including one wheel",
+         "qty": 5,
+         "unit": "each",
+         "rate": 50,
+         "amount": 250
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0073",
+       "number": "36775",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 90,
+         "unit": "m",
+         "rate": 10,
+         "amount": 900
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0087",
+       "number": "36774",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 37.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 375
+        },
+        {
+         "column": "v_gates",
+         "name": "Vehicle gate including one wheel",
+         "qty": 6,
+         "unit": "each",
+         "rate": 50,
+         "amount": 300
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0086",
+       "number": "36773",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 20,
+         "unit": "m",
+         "rate": 10,
+         "amount": 200
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0085",
+       "number": "36772",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 102.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 1025
+        },
+        {
+         "column": "v_gates",
+         "name": "Vehicle gate including one wheel",
+         "qty": 2,
+         "unit": "each",
+         "rate": 50,
+         "amount": 100
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0078",
+       "number": "36781",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 45,
+         "unit": "m",
+         "rate": 10,
+         "amount": 450
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0076",
+       "number": "36779",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 258.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 2585
+        },
+        {
+         "column": "v_gates",
+         "name": "Vehicle gate including one wheel",
+         "qty": 6,
+         "unit": "each",
+         "rate": 50,
+         "amount": 300
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0075",
+       "number": "36778",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 127.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 1275
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0080",
+       "number": "36783",
+       "date": "2026-10-29",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 35,
+         "unit": "m",
+         "rate": 10,
+         "amount": 350
+        }
+       ],
+       "sheet_date": "2026-10-28"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0079",
+       "number": "36782",
+       "date": "2026-10-29",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 140,
+         "unit": "m",
+         "rate": 10,
+         "amount": 1400
+        }
+       ],
+       "sheet_date": "2026-10-28"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0081",
+       "number": "36784",
+       "date": "2026-10-30",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 60,
+         "unit": "m",
+         "rate": 10,
+         "amount": 600
+        }
+       ],
+       "sheet_date": "2026-10-29"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0019",
+       "number": "24496",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 0.75,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 75
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0020",
+       "number": "24497",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 3.75,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 375
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0021",
+       "number": "24498",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 2.25,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 225
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0022",
+       "number": "24499",
+       "date": "2026-10-27",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 0.25,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 25
+        }
+       ],
+       "sheet_date": "2026-10-26"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0023",
+       "number": "24500",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 4.5,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 450
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0025",
+       "number": "24002",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 1.5,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 150
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0024",
+       "number": "24001",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 1,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 100
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0029",
+       "number": "24007",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 27,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 2700
+        }
+       ]
+      }
+     ],
+     "extras": [
+      {
+       "id": "team-leader-2026-10-26",
+       "date": "2026-10-26",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-10-27",
+       "date": "2026-10-27",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-10-28",
+       "date": "2026-10-28",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-10-29",
+       "date": "2026-10-29",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-10-30",
+       "date": "2026-10-30",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      }
+     ],
+     "total": 17035,
+     "supplier_code": "ZINC001",
+     "branch": "STPS",
+     "author": "Andrew Fisher"
+    }
+   },
+   "view": {
+    "supplier": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 17035,
+    "stream": "fencing",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "updated_by",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4647523",
+    "by": "Andrew Fisher",
+    "at": "2026-11-16T02:43:22.327Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "period": "Demob week 1",
+    "programme_sheet": "DECON WK1",
+    "kind": "subhire",
+    "invoice_no": null,
+    "amount": 17035,
+    "note": "",
+    "confirmed": true,
+    "stream": "fencing",
+    "what": "Demob week 1",
+    "updated_at": "2026-12-06T06:53:42.773Z",
+    "updated_by": "Andrew Fisher",
+    "supplier_pricing": {
+     "schema": 1,
+     "currency": "AUD",
+     "basis": "ex GST",
+     "source": {
+      "file": "Copy_of_P003-25003-01-GC600_2026_Coates_Hire_Fencing_Programme_-_DECON_WEEK_1_-_INV_TOTALS_-_06-11-2026_-_UPDATE.pdf",
+      "sha256": "c6e6604a89dc4e903df03e777a5c39e2846649a8d1a41fdf12aed1e431cf6240",
+      "date": "2026-11-06",
+      "page": 1,
+      "author": "Andrew Fisher",
+      "sheet": "GC500 - COATES HIRE - FENCING INSTALLATION PROGRAMME (DECON WK1) - INV TOTALS - UPDATE",
+      "po_as_printed": "4647523",
+      "invoice_total_as_printed": 17035,
+      "supplied": "Andrew Fisher, 16 Nov 2026"
+     },
+     "records": [
+      {
+       "book": "red",
+       "id": "F-AF-0074",
+       "number": "36777",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 82.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 825
+        },
+        {
+         "column": "v_gates",
+         "name": "Vehicle gate including one wheel",
+         "qty": 5,
+         "unit": "each",
+         "rate": 50,
+         "amount": 250
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0073",
+       "number": "36775",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 90,
+         "unit": "m",
+         "rate": 10,
+         "amount": 900
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0087",
+       "number": "36774",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 37.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 375
+        },
+        {
+         "column": "v_gates",
+         "name": "Vehicle gate including one wheel",
+         "qty": 6,
+         "unit": "each",
+         "rate": 50,
+         "amount": 300
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0086",
+       "number": "36773",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 20,
+         "unit": "m",
+         "rate": 10,
+         "amount": 200
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0085",
+       "number": "36772",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 102.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 1025
+        },
+        {
+         "column": "v_gates",
+         "name": "Vehicle gate including one wheel",
+         "qty": 2,
+         "unit": "each",
+         "rate": 50,
+         "amount": 100
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0078",
+       "number": "36781",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 45,
+         "unit": "m",
+         "rate": 10,
+         "amount": 450
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0076",
+       "number": "36779",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 258.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 2585
+        },
+        {
+         "column": "v_gates",
+         "name": "Vehicle gate including one wheel",
+         "qty": 6,
+         "unit": "each",
+         "rate": 50,
+         "amount": 300
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0075",
+       "number": "36778",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 127.5,
+         "unit": "m",
+         "rate": 10,
+         "amount": 1275
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0080",
+       "number": "36783",
+       "date": "2026-10-29",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 35,
+         "unit": "m",
+         "rate": 10,
+         "amount": 350
+        }
+       ],
+       "sheet_date": "2026-10-28"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0079",
+       "number": "36782",
+       "date": "2026-10-29",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 140,
+         "unit": "m",
+         "rate": 10,
+         "amount": 1400
+        }
+       ],
+       "sheet_date": "2026-10-28"
+      },
+      {
+       "book": "red",
+       "id": "F-AF-0081",
+       "number": "36784",
+       "date": "2026-10-30",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "clean",
+         "name": "Clean temporary fencing",
+         "qty": 60,
+         "unit": "m",
+         "rate": 10,
+         "amount": 600
+        }
+       ],
+       "sheet_date": "2026-10-29"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0019",
+       "number": "24496",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 0.75,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 75
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0020",
+       "number": "24497",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 3.75,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 375
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0021",
+       "number": "24498",
+       "date": "2026-10-26",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 2.25,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 225
+        }
+       ],
+       "sheet_date": "2026-10-25"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0022",
+       "number": "24499",
+       "date": "2026-10-27",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 0.25,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 25
+        }
+       ],
+       "sheet_date": "2026-10-26"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0023",
+       "number": "24500",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 4.5,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 450
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0025",
+       "number": "24002",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 1.5,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 150
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0024",
+       "number": "24001",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 1,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 100
+        }
+       ],
+       "sheet_date": "2026-10-27"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0029",
+       "number": "24007",
+       "date": "2026-10-28",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 27,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 2700
+        }
+       ]
+      }
+     ],
+     "extras": [
+      {
+       "id": "team-leader-2026-10-26",
+       "date": "2026-10-26",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-10-27",
+       "date": "2026-10-27",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-10-28",
+       "date": "2026-10-28",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-10-29",
+       "date": "2026-10-29",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-10-30",
+       "date": "2026-10-30",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      }
+     ],
+     "total": 17035,
+     "supplier_code": "ZINC001",
+     "branch": "STPS",
+     "author": "Andrew Fisher"
+    },
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4647525",
+   "before": {
+    "number": "4647525",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T01:11:44.612Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "kind": "subhire",
+    "stream": "fencing",
+    "what": "Demob week 2",
+    "period": "Demob week 2",
+    "programme_sheet": "DECON WK2",
+    "amount": 7600,
+    "confirmed": true,
+    "note": "GC500 Demob week 2 · work 2-6 Nov 2026 · Advanced's invoice-totals sheet dated 10/11/2026 $7,600.00: hire agreements 36785 and 36786 $1,450.00 (36785's 2 gates at $50), service notes 24003, 24004, 24005 5.0 h $500.00, Phillip Park loading 2, 4, 5, 6 Nov 36.5 h $3,650.00 (signed 24006), team leader 2 a day x 5 days $2,000.00 · approved as invoiced by Andrew Fisher 19 Nov 2026 · line-by-line sheet to follow when the sheet is re-supplied · receipt and payment not yet recorded",
+    "updated_at": "2026-11-19T01:11:44.612Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 7600,
+    "stream": "fencing",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4647525",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T01:11:44.612Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "kind": "subhire",
+    "stream": "fencing",
+    "what": "Demob week 2",
+    "period": "Demob week 2",
+    "programme_sheet": "DECON WK2",
+    "amount": 7600,
+    "confirmed": true,
+    "note": "GC500 Demob week 2 · work 2-6 Nov 2026 · Advanced's invoice-totals sheet dated 10/11/2026 $7,600.00: hire agreements 36785 and 36786 $1,450.00 (36785's 2 gates at $50), service notes 24003, 24004, 24005 5.0 h $500.00, Phillip Park loading 2, 4, 5, 6 Nov 36.5 h $3,650.00 (signed 24006), team leader 2 a day x 5 days $2,000.00 · approved as invoiced by Andrew Fisher 19 Nov 2026 · line-by-line sheet to follow when the sheet is re-supplied · receipt and payment not yet recorded",
+    "updated_at": "2026-12-06T06:53:42.972Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4647527",
+   "before": {
+    "number": "4647527",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T01:11:44.767Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "kind": "subhire",
+    "stream": "fencing",
+    "what": "Demob week 3",
+    "period": "Demob week 3",
+    "programme_sheet": "DECON WK3",
+    "amount": 8800,
+    "confirmed": true,
+    "note": "GC500 Demob week 3 · work 9-13 Nov 2026 (and 3 Nov, missed from week 2) · Advanced's invoice-totals sheet dated 17/11/2026 $8,800.00: loading/unloading at the Advanced compound 68.0 h $6,800.00 (signed 24008 62.0 h; 24006 Tue 3 Nov 6.0 h), team leader 2 a day x 5 days $2,000.00 (no signed paper, billed as every week) · approved as invoiced by Andrew Fisher 19 Nov 2026 · receipt and payment not yet recorded",
+    "updated_at": "2026-11-19T01:14:05.037Z",
+    "updated_by": "Andrew Fisher via Claude",
+    "supplier_pricing": {
+     "schema": 1,
+     "currency": "AUD",
+     "basis": "ex GST",
+     "source": {
+      "file": "Copy_of_P003-25003-01-GC600_2026_Coates_Hire_Fencing_Programme_-_DECON_WK3_-_INV_TOTALS_-_17-11-2026.pdf",
+      "sha256": "2e89fdb59e978d5cb0e87215f178de1fc3f692f3389b6b7f13435fbe578c58e9",
+      "date": "2026-11-17",
+      "page": 1,
+      "author": "Andrew Fisher",
+      "sheet": "GC500 - COATES HIRE - FENCING INSTALLATION PROGRAMME (DECON WK3) - INV TOTALS",
+      "po_as_printed": "4647527",
+      "invoice_total_as_printed": 8800,
+      "supplied": "Andrew Fisher, 19 Nov 2026",
+      "notes": [
+       "24008: the sheet bills it on five rows, PW3 Mon 9 Nov 11.00 h, Tue 10 Nov 9.50 h, Wed 11.50 h, Thu 12 Nov 21.00 h (x 2-men), Fri 13 Nov 9.00 h, 62.0 h, as 'Phillip Park - Loading/Unloading Duties'; the signed service note (Advanced Compound, 9-13 Nov) carries the same days and hours, Thu 10.5 h + Daniel 10.5 h (Advanced's man, Andrew 13 Nov). Recorded under its first day, 9 Nov.",
+       "24006: the sheet bills PW2 Tue 3 Nov 6.00 h, 'Time sheet missed from PW2'; the signed service note (Advanced Compound, 2-6 Nov) carries Tue 6 h, starred 'Added to Decon Wk3'. The week 2 sheet (PO 4647525) billed 2, 4, 5 and 6 Nov only, so 3 Nov is billed once. 24006 is recorded under its first day, 2 Nov; the 6.0 h allocated here are its 3 Nov hours.",
+       "Team leader: the sheet bills 2.0 a day on each of its PW3 rows, Mon 9 - Fri 13 Nov (2 a day x 5 days x $200 = $2,000.00); no signed paper carries it; billed and paid the same way as the construction weeks and demob week 1. Approved by Andrew Fisher 19 Nov 2026.",
+       "All hours at the standard $100.00/h; nothing at the $142.00 rate. No hire agreements, metres, removals or gates on this sheet.",
+       "The sheet adds to $8,800.00 (labour 68.00 h x $100 = $6,800.00; team leader 10 x $200 = $2,000.00); approved as invoiced by Andrew Fisher 19 Nov 2026 ('approved')."
+      ],
+      "tax_basis_note": "Allocated as ex GST under the project convention in AGENTS.md, as the construction weeks' sheets.",
+      "invoice_status": "Supplier invoice number and tax invoice not supplied. Approved by Andrew Fisher at $8,800.00 on 19 Nov 2026; no receipt or payment is asserted.",
+      "review_items": []
+     },
+     "records": [
+      {
+       "book": "green",
+       "id": "N-AF-0030",
+       "number": "24006",
+       "date": "2026-11-02",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 6,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 600
+        }
+       ],
+       "sheet_date": "2026-11-03"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0031",
+       "number": "24008",
+       "date": "2026-11-09",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 62,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 6200
+        }
+       ],
+       "sheet_date": "2026-11-09"
+      }
+     ],
+     "extras": [
+      {
+       "id": "team-leader-2026-11-09",
+       "date": "2026-11-09",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-11-10",
+       "date": "2026-11-10",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-11-11",
+       "date": "2026-11-11",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-11-12",
+       "date": "2026-11-12",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-11-13",
+       "date": "2026-11-13",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      }
+     ],
+     "total": 8800,
+     "supplier_code": "ZINC001",
+     "branch": "STPS",
+     "author": "Andrew Fisher"
+    }
+   },
+   "view": {
+    "supplier": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 8800,
+    "stream": "fencing",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "updated_by",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4647527",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T01:11:44.767Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "kind": "subhire",
+    "stream": "fencing",
+    "what": "Demob week 3",
+    "period": "Demob week 3",
+    "programme_sheet": "DECON WK3",
+    "amount": 8800,
+    "confirmed": true,
+    "note": "GC500 Demob week 3 · work 9-13 Nov 2026 (and 3 Nov, missed from week 2) · Advanced's invoice-totals sheet dated 17/11/2026 $8,800.00: loading/unloading at the Advanced compound 68.0 h $6,800.00 (signed 24008 62.0 h; 24006 Tue 3 Nov 6.0 h), team leader 2 a day x 5 days $2,000.00 (no signed paper, billed as every week) · approved as invoiced by Andrew Fisher 19 Nov 2026 · receipt and payment not yet recorded",
+    "updated_at": "2026-12-06T06:53:43.124Z",
+    "updated_by": "Andrew Fisher",
+    "supplier_pricing": {
+     "schema": 1,
+     "currency": "AUD",
+     "basis": "ex GST",
+     "source": {
+      "file": "Copy_of_P003-25003-01-GC600_2026_Coates_Hire_Fencing_Programme_-_DECON_WK3_-_INV_TOTALS_-_17-11-2026.pdf",
+      "sha256": "2e89fdb59e978d5cb0e87215f178de1fc3f692f3389b6b7f13435fbe578c58e9",
+      "date": "2026-11-17",
+      "page": 1,
+      "author": "Andrew Fisher",
+      "sheet": "GC500 - COATES HIRE - FENCING INSTALLATION PROGRAMME (DECON WK3) - INV TOTALS",
+      "po_as_printed": "4647527",
+      "invoice_total_as_printed": 8800,
+      "supplied": "Andrew Fisher, 19 Nov 2026",
+      "notes": [
+       "24008: the sheet bills it on five rows, PW3 Mon 9 Nov 11.00 h, Tue 10 Nov 9.50 h, Wed 11.50 h, Thu 12 Nov 21.00 h (x 2-men), Fri 13 Nov 9.00 h, 62.0 h, as 'Phillip Park - Loading/Unloading Duties'; the signed service note (Advanced Compound, 9-13 Nov) carries the same days and hours, Thu 10.5 h + Daniel 10.5 h (Advanced's man, Andrew 13 Nov). Recorded under its first day, 9 Nov.",
+       "24006: the sheet bills PW2 Tue 3 Nov 6.00 h, 'Time sheet missed from PW2'; the signed service note (Advanced Compound, 2-6 Nov) carries Tue 6 h, starred 'Added to Decon Wk3'. The week 2 sheet (PO 4647525) billed 2, 4, 5 and 6 Nov only, so 3 Nov is billed once. 24006 is recorded under its first day, 2 Nov; the 6.0 h allocated here are its 3 Nov hours.",
+       "Team leader: the sheet bills 2.0 a day on each of its PW3 rows, Mon 9 - Fri 13 Nov (2 a day x 5 days x $200 = $2,000.00); no signed paper carries it; billed and paid the same way as the construction weeks and demob week 1. Approved by Andrew Fisher 19 Nov 2026.",
+       "All hours at the standard $100.00/h; nothing at the $142.00 rate. No hire agreements, metres, removals or gates on this sheet.",
+       "The sheet adds to $8,800.00 (labour 68.00 h x $100 = $6,800.00; team leader 10 x $200 = $2,000.00); approved as invoiced by Andrew Fisher 19 Nov 2026 ('approved')."
+      ],
+      "tax_basis_note": "Allocated as ex GST under the project convention in AGENTS.md, as the construction weeks' sheets.",
+      "invoice_status": "Supplier invoice number and tax invoice not supplied. Approved by Andrew Fisher at $8,800.00 on 19 Nov 2026; no receipt or payment is asserted.",
+      "review_items": []
+     },
+     "records": [
+      {
+       "book": "green",
+       "id": "N-AF-0030",
+       "number": "24006",
+       "date": "2026-11-02",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 6,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 600
+        }
+       ],
+       "sheet_date": "2026-11-03"
+      },
+      {
+       "book": "green",
+       "id": "N-AF-0031",
+       "number": "24008",
+       "date": "2026-11-09",
+       "source_page": 1,
+       "lines": [
+        {
+         "column": "labour",
+         "name": "Installer labour",
+         "qty": 62,
+         "unit": "hours",
+         "rate": 100,
+         "amount": 6200
+        }
+       ],
+       "sheet_date": "2026-11-09"
+      }
+     ],
+     "extras": [
+      {
+       "id": "team-leader-2026-11-09",
+       "date": "2026-11-09",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-11-10",
+       "date": "2026-11-10",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-11-11",
+       "date": "2026-11-11",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-11-12",
+       "date": "2026-11-12",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      },
+      {
+       "id": "team-leader-2026-11-13",
+       "date": "2026-11-13",
+       "column": "team_leader",
+       "name": "Team leader — daily supplier charge",
+       "qty": 2,
+       "unit": "day",
+       "rate": 200,
+       "amount": 400
+      }
+     ],
+     "total": 8800,
+     "supplier_code": "ZINC001",
+     "branch": "STPS",
+     "author": "Andrew Fisher"
+    },
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4658850",
+   "before": {
+    "number": "4658850",
+    "by": "Andrew Fisher (via Claude)",
+    "at": "2026-09-29T05:52:20.308Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "period": null,
+    "confirmed": false,
+    "updated_at": "2026-10-14T18:53:39.761Z",
+    "updated_by": "Andrew Fisher",
+    "programme_sheet": null,
+    "invoice_no": "4922343",
+    "amount": 195,
+    "note": "INV 93920 - partial Collection",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":195,\"period\":null,\"programme_sheet\":null,\"invoice_no\":\"4922343\",\"supplier_code\":\"ZINC001\",\"supplier_name\":\"Advanced Temporary Fencing\",\"branch\":\"STPS\",\"stream\":null,\"revenue_branch\":null,\"confirmed\":false,\"what\":null,\"note\":\"INV 93920 - partial Collection\",\"supplier_pricing\":null}"
+    }
+   },
+   "view": {
+    "supplier": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 195,
+    "confirmed": false,
+    "by": "Andrew Fisher (via Claude)"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4658850",
+    "by": "Andrew Fisher (via Claude)",
+    "at": "2026-09-29T05:52:20.308Z",
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "period": null,
+    "confirmed": false,
+    "updated_at": "2026-12-06T06:53:43.252Z",
+    "updated_by": "Andrew Fisher",
+    "programme_sheet": null,
+    "invoice_no": "4922343",
+    "amount": 195,
+    "note": "INV 93920 - partial Collection",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":195,\"period\":null,\"programme_sheet\":null,\"invoice_no\":\"4922343\",\"supplier_code\":\"ZINC001\",\"supplier_name\":\"Advanced Temporary Fencing\",\"branch\":\"STPS\",\"stream\":null,\"revenue_branch\":null,\"confirmed\":false,\"what\":null,\"note\":\"INV 93920 - partial Collection\",\"supplier_pricing\":null}"
+    },
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  }
+ ],
+ "plan": [
+  "stamps/po~2f~4658850",
+  "stamps/po~2f~4647523",
+  "stamps/po~2f~4647525",
+  "stamps/po~2f~4647527",
+  "stamps/po~2f~4647522",
+  "by/po~2f~4647523",
+  "by/po~2f~4647527",
+  "purchaseOrders/4647522",
+  "purchaseOrders/4647523",
+  "purchaseOrders/4647525",
+  "purchaseOrders/4647527",
+  "purchaseOrders/4658850"
+ ]
+}

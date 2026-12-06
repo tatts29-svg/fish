@@ -1,0 +1,1993 @@
+{
+ "author": "Andrew Fisher",
+ "started": "20261206T065617Z",
+ "finished": "2026-12-06T06:56:35.732Z",
+ "mode": "apply",
+ "spec": {
+  "by": "Andrew Fisher",
+  "expect": {
+   "chargeDelta": 0,
+   "costDelta": 0
+  },
+  "basis": "Andrew Fisher, 6 Dec 2026 (his Claude chat): 'treat everything we have done as complete and paid', then 'everything needs to match though you have all the data'. Every order on the record that carries an amount and is not yet receipted is marked received in full. A read-only probe on record 13477 showed no change to the page's money for any of them, one by one or all together. Receipting only: no amount, period, note or confirmation changes. The six Job Connect orders with no amount on the record are left as they are.",
+  "ops": [
+   {
+    "op": "po_receipt",
+    "number": "4647983",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Queensland Forklifts",
+     "branch": "STPS",
+     "amount": 2820
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4654789",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Queensland Forklifts",
+     "branch": "MEAD",
+     "amount": 950
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4655573",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Bunnings",
+     "branch": "STPS",
+     "amount": 100
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4663216",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "CCI Supplies",
+     "branch": "STPS",
+     "amount": 2538.64
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4663406",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Event Portables",
+     "branch": "KINP",
+     "amount": 6340
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4666580",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Queensland Forklifts",
+     "branch": "MEAD",
+     "amount": 144
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4666720",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "BSF Mobile Cranes",
+     "branch": "KINP",
+     "amount": 2896
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4669481",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Bunnings",
+     "branch": "NVAC",
+     "amount": 42.33
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4670270",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Event Elec",
+     "branch": "NVAC",
+     "amount": 579.68
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4670876",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Bunnings",
+     "branch": "KINP",
+     "amount": 180
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4674399",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Event Portables",
+     "branch": "KINP",
+     "amount": 2975
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4674402",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Event Portables",
+     "branch": "KINP",
+     "amount": 42175
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4674406",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Event Portables",
+     "branch": "KINP",
+     "amount": 56366
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4675281",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "BSF Mobile Cranes",
+     "branch": "KINP",
+     "amount": 2195
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4676389",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Queensland Forklifts",
+     "branch": "NVAC",
+     "amount": 2090
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4657010",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Job Connect",
+     "branch": "KINP",
+     "amount": 3023.7
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   },
+   {
+    "op": "po_receipt",
+    "number": "4660565",
+    "patch": {
+     "receipted": "full",
+     "receipted_amount": null
+    },
+    "expect": {
+     "supplier_name": "Job Connect",
+     "branch": "KINP",
+     "amount": 1299.74
+    },
+    "why": "Andrew Fisher, 6 Dec 2026: 'treat everything we have done as complete and paid'; 'everything needs to match'"
+   }
+  ]
+ },
+ "pageSha256": "f3eea79feba6c463f4337487bcca5b43dd7e143e81fc6e409a8d8134121ab78d",
+ "version": {
+  "before": 13477,
+  "after": 13511
+ },
+ "updated": {
+  "before": "2026-12-06T06:54:08.612Z",
+  "after": "2026-12-06T06:56:34.797Z"
+ },
+ "stage": [
+  {
+   "op": "po_receipt",
+   "id": "4647983",
+   "before": {
+    "number": "4647983",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:51:30.980Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "STPS",
+    "stream": "fencing",
+    "what": "5 t forklift hire for the fencing (Phillip Park)",
+    "amount": 2820,
+    "confirmed": true,
+    "note": "Coates PO 4647983, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'HS 9961976 V8'S', three lines 'hire of 5t forklift 1.8 tynnes approx' 3, 4 and 2 (weeks; the rest of each description is cut off on the screen), ordered by Ross Saxelby, created 3 Sep 2026, confirmed and ordered 6 Oct 2026, authorised Kephren Izzard · 3,102.00 inc GST, 2,820.00 ex GST (as in the P&L pack: Sep 900.00, Oct 1,320.00, Nov 600.00 from the hire start on 11 Sep) · partly received: 990.00 inc GST (900.00 ex), 2,112.00 inc GST (1,920.00 ex) outstanding, not yet invoiced · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:51:30.980Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Queensland Forklifts",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 2820,
+    "stream": "fencing",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4647983",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:51:30.980Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "STPS",
+    "stream": "fencing",
+    "what": "5 t forklift hire for the fencing (Phillip Park)",
+    "amount": 2820,
+    "confirmed": true,
+    "note": "Coates PO 4647983, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'HS 9961976 V8'S', three lines 'hire of 5t forklift 1.8 tynnes approx' 3, 4 and 2 (weeks; the rest of each description is cut off on the screen), ordered by Ross Saxelby, created 3 Sep 2026, confirmed and ordered 6 Oct 2026, authorised Kephren Izzard · 3,102.00 inc GST, 2,820.00 ex GST (as in the P&L pack: Sep 900.00, Oct 1,320.00, Nov 600.00 from the hire start on 11 Sep) · partly received: 990.00 inc GST (900.00 ex), 2,112.00 inc GST (1,920.00 ex) outstanding, not yet invoiced · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:27.042Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4654789",
+   "before": {
+    "number": "4654789",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:44:48.018Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "stream": "other",
+    "what": "Forklift buggy for Coates' use (9961976)",
+    "amount": 950,
+    "confirmed": true,
+    "note": "Coates PO 4654789, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'v8's build', line 1 'forklift buggey for coates use 9961976', ordered by Ross Saxelby, created 17 Sep 2026, confirmed and ordered 6 Oct 2026, authorised Kephren Izzard, completed 8 Oct 2026, fully received and fully invoiced · 1,045.00 inc GST, 950.00 ex GST (as in the P&L pack, which labels it AT009, 17-18 Sep) · Coates' own use on 9961976 (its forklift lines are at 0.00, not charged to the V8s) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:44:48.018Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Queensland Forklifts",
+    "branch": "MEAD",
+    "revenue_branch": null,
+    "amount": 950,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4654789",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:44:48.018Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "stream": "other",
+    "what": "Forklift buggy for Coates' use (9961976)",
+    "amount": 950,
+    "confirmed": true,
+    "note": "Coates PO 4654789, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'v8's build', line 1 'forklift buggey for coates use 9961976', ordered by Ross Saxelby, created 17 Sep 2026, confirmed and ordered 6 Oct 2026, authorised Kephren Izzard, completed 8 Oct 2026, fully received and fully invoiced · 1,045.00 inc GST, 950.00 ex GST (as in the P&L pack, which labels it AT009, 17-18 Sep) · Coates' own use on 9961976 (its forklift lines are at 0.00, not charged to the V8s) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:27.235Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4655573",
+   "before": {
+    "number": "4655573",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.337Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Star pickets 1200 mm (10)",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 100,
+    "confirmed": true,
+    "note": "GL 201.STPS.2144.0 Consumables - Held for Resale · PO 18 Sep 2026 · 110.00 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:39.337Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Bunnings",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 100,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4655573",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.337Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Star pickets 1200 mm (10)",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 100,
+    "confirmed": true,
+    "note": "GL 201.STPS.2144.0 Consumables - Held for Resale · PO 18 Sep 2026 · 110.00 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:27.421Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4663216",
+   "before": {
+    "number": "4663216",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.166Z",
+    "supplier_name": "CCI Supplies",
+    "stream": "other",
+    "what": "Cable ties for the GC500 fencing",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 2538.64,
+    "confirmed": true,
+    "note": "GL 201.STPS.2144.0 Consumables - Held for Resale · PO 7 Oct 2026 · 2,792.50 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:39.166Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "CCI Supplies",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 2538.64,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4663216",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.166Z",
+    "supplier_name": "CCI Supplies",
+    "stream": "other",
+    "what": "Cable ties for the GC500 fencing",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 2538.64,
+    "confirmed": true,
+    "note": "GL 201.STPS.2144.0 Consumables - Held for Resale · PO 7 Oct 2026 · 2,792.50 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:27.605Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4663406",
+   "before": {
+    "number": "4663406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:19:24.972Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Additional after-event pump-outs",
+    "amount": 6340,
+    "confirmed": true,
+    "note": "Coates PO 4663406, supplier EVE019, ref 'GC500 2026', line 'Additional after event pumpouts' 1 x 6,340.00, ordered by Brenden Meek, created 7 Oct 2026, ordered 27 Nov 2026, authorised Kephren Izzard, completed 30 Nov 2026, fully received and fully invoiced · 6,340.00 ex GST, 6,974.00 inc GST (GL major 201, KINP) · not in any of the four Event Portables quotes (Q6844-Q6847): a cost on top of them · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-04T03:19:24.972Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Event Portables",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 6340,
+    "stream": "toilets",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4663406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:19:24.972Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Additional after-event pump-outs",
+    "amount": 6340,
+    "confirmed": true,
+    "note": "Coates PO 4663406, supplier EVE019, ref 'GC500 2026', line 'Additional after event pumpouts' 1 x 6,340.00, ordered by Brenden Meek, created 7 Oct 2026, ordered 27 Nov 2026, authorised Kephren Izzard, completed 30 Nov 2026, fully received and fully invoiced · 6,340.00 ex GST, 6,974.00 inc GST (GL major 201, KINP) · not in any of the four Event Portables quotes (Q6844-Q6847): a cost on top of them · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-06T06:56:27.786Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4666580",
+   "before": {
+    "number": "4666580",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:43:40.885Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "stream": "other",
+    "what": "Gold Coast Supercars Broadcast (description cut off on screen)",
+    "amount": 144,
+    "confirmed": true,
+    "note": "Coates PO 4666580, supplier QUE011 Queensland Forklifts Pty Ltd, line 1 'Gold Coast Supercars Broadcast Slipp...' (the rest of the description is cut off on the screen), ordered and authorised by Brenden Meek, created 14 Oct 2026, confirmed, ordered and completed 3 Nov 2026, fully received and fully invoiced · 158.40 inc GST, 144.00 ex GST taken as 158.40 / 1.1 · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:43:40.885Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Queensland Forklifts",
+    "branch": "MEAD",
+    "revenue_branch": null,
+    "amount": 144,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4666580",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:43:40.885Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "stream": "other",
+    "what": "Gold Coast Supercars Broadcast (description cut off on screen)",
+    "amount": 144,
+    "confirmed": true,
+    "note": "Coates PO 4666580, supplier QUE011 Queensland Forklifts Pty Ltd, line 1 'Gold Coast Supercars Broadcast Slipp...' (the rest of the description is cut off on the screen), ordered and authorised by Brenden Meek, created 14 Oct 2026, confirmed, ordered and completed 3 Nov 2026, fully received and fully invoiced · 158.40 inc GST, 144.00 ex GST taken as 158.40 / 1.1 · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:27.964Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4666720",
+   "before": {
+    "number": "4666720",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:38.761Z",
+    "supplier_name": "BSF Mobile Cranes",
+    "stream": "other",
+    "what": "GC500 building unloads (crane)",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 2896,
+    "confirmed": true,
+    "note": "GL 201.KINP.2144.0 Consumables - Held for Resale · PO 15 Oct 2026, completed order · 3,185.60 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:38.761Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "BSF Mobile Cranes",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 2896,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4666720",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:38.761Z",
+    "supplier_name": "BSF Mobile Cranes",
+    "stream": "other",
+    "what": "GC500 building unloads (crane)",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 2896,
+    "confirmed": true,
+    "note": "GL 201.KINP.2144.0 Consumables - Held for Resale · PO 15 Oct 2026, completed order · 3,185.60 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:28.144Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4669481",
+   "before": {
+    "number": "4669481",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.514Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Siphon hose (2)",
+    "branch": "NVAC",
+    "revenue_branch": null,
+    "amount": 42.33,
+    "confirmed": true,
+    "note": "GL 201.NVAC.2150.0 Consumables - Workshops · PO 26 Oct 2026, completed order · 2 × 21.1650 = 42.33 ex GST, 46.56 inc GST · Andrew Fisher, 1 Nov 2026",
+    "updated_at": "2026-11-01T00:57:05.391Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Bunnings",
+    "branch": "NVAC",
+    "revenue_branch": null,
+    "amount": 42.33,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4669481",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.514Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Siphon hose (2)",
+    "branch": "NVAC",
+    "revenue_branch": null,
+    "amount": 42.33,
+    "confirmed": true,
+    "note": "GL 201.NVAC.2150.0 Consumables - Workshops · PO 26 Oct 2026, completed order · 2 × 21.1650 = 42.33 ex GST, 46.56 inc GST · Andrew Fisher, 1 Nov 2026",
+    "updated_at": "2026-12-06T06:56:28.299Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4670270",
+   "before": {
+    "number": "4670270",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.699Z",
+    "supplier_name": "Event Elec",
+    "stream": "other",
+    "what": "Sync the concert generators",
+    "branch": "NVAC",
+    "revenue_branch": "KINP",
+    "amount": 579.68,
+    "confirmed": true,
+    "note": "GL 201.NVAC.2144.0 Consumables - Held for Resale · PO 23 Oct 2026, completed order · 637.65 inc GST · the V8s are charged for the sync on 9994954 (KINP) · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:39.699Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Event Elec",
+    "branch": "NVAC",
+    "revenue_branch": "KINP",
+    "amount": 579.68,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4670270",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.699Z",
+    "supplier_name": "Event Elec",
+    "stream": "other",
+    "what": "Sync the concert generators",
+    "branch": "NVAC",
+    "revenue_branch": "KINP",
+    "amount": 579.68,
+    "confirmed": true,
+    "note": "GL 201.NVAC.2144.0 Consumables - Held for Resale · PO 23 Oct 2026, completed order · 637.65 inc GST · the V8s are charged for the sync on 9994954 (KINP) · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:28.466Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4670876",
+   "before": {
+    "number": "4670876",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:38.978Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Hand soap (30)",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 180,
+    "confirmed": true,
+    "note": "GL 201.KINP.2144.0 Consumables - Held for Resale · PO 24 Oct 2026 · 198.00 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:38.978Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Bunnings",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 180,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4670876",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:38.978Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Hand soap (30)",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 180,
+    "confirmed": true,
+    "note": "GL 201.KINP.2144.0 Consumables - Held for Resale · PO 24 Oct 2026 · 198.00 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:28.639Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4674399",
+   "before": {
+    "number": "4674399",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.957Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Water delivery, hydration station and transport (quote Q6846)",
+    "amount": 2975,
+    "confirmed": true,
+    "note": "Coates PO 4674399, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 16 Nov 2026, partly received (received 3,272.50 inc GST, not yet fully invoiced) · water delivery 1 x 375.00; weeks hire hydrostation 6 x 350.00 = 2,100.00; transport 2 x 250.00 = 500.00; 2,975.00 ex GST, 3,272.50 inc GST · against quote Q6846 (4,850.00, carried in the Event Portables estimate): the order has 1 water delivery where the quote has 6 · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:09:08.957Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Event Portables",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 2975,
+    "stream": "toilets",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4674399",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.957Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Water delivery, hydration station and transport (quote Q6846)",
+    "amount": 2975,
+    "confirmed": true,
+    "note": "Coates PO 4674399, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 16 Nov 2026, partly received (received 3,272.50 inc GST, not yet fully invoiced) · water delivery 1 x 375.00; weeks hire hydrostation 6 x 350.00 = 2,100.00; transport 2 x 250.00 = 500.00; 2,975.00 ex GST, 3,272.50 inc GST · against quote Q6846 (4,850.00, carried in the Event Portables estimate): the order has 1 water delivery where the quote has 6 · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:28.826Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4674402",
+   "before": {
+    "number": "4674402",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.820Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Toilet hire and transport (quote Q6845)",
+    "amount": 42175,
+    "confirmed": true,
+    "note": "Coates PO 4674402, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, completed 19 Nov 2026, fully received and fully invoiced · FWF 195 x 105.00 = 20,475.00; pee panel 6 x 450.00 = 2,700.00; 16-pan toilet 2 x 2,750.00 = 5,500.00; transport 2 x 6,750.00 = 13,500.00; 42,175.00 ex GST, 46,392.50 inc GST · the same 42,175.00 as quote Q6845, already carried in the Event Portables estimate (101,747.00 from the four quotes) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:09:08.820Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Event Portables",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 42175,
+    "stream": "toilets",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4674402",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.820Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Toilet hire and transport (quote Q6845)",
+    "amount": 42175,
+    "confirmed": true,
+    "note": "Coates PO 4674402, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, completed 19 Nov 2026, fully received and fully invoiced · FWF 195 x 105.00 = 20,475.00; pee panel 6 x 450.00 = 2,700.00; 16-pan toilet 2 x 2,750.00 = 5,500.00; transport 2 x 6,750.00 = 13,500.00; 42,175.00 ex GST, 46,392.50 inc GST · the same 42,175.00 as quote Q6845, already carried in the Event Portables estimate (101,747.00 from the four quotes) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:28.984Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4674406",
+   "before": {
+    "number": "4674406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:17:42.340Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Servicing, pump-outs and water trucks (quote Q6844)",
+    "amount": 56366,
+    "confirmed": true,
+    "note": "Coates PO 4674406, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, authorised Murray Vitlich, completed 26 Nov 2026, fully received and fully invoiced · water truck 1 x 6,800.00; FWF pump outs 726 x 38.50 = 27,951.00; waste tank pump outs 24 x 295.00 = 7,080.00; toilet block clean 51 x 185.00 = 9,435.00; pee panel empty 18 x 50.00 = 900.00; water truck 1 x 4,200.00; 56,366.00 ex GST, 62,002.60 inc GST (GL major 201, KINP) · against quote Q6844 (51,372.00, carried in the Event Portables estimate): 4,994.00 more · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-04T03:17:42.340Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Event Portables",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 56366,
+    "stream": "toilets",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4674406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:17:42.340Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Servicing, pump-outs and water trucks (quote Q6844)",
+    "amount": 56366,
+    "confirmed": true,
+    "note": "Coates PO 4674406, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, authorised Murray Vitlich, completed 26 Nov 2026, fully received and fully invoiced · water truck 1 x 6,800.00; FWF pump outs 726 x 38.50 = 27,951.00; waste tank pump outs 24 x 295.00 = 7,080.00; toilet block clean 51 x 185.00 = 9,435.00; pee panel empty 18 x 50.00 = 900.00; water truck 1 x 4,200.00; 56,366.00 ex GST, 62,002.60 inc GST (GL major 201, KINP) · against quote Q6844 (51,372.00, carried in the Event Portables estimate): 4,994.00 more · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-06T06:56:29.112Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4675281",
+   "before": {
+    "number": "4675281",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.627Z",
+    "supplier_name": "BSF Mobile Cranes",
+    "branch": "KINP",
+    "stream": "other",
+    "what": "GC500 demob (crane)",
+    "amount": 2195,
+    "confirmed": true,
+    "note": "Coates PO 4675281, supplier BSF009, 'GC500 Demob' (line 2), ordered by Brenden Meek, created 3 Nov 2026, ordered 5 Nov, completed 6 Nov 2026, fully received and fully invoiced · 2,414.50 inc GST; 2,195.00 ex GST taken as 2,414.50 / 1.1 (the line's unit cost was not on the screen) · GL code not given · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:09:08.627Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "BSF Mobile Cranes",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 2195,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4675281",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.627Z",
+    "supplier_name": "BSF Mobile Cranes",
+    "branch": "KINP",
+    "stream": "other",
+    "what": "GC500 demob (crane)",
+    "amount": 2195,
+    "confirmed": true,
+    "note": "Coates PO 4675281, supplier BSF009, 'GC500 Demob' (line 2), ordered by Brenden Meek, created 3 Nov 2026, ordered 5 Nov, completed 6 Nov 2026, fully received and fully invoiced · 2,414.50 inc GST; 2,195.00 ex GST taken as 2,414.50 / 1.1 (the line's unit cost was not on the screen) · GL code not given · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:29.235Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4676389",
+   "before": {
+    "number": "4676389",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:42:56.550Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "NVAC",
+    "stream": "other",
+    "what": "Forklift buggy for Coates' use (9961976)",
+    "amount": 2090,
+    "confirmed": true,
+    "note": "Coates PO 4676389, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'v8's build inv 108362', line 1 'forklift buggey for coates use 9961976', ordered by Ross Saxelby, created 4 Nov 2026, ordered 5 Nov 2026, authorised Kephren Izzard · 2,299.00 inc GST, 2,090.00 ex GST taken as 2,299.00 / 1.1 · fully received (2,299.00), not yet fully invoiced (partly received status) · Coates' own use on 9961976 (its forklift lines L31 and L34 are at 0.00, not charged to the V8s) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:42:56.550Z",
+    "updated_by": "Andrew Fisher"
+   },
+   "view": {
+    "supplier": "Queensland Forklifts",
+    "branch": "NVAC",
+    "revenue_branch": null,
+    "amount": 2090,
+    "stream": "other",
+    "confirmed": true,
+    "by": "Andrew Fisher"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4676389",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:42:56.550Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "NVAC",
+    "stream": "other",
+    "what": "Forklift buggy for Coates' use (9961976)",
+    "amount": 2090,
+    "confirmed": true,
+    "note": "Coates PO 4676389, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'v8's build inv 108362', line 1 'forklift buggey for coates use 9961976', ordered by Ross Saxelby, created 4 Nov 2026, ordered 5 Nov 2026, authorised Kephren Izzard · 2,299.00 inc GST, 2,090.00 ex GST taken as 2,299.00 / 1.1 · fully received (2,299.00), not yet fully invoiced (partly received status) · Coates' own use on 9961976 (its forklift lines L31 and L34 are at 0.00, not charged to the V8s) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:29.382Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4657010",
+   "before": {
+    "number": "4657010",
+    "by": "Andrew Fisher via Codex",
+    "at": "2026-10-06T02:09:53.064Z",
+    "supplier_name": "Job Connect",
+    "stream": "labour",
+    "what": "Kyle Gover - week ending 20 Sep 2026",
+    "period": "w/e 20 Sep 2026",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 3023.7,
+    "note": "Job Connect invoice $3,023.70, all GC500",
+    "confirmed": true,
+    "updated_at": "2026-10-14T18:53:39.676Z",
+    "updated_by": "Andrew Fisher",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":3023.7,\"period\":\"w/e 20 Sep 2026\",\"programme_sheet\":null,\"invoice_no\":null,\"supplier_code\":null,\"supplier_name\":\"Job Connect\",\"branch\":\"KINP\",\"stream\":\"labour\",\"revenue_branch\":\"KINP\",\"confirmed\":true,\"what\":\"Kyle Gover - week ending 20 Sep 2026\",\"note\":\"Job Connect invoice $3,023.70, all GC500\",\"supplier_pricing\":null}"
+    }
+   },
+   "view": {
+    "supplier": "Job Connect",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 3023.7,
+    "stream": "labour",
+    "confirmed": true,
+    "by": "Andrew Fisher via Codex"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4657010",
+    "by": "Andrew Fisher via Codex",
+    "at": "2026-10-06T02:09:53.064Z",
+    "supplier_name": "Job Connect",
+    "stream": "labour",
+    "what": "Kyle Gover - week ending 20 Sep 2026",
+    "period": "w/e 20 Sep 2026",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 3023.7,
+    "note": "Job Connect invoice $3,023.70, all GC500",
+    "confirmed": true,
+    "updated_at": "2026-12-06T06:56:29.521Z",
+    "updated_by": "Andrew Fisher",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":3023.7,\"period\":\"w/e 20 Sep 2026\",\"programme_sheet\":null,\"invoice_no\":null,\"supplier_code\":null,\"supplier_name\":\"Job Connect\",\"branch\":\"KINP\",\"stream\":\"labour\",\"revenue_branch\":\"KINP\",\"confirmed\":true,\"what\":\"Kyle Gover - week ending 20 Sep 2026\",\"note\":\"Job Connect invoice $3,023.70, all GC500\",\"supplier_pricing\":null}"
+    },
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  },
+  {
+   "op": "po_receipt",
+   "id": "4660565",
+   "before": {
+    "number": "4660565",
+    "by": "Andrew Fisher via Codex",
+    "at": "2026-10-06T02:09:53.064Z",
+    "supplier_name": "Job Connect",
+    "stream": "labour",
+    "what": "Kyle Gover - week ending 27 Sep 2026",
+    "period": "w/e 27 Sep 2026",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 1299.74,
+    "note": "GC500 share of Job Connect invoice $3,044.97 (24.5 h of the week); balance $1,745.23 not GC500",
+    "confirmed": true,
+    "updated_at": "2026-10-14T18:53:39.846Z",
+    "updated_by": "Andrew Fisher",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":1299.74,\"period\":\"w/e 27 Sep 2026\",\"programme_sheet\":null,\"invoice_no\":null,\"supplier_code\":null,\"supplier_name\":\"Job Connect\",\"branch\":\"KINP\",\"stream\":\"labour\",\"revenue_branch\":\"KINP\",\"confirmed\":true,\"what\":\"Kyle Gover - week ending 27 Sep 2026\",\"note\":\"GC500 share of Job Connect invoice $3,044.97 (24.5 h of the week); balance $1,745.23 not GC500\",\"supplier_pricing\":null}"
+    }
+   },
+   "view": {
+    "supplier": "Job Connect",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 1299.74,
+    "stream": "labour",
+    "confirmed": true,
+    "by": "Andrew Fisher via Codex"
+   },
+   "changed": [
+    "updated_at",
+    "receipted"
+   ],
+   "result": "receipted - ",
+   "saved": {
+    "number": "4660565",
+    "by": "Andrew Fisher via Codex",
+    "at": "2026-10-06T02:09:53.064Z",
+    "supplier_name": "Job Connect",
+    "stream": "labour",
+    "what": "Kyle Gover - week ending 27 Sep 2026",
+    "period": "w/e 27 Sep 2026",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 1299.74,
+    "note": "GC500 share of Job Connect invoice $3,044.97 (24.5 h of the week); balance $1,745.23 not GC500",
+    "confirmed": true,
+    "updated_at": "2026-12-06T06:56:29.665Z",
+    "updated_by": "Andrew Fisher",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":1299.74,\"period\":\"w/e 27 Sep 2026\",\"programme_sheet\":null,\"invoice_no\":null,\"supplier_code\":null,\"supplier_name\":\"Job Connect\",\"branch\":\"KINP\",\"stream\":\"labour\",\"revenue_branch\":\"KINP\",\"confirmed\":true,\"what\":\"Kyle Gover - week ending 27 Sep 2026\",\"note\":\"GC500 share of Job Connect invoice $3,044.97 (24.5 h of the week); balance $1,745.23 not GC500\",\"supplier_pricing\":null}"
+    },
+    "receipted": "full",
+    "receipted_amount": null
+   }
+  }
+ ],
+ "writes": [
+  {
+   "key": "stamps/po~2f~4657010",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4660565",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4666720",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4670876",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4663216",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4655573",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4670270",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4669481",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4675281",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4674399",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4674402",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4676389",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4666580",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4654789",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4647983",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4674406",
+   "status": 200
+  },
+  {
+   "key": "stamps/po~2f~4663406",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4647983",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4654789",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4655573",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4657010",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4660565",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4663216",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4663406",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4666580",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4666720",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4669481",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4670270",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4670876",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4674399",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4674402",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4674406",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4675281",
+   "status": 200
+  },
+  {
+   "key": "purchaseOrders/4676389",
+   "status": 200
+  }
+ ],
+ "refused": [],
+ "mapSessionsBlocked": 0,
+ "docs": {
+  "before": {
+   "stamps/po~2f~4657010": {
+    "_k": "po/4657010",
+    "v": "2026-10-14T18:53:39.676Z"
+   },
+   "stamps/po~2f~4660565": {
+    "_k": "po/4660565",
+    "v": "2026-10-14T18:53:39.846Z"
+   },
+   "stamps/po~2f~4666720": {
+    "_k": "po/4666720",
+    "v": "2026-10-31T06:19:38.761Z"
+   },
+   "stamps/po~2f~4670876": {
+    "_k": "po/4670876",
+    "v": "2026-10-31T06:19:38.978Z"
+   },
+   "stamps/po~2f~4663216": {
+    "_k": "po/4663216",
+    "v": "2026-10-31T06:19:39.166Z"
+   },
+   "stamps/po~2f~4655573": {
+    "_k": "po/4655573",
+    "v": "2026-10-31T06:19:39.337Z"
+   },
+   "stamps/po~2f~4670270": {
+    "_k": "po/4670270",
+    "v": "2026-10-31T06:19:39.699Z"
+   },
+   "stamps/po~2f~4669481": {
+    "_k": "po/4669481",
+    "v": "2026-11-01T00:57:05.392Z"
+   },
+   "stamps/po~2f~4675281": {
+    "_k": "po/4675281",
+    "v": "2026-11-19T02:09:08.627Z"
+   },
+   "stamps/po~2f~4674399": {
+    "_k": "po/4674399",
+    "v": "2026-11-19T02:09:08.957Z"
+   },
+   "stamps/po~2f~4674402": {
+    "_k": "po/4674402",
+    "v": "2026-11-19T02:09:08.820Z"
+   },
+   "stamps/po~2f~4676389": {
+    "_k": "po/4676389",
+    "v": "2026-11-19T02:42:56.550Z"
+   },
+   "stamps/po~2f~4666580": {
+    "_k": "po/4666580",
+    "v": "2026-11-19T02:43:40.885Z"
+   },
+   "stamps/po~2f~4654789": {
+    "_k": "po/4654789",
+    "v": "2026-11-19T02:44:48.018Z"
+   },
+   "stamps/po~2f~4647983": {
+    "_k": "po/4647983",
+    "v": "2026-11-19T02:51:30.980Z"
+   },
+   "stamps/po~2f~4674406": {
+    "_k": "po/4674406",
+    "v": "2026-12-04T03:17:42.340Z"
+   },
+   "stamps/po~2f~4663406": {
+    "_k": "po/4663406",
+    "v": "2026-12-04T03:19:24.972Z"
+   },
+   "purchaseOrders/4647983": {
+    "number": "4647983",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:51:30.980Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "STPS",
+    "stream": "fencing",
+    "what": "5 t forklift hire for the fencing (Phillip Park)",
+    "amount": 2820,
+    "confirmed": true,
+    "note": "Coates PO 4647983, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'HS 9961976 V8'S', three lines 'hire of 5t forklift 1.8 tynnes approx' 3, 4 and 2 (weeks; the rest of each description is cut off on the screen), ordered by Ross Saxelby, created 3 Sep 2026, confirmed and ordered 6 Oct 2026, authorised Kephren Izzard · 3,102.00 inc GST, 2,820.00 ex GST (as in the P&L pack: Sep 900.00, Oct 1,320.00, Nov 600.00 from the hire start on 11 Sep) · partly received: 990.00 inc GST (900.00 ex), 2,112.00 inc GST (1,920.00 ex) outstanding, not yet invoiced · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:51:30.980Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4647983"
+   },
+   "purchaseOrders/4654789": {
+    "number": "4654789",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:44:48.018Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "stream": "other",
+    "what": "Forklift buggy for Coates' use (9961976)",
+    "amount": 950,
+    "confirmed": true,
+    "note": "Coates PO 4654789, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'v8's build', line 1 'forklift buggey for coates use 9961976', ordered by Ross Saxelby, created 17 Sep 2026, confirmed and ordered 6 Oct 2026, authorised Kephren Izzard, completed 8 Oct 2026, fully received and fully invoiced · 1,045.00 inc GST, 950.00 ex GST (as in the P&L pack, which labels it AT009, 17-18 Sep) · Coates' own use on 9961976 (its forklift lines are at 0.00, not charged to the V8s) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:44:48.018Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4654789"
+   },
+   "purchaseOrders/4655573": {
+    "number": "4655573",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.337Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Star pickets 1200 mm (10)",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 100,
+    "confirmed": true,
+    "note": "GL 201.STPS.2144.0 Consumables - Held for Resale · PO 18 Sep 2026 · 110.00 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:39.337Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4655573"
+   },
+   "purchaseOrders/4657010": {
+    "number": "4657010",
+    "by": "Andrew Fisher via Codex",
+    "at": "2026-10-06T02:09:53.064Z",
+    "supplier_name": "Job Connect",
+    "stream": "labour",
+    "what": "Kyle Gover - week ending 20 Sep 2026",
+    "period": "w/e 20 Sep 2026",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 3023.7,
+    "note": "Job Connect invoice $3,023.70, all GC500",
+    "confirmed": true,
+    "updated_at": "2026-10-14T18:53:39.676Z",
+    "updated_by": "Andrew Fisher",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":3023.7,\"period\":\"w/e 20 Sep 2026\",\"programme_sheet\":null,\"invoice_no\":null,\"supplier_code\":null,\"supplier_name\":\"Job Connect\",\"branch\":\"KINP\",\"stream\":\"labour\",\"revenue_branch\":\"KINP\",\"confirmed\":true,\"what\":\"Kyle Gover - week ending 20 Sep 2026\",\"note\":\"Job Connect invoice $3,023.70, all GC500\",\"supplier_pricing\":null}"
+    },
+    "_k": "4657010"
+   },
+   "purchaseOrders/4660565": {
+    "number": "4660565",
+    "by": "Andrew Fisher via Codex",
+    "at": "2026-10-06T02:09:53.064Z",
+    "supplier_name": "Job Connect",
+    "stream": "labour",
+    "what": "Kyle Gover - week ending 27 Sep 2026",
+    "period": "w/e 27 Sep 2026",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 1299.74,
+    "note": "GC500 share of Job Connect invoice $3,044.97 (24.5 h of the week); balance $1,745.23 not GC500",
+    "confirmed": true,
+    "updated_at": "2026-10-14T18:53:39.846Z",
+    "updated_by": "Andrew Fisher",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":1299.74,\"period\":\"w/e 27 Sep 2026\",\"programme_sheet\":null,\"invoice_no\":null,\"supplier_code\":null,\"supplier_name\":\"Job Connect\",\"branch\":\"KINP\",\"stream\":\"labour\",\"revenue_branch\":\"KINP\",\"confirmed\":true,\"what\":\"Kyle Gover - week ending 27 Sep 2026\",\"note\":\"GC500 share of Job Connect invoice $3,044.97 (24.5 h of the week); balance $1,745.23 not GC500\",\"supplier_pricing\":null}"
+    },
+    "_k": "4660565"
+   },
+   "purchaseOrders/4663216": {
+    "number": "4663216",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.166Z",
+    "supplier_name": "CCI Supplies",
+    "stream": "other",
+    "what": "Cable ties for the GC500 fencing",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 2538.64,
+    "confirmed": true,
+    "note": "GL 201.STPS.2144.0 Consumables - Held for Resale · PO 7 Oct 2026 · 2,792.50 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:39.166Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4663216"
+   },
+   "purchaseOrders/4663406": {
+    "number": "4663406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:19:24.972Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Additional after-event pump-outs",
+    "amount": 6340,
+    "confirmed": true,
+    "note": "Coates PO 4663406, supplier EVE019, ref 'GC500 2026', line 'Additional after event pumpouts' 1 x 6,340.00, ordered by Brenden Meek, created 7 Oct 2026, ordered 27 Nov 2026, authorised Kephren Izzard, completed 30 Nov 2026, fully received and fully invoiced · 6,340.00 ex GST, 6,974.00 inc GST (GL major 201, KINP) · not in any of the four Event Portables quotes (Q6844-Q6847): a cost on top of them · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-04T03:19:24.972Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4663406"
+   },
+   "purchaseOrders/4666580": {
+    "number": "4666580",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:43:40.885Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "stream": "other",
+    "what": "Gold Coast Supercars Broadcast (description cut off on screen)",
+    "amount": 144,
+    "confirmed": true,
+    "note": "Coates PO 4666580, supplier QUE011 Queensland Forklifts Pty Ltd, line 1 'Gold Coast Supercars Broadcast Slipp...' (the rest of the description is cut off on the screen), ordered and authorised by Brenden Meek, created 14 Oct 2026, confirmed, ordered and completed 3 Nov 2026, fully received and fully invoiced · 158.40 inc GST, 144.00 ex GST taken as 158.40 / 1.1 · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:43:40.885Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4666580"
+   },
+   "purchaseOrders/4666720": {
+    "number": "4666720",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:38.761Z",
+    "supplier_name": "BSF Mobile Cranes",
+    "stream": "other",
+    "what": "GC500 building unloads (crane)",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 2896,
+    "confirmed": true,
+    "note": "GL 201.KINP.2144.0 Consumables - Held for Resale · PO 15 Oct 2026, completed order · 3,185.60 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:38.761Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4666720"
+   },
+   "purchaseOrders/4669481": {
+    "number": "4669481",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.514Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Siphon hose (2)",
+    "branch": "NVAC",
+    "revenue_branch": null,
+    "amount": 42.33,
+    "confirmed": true,
+    "note": "GL 201.NVAC.2150.0 Consumables - Workshops · PO 26 Oct 2026, completed order · 2 × 21.1650 = 42.33 ex GST, 46.56 inc GST · Andrew Fisher, 1 Nov 2026",
+    "updated_at": "2026-11-01T00:57:05.391Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4669481"
+   },
+   "purchaseOrders/4670270": {
+    "number": "4670270",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.699Z",
+    "supplier_name": "Event Elec",
+    "stream": "other",
+    "what": "Sync the concert generators",
+    "branch": "NVAC",
+    "revenue_branch": "KINP",
+    "amount": 579.68,
+    "confirmed": true,
+    "note": "GL 201.NVAC.2144.0 Consumables - Held for Resale · PO 23 Oct 2026, completed order · 637.65 inc GST · the V8s are charged for the sync on 9994954 (KINP) · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:39.699Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4670270"
+   },
+   "purchaseOrders/4670876": {
+    "number": "4670876",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:38.978Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Hand soap (30)",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 180,
+    "confirmed": true,
+    "note": "GL 201.KINP.2144.0 Consumables - Held for Resale · PO 24 Oct 2026 · 198.00 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-10-31T06:19:38.978Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4670876"
+   },
+   "purchaseOrders/4674399": {
+    "number": "4674399",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.957Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Water delivery, hydration station and transport (quote Q6846)",
+    "amount": 2975,
+    "confirmed": true,
+    "note": "Coates PO 4674399, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 16 Nov 2026, partly received (received 3,272.50 inc GST, not yet fully invoiced) · water delivery 1 x 375.00; weeks hire hydrostation 6 x 350.00 = 2,100.00; transport 2 x 250.00 = 500.00; 2,975.00 ex GST, 3,272.50 inc GST · against quote Q6846 (4,850.00, carried in the Event Portables estimate): the order has 1 water delivery where the quote has 6 · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:09:08.957Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4674399"
+   },
+   "purchaseOrders/4674402": {
+    "number": "4674402",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.820Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Toilet hire and transport (quote Q6845)",
+    "amount": 42175,
+    "confirmed": true,
+    "note": "Coates PO 4674402, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, completed 19 Nov 2026, fully received and fully invoiced · FWF 195 x 105.00 = 20,475.00; pee panel 6 x 450.00 = 2,700.00; 16-pan toilet 2 x 2,750.00 = 5,500.00; transport 2 x 6,750.00 = 13,500.00; 42,175.00 ex GST, 46,392.50 inc GST · the same 42,175.00 as quote Q6845, already carried in the Event Portables estimate (101,747.00 from the four quotes) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:09:08.820Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4674402"
+   },
+   "purchaseOrders/4674406": {
+    "number": "4674406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:17:42.340Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Servicing, pump-outs and water trucks (quote Q6844)",
+    "amount": 56366,
+    "confirmed": true,
+    "note": "Coates PO 4674406, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, authorised Murray Vitlich, completed 26 Nov 2026, fully received and fully invoiced · water truck 1 x 6,800.00; FWF pump outs 726 x 38.50 = 27,951.00; waste tank pump outs 24 x 295.00 = 7,080.00; toilet block clean 51 x 185.00 = 9,435.00; pee panel empty 18 x 50.00 = 900.00; water truck 1 x 4,200.00; 56,366.00 ex GST, 62,002.60 inc GST (GL major 201, KINP) · against quote Q6844 (51,372.00, carried in the Event Portables estimate): 4,994.00 more · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-04T03:17:42.340Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4674406"
+   },
+   "purchaseOrders/4675281": {
+    "number": "4675281",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.627Z",
+    "supplier_name": "BSF Mobile Cranes",
+    "branch": "KINP",
+    "stream": "other",
+    "what": "GC500 demob (crane)",
+    "amount": 2195,
+    "confirmed": true,
+    "note": "Coates PO 4675281, supplier BSF009, 'GC500 Demob' (line 2), ordered by Brenden Meek, created 3 Nov 2026, ordered 5 Nov, completed 6 Nov 2026, fully received and fully invoiced · 2,414.50 inc GST; 2,195.00 ex GST taken as 2,414.50 / 1.1 (the line's unit cost was not on the screen) · GL code not given · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:09:08.627Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4675281"
+   },
+   "purchaseOrders/4676389": {
+    "number": "4676389",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:42:56.550Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "NVAC",
+    "stream": "other",
+    "what": "Forklift buggy for Coates' use (9961976)",
+    "amount": 2090,
+    "confirmed": true,
+    "note": "Coates PO 4676389, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'v8's build inv 108362', line 1 'forklift buggey for coates use 9961976', ordered by Ross Saxelby, created 4 Nov 2026, ordered 5 Nov 2026, authorised Kephren Izzard · 2,299.00 inc GST, 2,090.00 ex GST taken as 2,299.00 / 1.1 · fully received (2,299.00), not yet fully invoiced (partly received status) · Coates' own use on 9961976 (its forklift lines L31 and L34 are at 0.00, not charged to the V8s) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-11-19T02:42:56.550Z",
+    "updated_by": "Andrew Fisher",
+    "_k": "4676389"
+   }
+  },
+  "after": {
+   "stamps/po~2f~4657010": {
+    "_k": "po/4657010",
+    "v": "2026-12-06T06:56:29.521Z"
+   },
+   "stamps/po~2f~4660565": {
+    "_k": "po/4660565",
+    "v": "2026-12-06T06:56:29.665Z"
+   },
+   "stamps/po~2f~4666720": {
+    "_k": "po/4666720",
+    "v": "2026-12-06T06:56:28.144Z"
+   },
+   "stamps/po~2f~4670876": {
+    "_k": "po/4670876",
+    "v": "2026-12-06T06:56:28.639Z"
+   },
+   "stamps/po~2f~4663216": {
+    "_k": "po/4663216",
+    "v": "2026-12-06T06:56:27.605Z"
+   },
+   "stamps/po~2f~4655573": {
+    "_k": "po/4655573",
+    "v": "2026-12-06T06:56:27.421Z"
+   },
+   "stamps/po~2f~4670270": {
+    "_k": "po/4670270",
+    "v": "2026-12-06T06:56:28.466Z"
+   },
+   "stamps/po~2f~4669481": {
+    "_k": "po/4669481",
+    "v": "2026-12-06T06:56:28.299Z"
+   },
+   "stamps/po~2f~4675281": {
+    "_k": "po/4675281",
+    "v": "2026-12-06T06:56:29.235Z"
+   },
+   "stamps/po~2f~4674399": {
+    "_k": "po/4674399",
+    "v": "2026-12-06T06:56:28.826Z"
+   },
+   "stamps/po~2f~4674402": {
+    "_k": "po/4674402",
+    "v": "2026-12-06T06:56:28.985Z"
+   },
+   "stamps/po~2f~4676389": {
+    "_k": "po/4676389",
+    "v": "2026-12-06T06:56:29.382Z"
+   },
+   "stamps/po~2f~4666580": {
+    "_k": "po/4666580",
+    "v": "2026-12-06T06:56:27.964Z"
+   },
+   "stamps/po~2f~4654789": {
+    "_k": "po/4654789",
+    "v": "2026-12-06T06:56:27.236Z"
+   },
+   "stamps/po~2f~4647983": {
+    "_k": "po/4647983",
+    "v": "2026-12-06T06:56:27.042Z"
+   },
+   "stamps/po~2f~4674406": {
+    "_k": "po/4674406",
+    "v": "2026-12-06T06:56:29.112Z"
+   },
+   "stamps/po~2f~4663406": {
+    "_k": "po/4663406",
+    "v": "2026-12-06T06:56:27.786Z"
+   },
+   "purchaseOrders/4647983": {
+    "number": "4647983",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:51:30.980Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "STPS",
+    "stream": "fencing",
+    "what": "5 t forklift hire for the fencing (Phillip Park)",
+    "amount": 2820,
+    "confirmed": true,
+    "note": "Coates PO 4647983, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'HS 9961976 V8'S', three lines 'hire of 5t forklift 1.8 tynnes approx' 3, 4 and 2 (weeks; the rest of each description is cut off on the screen), ordered by Ross Saxelby, created 3 Sep 2026, confirmed and ordered 6 Oct 2026, authorised Kephren Izzard · 3,102.00 inc GST, 2,820.00 ex GST (as in the P&L pack: Sep 900.00, Oct 1,320.00, Nov 600.00 from the hire start on 11 Sep) · partly received: 990.00 inc GST (900.00 ex), 2,112.00 inc GST (1,920.00 ex) outstanding, not yet invoiced · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:27.042Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4647983"
+   },
+   "purchaseOrders/4654789": {
+    "number": "4654789",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:44:48.018Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "stream": "other",
+    "what": "Forklift buggy for Coates' use (9961976)",
+    "amount": 950,
+    "confirmed": true,
+    "note": "Coates PO 4654789, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'v8's build', line 1 'forklift buggey for coates use 9961976', ordered by Ross Saxelby, created 17 Sep 2026, confirmed and ordered 6 Oct 2026, authorised Kephren Izzard, completed 8 Oct 2026, fully received and fully invoiced · 1,045.00 inc GST, 950.00 ex GST (as in the P&L pack, which labels it AT009, 17-18 Sep) · Coates' own use on 9961976 (its forklift lines are at 0.00, not charged to the V8s) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:27.235Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4654789"
+   },
+   "purchaseOrders/4655573": {
+    "number": "4655573",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.337Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Star pickets 1200 mm (10)",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 100,
+    "confirmed": true,
+    "note": "GL 201.STPS.2144.0 Consumables - Held for Resale · PO 18 Sep 2026 · 110.00 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:27.421Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4655573"
+   },
+   "purchaseOrders/4657010": {
+    "number": "4657010",
+    "by": "Andrew Fisher via Codex",
+    "at": "2026-10-06T02:09:53.064Z",
+    "supplier_name": "Job Connect",
+    "stream": "labour",
+    "what": "Kyle Gover - week ending 20 Sep 2026",
+    "period": "w/e 20 Sep 2026",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 3023.7,
+    "note": "Job Connect invoice $3,023.70, all GC500",
+    "confirmed": true,
+    "updated_at": "2026-12-06T06:56:29.521Z",
+    "updated_by": "Andrew Fisher",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":3023.7,\"period\":\"w/e 20 Sep 2026\",\"programme_sheet\":null,\"invoice_no\":null,\"supplier_code\":null,\"supplier_name\":\"Job Connect\",\"branch\":\"KINP\",\"stream\":\"labour\",\"revenue_branch\":\"KINP\",\"confirmed\":true,\"what\":\"Kyle Gover - week ending 20 Sep 2026\",\"note\":\"Job Connect invoice $3,023.70, all GC500\",\"supplier_pricing\":null}"
+    },
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4657010"
+   },
+   "purchaseOrders/4660565": {
+    "number": "4660565",
+    "by": "Andrew Fisher via Codex",
+    "at": "2026-10-06T02:09:53.064Z",
+    "supplier_name": "Job Connect",
+    "stream": "labour",
+    "what": "Kyle Gover - week ending 27 Sep 2026",
+    "period": "w/e 27 Sep 2026",
+    "branch": "KINP",
+    "revenue_branch": "KINP",
+    "amount": 1299.74,
+    "note": "GC500 share of Job Connect invoice $3,044.97 (24.5 h of the week); balance $1,745.23 not GC500",
+    "confirmed": true,
+    "updated_at": "2026-12-06T06:56:29.665Z",
+    "updated_by": "Andrew Fisher",
+    "checked": {
+     "by": "Andrew Fisher",
+     "at": "2026-10-14T18:20:00.000Z",
+     "basis": "{\"amount\":1299.74,\"period\":\"w/e 27 Sep 2026\",\"programme_sheet\":null,\"invoice_no\":null,\"supplier_code\":null,\"supplier_name\":\"Job Connect\",\"branch\":\"KINP\",\"stream\":\"labour\",\"revenue_branch\":\"KINP\",\"confirmed\":true,\"what\":\"Kyle Gover - week ending 27 Sep 2026\",\"note\":\"GC500 share of Job Connect invoice $3,044.97 (24.5 h of the week); balance $1,745.23 not GC500\",\"supplier_pricing\":null}"
+    },
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4660565"
+   },
+   "purchaseOrders/4663216": {
+    "number": "4663216",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.166Z",
+    "supplier_name": "CCI Supplies",
+    "stream": "other",
+    "what": "Cable ties for the GC500 fencing",
+    "branch": "STPS",
+    "revenue_branch": null,
+    "amount": 2538.64,
+    "confirmed": true,
+    "note": "GL 201.STPS.2144.0 Consumables - Held for Resale · PO 7 Oct 2026 · 2,792.50 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:27.605Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4663216"
+   },
+   "purchaseOrders/4663406": {
+    "number": "4663406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:19:24.972Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Additional after-event pump-outs",
+    "amount": 6340,
+    "confirmed": true,
+    "note": "Coates PO 4663406, supplier EVE019, ref 'GC500 2026', line 'Additional after event pumpouts' 1 x 6,340.00, ordered by Brenden Meek, created 7 Oct 2026, ordered 27 Nov 2026, authorised Kephren Izzard, completed 30 Nov 2026, fully received and fully invoiced · 6,340.00 ex GST, 6,974.00 inc GST (GL major 201, KINP) · not in any of the four Event Portables quotes (Q6844-Q6847): a cost on top of them · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-06T06:56:27.786Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4663406"
+   },
+   "purchaseOrders/4666580": {
+    "number": "4666580",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:43:40.885Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "MEAD",
+    "stream": "other",
+    "what": "Gold Coast Supercars Broadcast (description cut off on screen)",
+    "amount": 144,
+    "confirmed": true,
+    "note": "Coates PO 4666580, supplier QUE011 Queensland Forklifts Pty Ltd, line 1 'Gold Coast Supercars Broadcast Slipp...' (the rest of the description is cut off on the screen), ordered and authorised by Brenden Meek, created 14 Oct 2026, confirmed, ordered and completed 3 Nov 2026, fully received and fully invoiced · 158.40 inc GST, 144.00 ex GST taken as 158.40 / 1.1 · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:27.964Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4666580"
+   },
+   "purchaseOrders/4666720": {
+    "number": "4666720",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:38.761Z",
+    "supplier_name": "BSF Mobile Cranes",
+    "stream": "other",
+    "what": "GC500 building unloads (crane)",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 2896,
+    "confirmed": true,
+    "note": "GL 201.KINP.2144.0 Consumables - Held for Resale · PO 15 Oct 2026, completed order · 3,185.60 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:28.144Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4666720"
+   },
+   "purchaseOrders/4669481": {
+    "number": "4669481",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.514Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Siphon hose (2)",
+    "branch": "NVAC",
+    "revenue_branch": null,
+    "amount": 42.33,
+    "confirmed": true,
+    "note": "GL 201.NVAC.2150.0 Consumables - Workshops · PO 26 Oct 2026, completed order · 2 × 21.1650 = 42.33 ex GST, 46.56 inc GST · Andrew Fisher, 1 Nov 2026",
+    "updated_at": "2026-12-06T06:56:28.299Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4669481"
+   },
+   "purchaseOrders/4670270": {
+    "number": "4670270",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:39.699Z",
+    "supplier_name": "Event Elec",
+    "stream": "other",
+    "what": "Sync the concert generators",
+    "branch": "NVAC",
+    "revenue_branch": "KINP",
+    "amount": 579.68,
+    "confirmed": true,
+    "note": "GL 201.NVAC.2144.0 Consumables - Held for Resale · PO 23 Oct 2026, completed order · 637.65 inc GST · the V8s are charged for the sync on 9994954 (KINP) · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:28.466Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4670270"
+   },
+   "purchaseOrders/4670876": {
+    "number": "4670876",
+    "by": "Andrew Fisher",
+    "at": "2026-10-31T06:19:38.978Z",
+    "supplier_name": "Bunnings",
+    "stream": "other",
+    "what": "Hand soap (30)",
+    "branch": "KINP",
+    "revenue_branch": null,
+    "amount": 180,
+    "confirmed": true,
+    "note": "GL 201.KINP.2144.0 Consumables - Held for Resale · PO 24 Oct 2026 · 198.00 inc GST · Andrew Fisher, 31 Oct 2026",
+    "updated_at": "2026-12-06T06:56:28.639Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4670876"
+   },
+   "purchaseOrders/4674399": {
+    "number": "4674399",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.957Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Water delivery, hydration station and transport (quote Q6846)",
+    "amount": 2975,
+    "confirmed": true,
+    "note": "Coates PO 4674399, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 16 Nov 2026, partly received (received 3,272.50 inc GST, not yet fully invoiced) · water delivery 1 x 375.00; weeks hire hydrostation 6 x 350.00 = 2,100.00; transport 2 x 250.00 = 500.00; 2,975.00 ex GST, 3,272.50 inc GST · against quote Q6846 (4,850.00, carried in the Event Portables estimate): the order has 1 water delivery where the quote has 6 · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:28.826Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4674399"
+   },
+   "purchaseOrders/4674402": {
+    "number": "4674402",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.820Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Toilet hire and transport (quote Q6845)",
+    "amount": 42175,
+    "confirmed": true,
+    "note": "Coates PO 4674402, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, completed 19 Nov 2026, fully received and fully invoiced · FWF 195 x 105.00 = 20,475.00; pee panel 6 x 450.00 = 2,700.00; 16-pan toilet 2 x 2,750.00 = 5,500.00; transport 2 x 6,750.00 = 13,500.00; 42,175.00 ex GST, 46,392.50 inc GST · the same 42,175.00 as quote Q6845, already carried in the Event Portables estimate (101,747.00 from the four quotes) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:28.984Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4674402"
+   },
+   "purchaseOrders/4674406": {
+    "number": "4674406",
+    "by": "Andrew Fisher",
+    "at": "2026-12-04T03:17:42.340Z",
+    "supplier_name": "Event Portables",
+    "branch": "KINP",
+    "stream": "toilets",
+    "what": "Servicing, pump-outs and water trucks (quote Q6844)",
+    "amount": 56366,
+    "confirmed": true,
+    "note": "Coates PO 4674406, supplier EVE019, ordered by Brenden Meek, created 2 Nov 2026, ordered 19 Nov, authorised Murray Vitlich, completed 26 Nov 2026, fully received and fully invoiced · water truck 1 x 6,800.00; FWF pump outs 726 x 38.50 = 27,951.00; waste tank pump outs 24 x 295.00 = 7,080.00; toilet block clean 51 x 185.00 = 9,435.00; pee panel empty 18 x 50.00 = 900.00; water truck 1 x 4,200.00; 56,366.00 ex GST, 62,002.60 inc GST (GL major 201, KINP) · against quote Q6844 (51,372.00, carried in the Event Portables estimate): 4,994.00 more · Andrew Fisher, 4 Dec 2026",
+    "updated_at": "2026-12-06T06:56:29.112Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4674406"
+   },
+   "purchaseOrders/4675281": {
+    "number": "4675281",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:09:08.627Z",
+    "supplier_name": "BSF Mobile Cranes",
+    "branch": "KINP",
+    "stream": "other",
+    "what": "GC500 demob (crane)",
+    "amount": 2195,
+    "confirmed": true,
+    "note": "Coates PO 4675281, supplier BSF009, 'GC500 Demob' (line 2), ordered by Brenden Meek, created 3 Nov 2026, ordered 5 Nov, completed 6 Nov 2026, fully received and fully invoiced · 2,414.50 inc GST; 2,195.00 ex GST taken as 2,414.50 / 1.1 (the line's unit cost was not on the screen) · GL code not given · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:29.235Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4675281"
+   },
+   "purchaseOrders/4676389": {
+    "number": "4676389",
+    "by": "Andrew Fisher",
+    "at": "2026-11-19T02:42:56.550Z",
+    "supplier_name": "Queensland Forklifts",
+    "branch": "NVAC",
+    "stream": "other",
+    "what": "Forklift buggy for Coates' use (9961976)",
+    "amount": 2090,
+    "confirmed": true,
+    "note": "Coates PO 4676389, supplier QUE011 Queensland Forklifts Pty Ltd, ref 'v8's build inv 108362', line 1 'forklift buggey for coates use 9961976', ordered by Ross Saxelby, created 4 Nov 2026, ordered 5 Nov 2026, authorised Kephren Izzard · 2,299.00 inc GST, 2,090.00 ex GST taken as 2,299.00 / 1.1 · fully received (2,299.00), not yet fully invoiced (partly received status) · Coates' own use on 9961976 (its forklift lines L31 and L34 are at 0.00, not charged to the V8s) · Andrew Fisher, 19 Nov 2026",
+    "updated_at": "2026-12-06T06:56:29.382Z",
+    "updated_by": "Andrew Fisher",
+    "receipted": "full",
+    "receipted_amount": null,
+    "_k": "4676389"
+   }
+  }
+ },
+ "verification": {
+  "ok": true,
+  "problems": [],
+  "otherDocsChanged": [],
+  "serialisationDiffers": []
+ }
+}
