@@ -1,0 +1,85 @@
+{
+ "by": "Andrew Fisher",
+ "expect": {
+  "chargeDelta": 0,
+  "costDelta": 0
+ },
+ "basis": "Andrew Fisher, 6 Dec 2026 (his Claude chat): 'advanced all recieved', after his upload 'Advanced_Fencing.xlsx' (Coates PO lines, sha256 030876221e45370f...): all 11 Advanced orders Qty Received 1, Qty Invoiced 1, GL 201.STPS.2127. The six construction-week orders are already receipted in full on the record; these five are not. Receipting only: no amount, period, note or confirmation changes.",
+ "ops": [
+  {
+   "op": "po_receipt",
+   "number": "4647522",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "amount": 80762
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4647523",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "amount": 17035
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4647525",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "amount": 7600
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4647527",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "amount": 8800
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+  },
+  {
+   "op": "po_receipt",
+   "number": "4658850",
+   "patch": {
+    "receipted": "full",
+    "receipted_amount": null
+   },
+   "expect": {
+    "supplier_code": "ZINC001",
+    "supplier_name": "Advanced Temporary Fencing",
+    "branch": "STPS",
+    "amount": 195
+   },
+   "why": "Andrew Fisher, 6 Dec 2026: 'advanced all recieved' (Coates PO export: received 1 of 1, invoiced 1 of 1)"
+  }
+ ]
+}
