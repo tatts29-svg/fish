@@ -1,0 +1,163 @@
+# GC500 2026 whole-job pack: handover to Codex
+
+7 Dec 2026 · from Claude, for Codex · Author: Andrew Fisher
+
+## The short version
+
+The whole-job pack for the CEO is finished and checked. It is three private files: a visual page, a 9-page PDF and a whole-job Excel workbook. Every money figure was re-derived from source in an independent audit and none was wrong. The figures are right to the cent and tie to Finance's final P&L.
+
+The pack now stands on its own without Finance's total for our own staff's wages. Those wages sit with payroll, below gross margin, as on the Coates P&L, so the gross margin in the pack is complete. If Finance ever gives the total, it sits below the margin and nothing in the pack moves.
+
+Andrew has a private zip with every builder, every data extract the builders read, the checks and the final files. **Ask him for it.** It is not in this repo and must not be committed: it holds dollar figures, staff names and hours.
+
+Read `AGENTS.md`, then the top of `../STATUS.md`, then this.
+
+## What Andrew has
+
+| File | What it is | Status |
+|---|---|---|
+| `GC500_2026_Whole_Job_7Dec2026.html` | The visual page. One page with five views (Whole job, KINP, STPS, NVAC, MEAD). The workbook travels inside it and a button saves it out byte for byte. | Final. The one thing to send. |
+| `GC500_2026_Whole_Job_7Dec2026.pdf` | The "glass" PDF of the page. 9 pages, page numbers on each, sources and as-at date in the footer. | Final |
+| `GC500_2026_Whole_Job_by_Branch_7Dec2026.xlsx` | The whole-job workbook. Tabs: Overview, Summary, KINP, STPS, NVAC, MEAD, Contracts, Subhire, Labour and transport, Suppliers, Invoices, Charge lines, Costs, Our people, Notes. | Final |
+| `GC500_2026_Coates_Staff_Hours_for_Finance_6Dec2026.xlsx` | Our own staff's paid hours for Finance to cost. Hours only, no pay rates. | Sent. Waiting on Finance, may never come back. |
+| `GC500_Project_by_Branch_and_Month_7Dec2026.xlsx` | Project by branch and month (the monthly pack). | Final |
+| `GC500_Final_PL_for_Finance_7Dec2026.xlsx` | The final P&L view for Finance. | Final |
+| `GC500_2026_QBR_pack_Dec2026.pptx` and `.pdf` | QBR slides. | On hold. Still carries the old transport. Do not send as is. |
+| `GC500_2026_CEO_close-out_8Dec2026.pptx` and `.pdf` | An older CEO close-out deck. | Superseded by the whole-job pack. It prices our staff's wages at a rate as an estimate, which breaks the rules below. Do not send as is. |
+
+PDF pages: 1 cover and executive summary · 2 revenue, direct costs and margin · 3 through the Coates Way · 4 month by month · 5 what we charged · 6 how the job ran · 7 transport, week by week · 8 every contract · 9 still to land, for 2027, sources.
+
+## The private zip
+
+One flat zip, no nested zips. It keeps the working layout:
+
+| Folder | What is in it |
+|---|---|
+| `wjb/` | The whole-job builders and templates (`build_wjb.py`, `build_dash.py`, `build_glass.py`, `glass_template.html`, `dash_template.html`), the render and check scripts (`glass_shot.js`, `glass_pdf.js`, `dash_check.js`), `dash_data.json`, `pdftxt/` (text pulled from the source PDFs), and the final page, PDF and workbook. |
+| `monthly/` | `extracts.json` (the hours shifts and rows, with staff names), its extractors, `build_monthly.py` and the monthly workbook. |
+| `final/` | `build_final.py`, `pack_v126.json` (the record export the numbers start from) and the final P&L workbook. |
+| `tact/` | `transport_actual.json`, the transport team's weekly costs. |
+| `qbr/`, `ceo/` | The deck builders, their numbers scripts and JSON, and the decks. |
+| `inv_06dec_in/`, `bp_06dec_in/`, `ep_06dec_in/` | Invoice text, the Baseplan charge lines and the Event Portables workbook the builders read. |
+| `xr/before_ceo.xlsx` | The workbook from before the CEO polish. `verify_pack.py` compares every number against it. |
+| root | `verify_pack.py`, `dump_views.js`, `siteiq_off.py`, `set_paths.py`, this README. |
+
+Not in the zip: the 515 MB of source scans (`pack/raw`). The builders do not need them; the text they need is already in `pdftxt/` and `inv_06dec_in/`.
+
+The scripts carry the old working folder as a hard-coded path. After unzipping, run `python3 set_paths.py` once from the unzip folder. It rewrites that path to wherever the zip was unpacked.
+
+## Rebuilding
+
+From any folder that is not inside the unzipped data (run Python with `-I`, as the files are private data):
+
+```bash
+set -e -o pipefail
+SP=<unzip folder>/ ; W=$SP/wjb ; X=$W/GC500_2026_Whole_Job_by_Branch_7Dec2026.xlsx ; H=$W/GC500_2026_Whole_Job_7Dec2026.html
+python3 -I $W/build_wjb.py                 # writes the workbook
+python3 <xlsx skill>/scripts/recalc.py $X 90  # LibreOffice recalc; must report success, 0 errors
+python3 -I $W/build_dash.py                # dashboard data
+python3 -I $W/build_glass.py               # the visual page, with the workbook embedded
+cd $W && node glass_shot.js                # expects "no errors"
+node dash_check.js $H $W/render/dchk.png   # expects "dashboard ok"
+node glass_pdf.js $H $W/GC500_2026_Whole_Job_7Dec2026.pdf   # full paths; expects "pdf ok"
+```
+
+`glass_pdf.js` needs full paths; a bare file name fails with `ERR_INVALID_URL`.
+
+## Checks
+
+- `python3 -I verify_pack.py "<unzip folder>/"` checks:
+  - all 2,555 numbers in the workbook are identical to `xr/before_ceo.xlsx`
+  - no formula errors and no red number formats
+  - the workbook inside the page matches the file byte for byte
+  - no SITEIQ in the page, PDF or workbook
+  - none of the banned words (see below)
+  - the PDF has 9 pages, each with a footer
+  - Expect `neon: 9` on the page. Those are CSS names, not text.
+- `node dump_views.js <page.html>` dumps the text of all five views, so the wording can be read view by view.
+- The workbook's Summary tab carries reconciliation rows. They should all read 0.00:
+  - revenue: the four branch tabs against the Invoices tab
+  - direct costs: the four branch tabs against the Costs tab
+  - gross margin: Finance's P&L less our own truck loads
+
+## How the numbers are built
+
+- **Revenue**: the V8 Supercars invoices and credits, ex GST, in the month invoiced. The first invoice was 27 Oct. Damage waiver is 12.5% of hire, as invoiced (none on contract 9961265).
+- **Direct costs**: in the month the work was done. They are:
+  - Coates POs at their final amounts
+  - supplier invoices (Premiair, Royal Wolf)
+  - Job Connect's weekly orders, complete and paid
+  - the accommodation and meals trackers
+  - payroll's salary allowance for the project manager, split by hours on site each month
+- **Transport**: the transport team's weekly costs over ten weeks, 7 Sep to 15 Nov, fencing semis included. Each month's cost is shared over that month's priced loads on the GC500 load schedule, in line with each load's schedule price. Our own truck loads are costed to the job too, so the job carries all its transport.
+- **Gross margin** ties to Finance's final P&L once our own truck loads are added (the P&L holds them at nil).
+- **Our own staff's wages** sit with payroll in Direct Staff, below gross margin, as on the Coates P&L. Wages charged to the install would be the exception. So gross margin is complete without them. Their 1,018.5 paid hours are shown in full (Our people tab). The Labour row shows what the labour lines left after labour hire and the project manager.
+- **Subhire**: the Subhire tab follows the QBR. The fencing semis, cable ties, star pickets and the 5 t forklift for the fence sit with the fencing; the toilet deliveries sit with transport. The Costs tab follows each supplier's orders. The job totals are the same either way.
+
+### Hours split rule
+
+Each shift's normal, time-and-a-half and double-time bands are split over the shift's branches in hundredths of an hour, by largest remainder. This is `_lr` in `build_wjb.py`, with an assert against the hours extract. Every branch ties to the hours pack exactly.
+
+## What was done on 7 Dec 2026
+
+1. **CEO polish and the Coates palette.**
+   - Revenue is navy, direct costs orange, gross margin green, and the same colour means the same thing everywhere.
+   - The colours were checked with the colour-blind checker.
+   - The cog is off.
+2. **Independent audit.** No money figure was wrong. It found faults in hours, labels and wording, now fixed:
+   - Daily hours were a hundredth out on two branches; fixed with the split rule above.
+   - Cost basis labels now say only what the source says.
+   - The reconciliation rows now test what they say.
+   - The "What we charged" shares are taken before credits, so they add to 100%.
+   - The branch views now carry their own notes.
+   - No person is named with their hours.
+   - Ranges read "to", not dashes.
+3. **Staff wages presentation.** "Still to come from Finance" is gone everywhere. The pack now says the wages sit with payroll below gross margin, so the margin is complete, with the hours in full.
+4. **POWERED BY SITEIQ removed.** Andrew: "remove the Powered by siteIQ we need to remove this". It is gone from:
+   - the pack and the older GC500 decks
+   - every generator, template, poster and doc in `01_Reporting_Suite` and `02_Ampol_Reporting_Suite`, and the GC500 deck builder
+   - the house rule in `HANDOVER.md` and both `coates-site-suite` skills, which now say "no POWERED BY SITEIQ"
+   - the working workbooks, edited in the sheet XML only. Every other part, macros included, is byte for byte unchanged.
+
+   Footers now read "Author: Andrew Fisher". Left as history: dated outputs, archives, `Old/`, the poster backups, the `SUITE_VERSION.txt` changelog and the STATUS log. SiteIQ is still named where it is the data source. `siteiq_off.py` (in the zip) is the remover, and a dry run lists what is left.
+
+## Open items
+
+| Item | Owner | Next step |
+|---|---|---|
+| Our own staff's wages total | Finance / payroll | Optional now. If it comes, it sits below gross margin. Do not put it in direct costs, and do not estimate it or show a rate. |
+| Later internal truck moves | Transport team, via Andrew | The transport team counts more internal moves than the 24 on the schedule (all September). The later ones are not costed. Cost them only from the transport team's own figures. |
+| Transport team's "+" figures | Andrew | Confirm they are ex GST, as the pack treats them. |
+| Staff hours file for Finance | Payroll | It splits hours into normal, time and a half and double time. Confirm that suits payroll. |
+| QBR slides | Andrew | On hold. They still carry the old transport. Rebuild from the whole-job numbers before any use. |
+| Older CEO close-out deck | Andrew | Superseded. If it is ever wanted, rebuild it from the whole-job numbers without the estimated wages or rate. |
+| Live page v13.10 | Codex | Nothing in this work is for v13.10, and nothing is claimed. The record, the live page and the live P&L were not changed. |
+
+## Rules for anything Andrew sends on
+
+These come from Andrew and the house standard. Follow them:
+
+- **Figures**:
+  - The figures are right to the cent. Never invent one.
+  - There should be no mention of "estimate".
+  - No slides with errors or questions on them. No errors, journals or ledger talk in GM or CEO material.
+- **People**:
+  - No pay rates anywhere.
+  - No person named with their hours.
+- **Wording**:
+  - No car or racing imagery.
+  - No safety claims ("Safety · Values · Culture" is fine).
+- **House style**:
+  - Author: Andrew Fisher.
+  - Coates orange `#F26222`.
+  - Lead with the answer.
+  - Footer with sources and the as-at date.
+  - Red only means action needed.
+  - Page numbers on multi-page packs.
+  - Tagline "Equipped for anything".
+  - No SITEIQ brand, no cog.
+- **Privacy**:
+  - The data is private. Build files only; no published links without Andrew's yes.
+  - This repo is public: no dollar figures, staff names or private originals in commits, PR comments or READMEs.
+  - The edit key lives only in the `GC500_EDIT_TOKEN` environment variable. Never write it anywhere.
+  - Record or live-page changes only on Andrew's ask, with a backup, a dry run and a read-back. Page uploads only on his "go". Emails are drafts only, never sent.
