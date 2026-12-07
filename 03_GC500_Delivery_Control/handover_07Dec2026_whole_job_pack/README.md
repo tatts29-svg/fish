@@ -219,7 +219,7 @@ Andrew confirmed two things about Job Connect's November orders. PO 4674225 (w/e
 
 - **Cost**:
   - PO 4674225 is out.
-  - PO 4674224 is carried at the two GC500 days at the running sheet, the same way w/e 1 Nov already was.
+  - PO 4674224 is carried at the two GC500 days: the invoice's own rates on the GC500 record's paid hours and overtime bands for those days. This follows Andrew's 6 Oct rule for a split week (`record_06Oct2026_home_branch_and_labour_hire_pos/`): GC500 carries its own hours at the invoice's rate, and the rest of the invoice is the worker's other work. An earlier build that evening priced the two days at the running sheet; the running sheet's overtime multiples are not the rates Job Connect bills, so it was replaced the same night.
   - Only the Job Connect line, KINP's November cost and margin, and the job totals that add them up move.
 - **Hours**:
   - `build_extract2.py` now reads the live record. There, the eight 4 to 13 Nov labour hire shifts have been set aside since 4 Nov (the worker's last GC500 day, 3 Nov, was confirmed by Andrew on the record).
@@ -244,4 +244,9 @@ Andrew confirmed two things about Job Connect's November orders. PO 4674225 (w/e
     - keep PO 4674225 off GC500.
   - If Job Connect's own GC500 share differs, the pack takes it.
   - A note for Finance is drafted for Andrew. It has not been sent.
-- **Still to do**: the 6 Dec QBR deck still shows the old Job Connect, cost and margin figures. `numbers_qbr.json` is corrected, but the deck has not been rebuilt. That waits on Andrew.
+- **QBR deck rebuilt (same night)**: on Andrew's 'We need everytjing fixed. We need perfection. 100% accuracy to the sent. Im going to send this in the mornig'.
+  - `build_qbr.js` reads the corrected `numbers_qbr.json`; the deck now ties to the cent to the whole-job pack.
+  - Carriers are described as the transport team's weekly costs (the deck still said they were priced from the load schedule); dates moved to 7 Dec; the cog is off the title slide; negative months and margins are no longer red (red only means action needed); the hours pointer now names the whole-job workbook's "Our people" sheet, which has no names.
+  - Build with `NODE_PATH=<ceo/node_modules> node build_qbr.js` (the theme script needs pptxgenjs on the path), then convert to PDF.
+- **Stale scan**: new `checks/stale_scan.py <files>` fails on any figure the correction made stale. Clean on the whole-job page, PDF, workbook and dashboard data, the dashboard, the monthly workbook, the QBR deck and PDF, the STPS fencing workbook and the staff hours workbook. The final P&L for Finance keeps the pack v1.26 Job Connect figure and PO 4674225 on purpose (it shows pack to final and tells Finance not to bill that PO).
+- **Superseded, do not send**: the 4 Dec CEO close-out slides (`ceo/`) and the interim job cost visual page predate the 6 and 7 Dec corrections. The whole-job pack (page, PDF, workbook) replaces both.
