@@ -310,3 +310,44 @@ Andrew, his Claude chat, asked whether the meals, expenses and accommodation wer
   - `verify_ceo_v4.py` (new): the new build equals the last verified build, with only this correction and the figures that follow from it. `verify_ceo_v3.py` still passes on that build, so the chain back to the handover holds.
   - `check_sort.py` allows exactly these moves on top of the labour hire correction.
   - glass_shot, dash_check, screen_check, premium_check, search_layer_check, stale_scan (now with the pre-correction totals) and word_scan all pass.
+
+## The Coates Way slide (8 Dec 2026, early)
+
+Andrew, his Claude chat, about the 3D cog test page: 'Can we have it in our presentation somehow thoughts ?', then 'make sure its not blurry we want its clear and sharp'.
+
+- **A second copy of the deck, not a change to the checked one.**
+  - `GC500_2026_Where_It_Stands_Dec2026_with_Coates_Way` (PowerPoint and PDF) is the checked deck plus one slide: slide 12, 'The Coates Way', after 'For 2027'.
+  - The checked deck's file is untouched (same sha256). Andrew picks which one to send.
+  - The cog was taken off the title slide on 7 Dec at Andrew's word ('remove the cog please'), and it stays off. This is a separate closing slide.
+- **The slide**:
+  - Best Service & Value, and the purpose and objective word for word from the brand standards.
+  - 'COATES · Equipped for anything'.
+  - The official cog, turning in 3D. No figures on the slide.
+  - The speaker note says what each ring is, in the brand standards' words.
+- **The cog is a video, because PowerPoint can't run the 3D page.**
+  - It makes one full clockwise turn in 30 s with a gentle tilt, then loops with no visible join.
+  - It starts by itself when the slide opens and loops until the slide changes. This uses the timing PowerPoint writes for 'Start: Automatically' and 'Loop until Stopped'.
+  - The PDF shows its first frame, which is also the poster. The PDF is made from the same slide with that frame as a picture, so it carries no video. Converted straight from the video deck, LibreOffice would embed the whole 10 MB video in the PDF.
+  - The deck is about 11 MB with the video (the checked deck is about 0.1 MB). The PDF is about 0.5 MB.
+  - It isn't clickable in PowerPoint. The clickable version is the 3D page.
+- **Sharp**:
+  - Each frame is the 3D page's own render of the official 1179 px artwork, drawn at 1440 × 1440. The cog comes out close to the artwork's own size, so nothing is enlarged.
+  - The frames are encoded as H.264 High at quality 23. At 2× zoom, side by side with the source frames, there's no visible difference.
+  - On the slide the video fills a 6.45 in square. It's crisp on 1080p and 1440p screens and projectors.
+  - On a 4K screen it's enlarged about 1.3× and slightly softer. That's the limit of the artwork we have.
+- **Brand colour**:
+  - The 3D page's lighting is recalibrated so the artwork's own colours come through face on. The orange is within a few levels of #F26222, white stays white and the black ring stays near black.
+  - Before this, the orange read salmon and the black read grey.
+  - The test page got the same fix.
+- **Builders**:
+  - `build_qbr.js` takes an optional `COG_SLIDE` (video and poster). Without it, the deck builds exactly as checked: rebuilt and compared, only the random section IDs and timestamps differ.
+  - `cogdeck/postfix_cog.py` gives the video a shape id of its own (pptxgenjs reused one) and adds the autoplay and loop timing.
+  - `cog3d/render_frames.js` renders the frames, and `cogdeck/run_cog_deck.sh` does the whole build and its checks.
+- **Checks**:
+  - `compare_cog_deck.py` compares the new deck with the checked deck. Slides 1–11 and the appendix (now 13–15) match in:
+    - text, tables, chart values and speaker notes
+    - slide XML, apart from the slide name, the page-number field and one table id
+    - relationships and chart parts
+  - The PDF text matches page for page.
+  - word_scan and stale_scan are clean.
+- **Not done here**: the deck was opened and converted in LibreOffice, not PowerPoint. Open it once in PowerPoint and play slide 12 before sending.
