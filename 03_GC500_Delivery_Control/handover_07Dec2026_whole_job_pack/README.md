@@ -212,3 +212,36 @@ Andrew asked for the screen report to go "full premium": click anything for the 
   - `premium_check.js` runs after `screen_check.js`. It opens every clickable target by keyboard, crawls the drawer links, runs set searches, and checks the motion end state and the phone layout.
   - `search_layer_check.js` checks that the search results sit on top of the page at 320, 390, 768 and 1440 px, with motion on and off. On a phone the filter bar is not sticky, but it keeps its stacking order, so a panel still animating in can't draw over the results.
 - **Builder**: the drawer, search and motion code sit in `premium_block.js` and `premium_block.css`. `patch_premium.py` inserts them into the page template, then `build_glass.py` builds the page as before.
+
+## Labour hire correction (7 Dec 2026, evening)
+
+Andrew confirmed two things about Job Connect's November orders. PO 4674225 (w/e 15 Nov) was not used for GC500. Of PO 4674224 (w/e 8 Nov), only Mon 2 and Tue 3 Nov were GC500. He sent Job Connect's invoice for that week; it is kept private and not committed. The corrected files went to Andrew privately. Nothing with figures or names is committed.
+
+- **Cost**:
+  - PO 4674225 is out.
+  - PO 4674224 is carried at the two GC500 days at the running sheet, the same way w/e 1 Nov already was.
+  - Only the Job Connect line, KINP's November cost and margin, and the job totals that add them up move.
+- **Hours**:
+  - `build_extract2.py` now reads the live record. There, the eight 4 to 13 Nov labour hire shifts have been set aside since 4 Nov (the worker's last GC500 day, 3 Nov, was confirmed by Andrew on the record).
+  - Pack v1.26 still counted those shifts, so labour hire comes down 80 h, all KINP November. The builder asserts that this is the only difference between the record and the pack.
+  - Our own staff's paid hours and the project manager's are unchanged, so Finance's staff wages request stands as it was.
+- **Rebuilt in order**:
+  - Hours: `build_extract2.py`, then `assemble_extracts.py`.
+  - Costs: `build_final.py`, then `build_monthly.py`, then `numbers_qbr.py`.
+  - The pack: `build_wjb.py`, recalc, `build_dash.py`, `build_glass.py`, `glass_pdf.js`, `pdf_finish.py`. The PDF is still nine pages.
+- **Checks**:
+  - Every hard-coded total now holds the corrected figure, and `build_glass.py` expects 52 cost lines (53 before).
+  - `check_sort.py` allows only the correction's November move on KINP and the job total against Codex's baseline.
+  - New `checks/verify_ceo_v3.py <handover.zip> <folder> <pre-correction workbook>`:
+    - Numbers are compared with the handover by position, as in v2.
+    - Sentences, and the KINP and Costs sheets row by row, are compared with the last build before the correction.
+    - Every change must be the correction or a figure that follows from it. A one-cent tamper test fails it.
+  - All of these pass: `glass_shot.js`, `dash_check.js`, `screen_check.js`, `premium_check.js`, `search_layer_check.js`, the sort test and verify v3.
+- **Finance**:
+  - The final P&L's "Finance actions" tab asks Finance for three things on that invoice:
+    - code the GC500 days to the job;
+    - move the rest of the invoice to the job it belongs to;
+    - keep PO 4674225 off GC500.
+  - If Job Connect's own GC500 share differs, the pack takes it.
+  - A note for Finance is drafted for Andrew. It has not been sent.
+- **Still to do**: the 6 Dec QBR deck still shows the old Job Connect, cost and margin figures. `numbers_qbr.json` is corrected, but the deck has not been rebuilt. That waits on Andrew.
