@@ -191,3 +191,24 @@ Codex's review brief came back through Andrew. Claude made the changes and retur
   - Photography, 3D and motion: no approved assets exist.
   - A3 print: Andrew's call.
   - Checks in desktop Excel and on a physical large screen: they need a person.
+
+## Premium pass: click-through detail, search and motion (7 Dec 2026, evening)
+
+Andrew asked for the screen report to go "full premium": click anything for the detail behind it, a search box, and motion throughout. The PDF stays nine pages and is unchanged in content. The files went to Andrew privately. Nothing with figures is committed.
+
+- **Detail drawer**:
+  - Every figure, glass, bar, chart mark and table row opens a side drawer with the detail behind it: branch, month, contract, invoice, charge line, charge type, cost category, supplier, transport week, key date, billing date, hours, and the 2027 actions.
+  - Drawer links go deeper (for example branch, then contract, then invoice, then charge line), and a Back button steps out again.
+  - Every drawer total is built from the same embedded charge lines and cost lines that the build already ties to the cent.
+  - Keyboard: Enter opens, Tab stays inside, Escape closes and returns focus. Full width on a phone. Scales in presentation view (checked at 8K).
+- **Search**:
+  - One box, or press "/". It finds any invoice, contract, item, supplier, charge type, week, key date or month, and the job's headline figures.
+  - Results are grouped, best match first. A result opens its drawer; "Show all" lists the lot.
+- **Motion**:
+  - Panels fade up as they scroll in, bars grow, and drawer and chart figures count up, then land as one plain figure, so they read and copy once.
+  - The executive summary's figures settle into place exactly rather than counting, so no passing figure ever shows on the first screen.
+  - Motion is off with the reduced-motion setting and in print or PDF, and the final figure is always in the page text for screen readers.
+- **New checks**:
+  - `premium_check.js` runs after `screen_check.js`. It opens every clickable target by keyboard, crawls the drawer links, runs set searches, and checks the motion end state and the phone layout.
+  - `search_layer_check.js` checks that the search results sit on top of the page at 320, 390, 768 and 1440 px, with motion on and off. On a phone the filter bar is not sticky, but it keeps its stacking order, so a panel still animating in can't draw over the results.
+- **Builder**: the drawer, search and motion code sit in `premium_block.js` and `premium_block.css`. `patch_premium.py` inserts them into the page template, then `build_glass.py` builds the page as before.
