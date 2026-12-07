@@ -256,3 +256,37 @@ Andrew confirmed two things about Job Connect's November orders. PO 4674225 (w/e
   - Builder and folder names (`ceo/`, `qbr/`, `numbers_qbr.py`, `verify_ceo_v3.py`) are internal and never appear in an output.
   - Andrew, later: 'Make sure there is no powered by siteiq' and 'Remove the prepared for general manager'. The deck's title slide now reads just the date and the author. `word_scan.py` also looks for SITEIQ, 'powered by', 'general manager' and 'prepared for'; it is clean on every file going out.
 - **Superseded, do not send**: the 4 Dec CEO close-out slides (`ceo/`) and the interim job cost visual page predate the 6 and 7 Dec corrections. The whole-job pack (page, PDF, workbook) replaces both.
+
+## Fresh-eyes review pass (7 Dec 2026, late)
+
+Andrew, his Claude chat: 'I want to make sure this is perfection so what ever you think. I want who ever open this to omg who is this andrew. The detail in this report is premium its outstanding'.
+
+The deck and the whole-job pack (page, PDF, workbook) were each reviewed by a reader with no stake in how they were built. Every finding was checked against the source before anything changed, and only the confirmed ones were fixed. No figure moved, and the checks prove it.
+
+- **Every paid hour, by branch** (earlier the same night, Andrew: 'Do we have the breakdown of labour on what branch done what hours'): the workbook's Our people tab now ends with every paid hour on the job by branch. It covers our own staff, the project manager and labour hire, with each branch's share of the hours. No names.
+- **Wording**:
+  - 'Made money' is now 'made a positive gross margin' on the page, in the workbook and in the deck. Gross margin is before our own staff's wages, so the plainer words claimed more than the figure shows.
+  - 'Freight' is now 'transport' everywhere, the word the rest of the pack uses.
+  - Two V8 Supercars order numbers are marked '(as keyed)', as Finance's register marks them.
+  - The Contracts tab lists each contract's invoices and credits.
+  - The fencing subhire row is labelled 'Advanced, plus semis and sundries' and names the pickets. Its cost covers more than Advanced's own orders. The final P&L and the monthly workbook keep 'Advanced Temporary Fencing' where the row is Advanced's orders alone.
+  - The page's basis note now bridges this gross margin to Finance's final P&L: the difference is our own truck loads, which the P&L carries at nil.
+- **Page design**:
+  - Progress rings are flat, with no tick marks.
+  - The timeline is a straight line on desktop and runs down the screen on phones.
+  - The People pillar is in Coates orange.
+  - Shares show one decimal place, and the foot says so.
+  - A caption too wide for its card wraps at a word. `screen_check.js` caught the labour caption running off the card on 320 to 390 px phones.
+- **Workbook layout**: column widths and row heights are set so nothing clips on screen or in print.
+  - The Overview key messages fit on page 1.
+  - Suppliers prints on one page.
+  - Invoices, Costs, Subhire and Contracts wrap their long text.
+  - Charge line quantities show two decimals.
+- **Checks**:
+  - `verify_ceo_v3.py` now allows exactly the wording above: the two order numbers, the fencing row's label and detail, and KINP's two order-number rows. Any other change still fails.
+  - All the pack's checks pass on the final build: glass_shot, dash_check, screen_check, premium_check, search_layer_check, the sort test, verify_ceo_v3, stale_scan and word_scan.
+- **Kept as they are, on purpose**:
+  - The Charge lines Price column is the customer's charge-out rate, not anyone's pay.
+  - A carrier keeps the name the transport team records it under.
+  - The project manager's allowance and hours both stay in the workbook, because Finance needs both. The deck no longer sets them side by side.
+  - 'No PO, no supply' stays as written.
