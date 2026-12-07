@@ -290,3 +290,8 @@ The deck and the whole-job pack (page, PDF, workbook) were each reviewed by a re
   - A carrier keeps the name the transport team records it under.
   - The project manager's allowance and hours both stay in the workbook, because Finance needs both. The deck no longer sets them side by side.
   - 'No PO, no supply' stays as written.
+- **The 3D look is back** (Andrew, later the same night: 'Remember the glass and snake animated look we use and i like. I want the 3d animated look we have been doing'):
+  - `restore_look.py` copies back, word for word from the pre-review template, the glass-dome gauges with their needles, the hero ring's tick marks, and the snake timeline with its flowing light and styles. The flat rings and the straight timeline are gone.
+  - Every wording, share, colour and caption fix from the review stays.
+  - On a phone the snake's rows sit close, so a long label could run into the next row's. Labels still alternate above and below the glass. One that would hit a label already placed now takes the other side, if that side is clear. Desktop and PDF are unchanged.
+  - The page's checks all pass on this build: glass_shot, dash_check, screen_check, premium_check, search_layer_check, verify_ceo_v3, stale_scan and word_scan.
