@@ -161,3 +161,33 @@ These come from Andrew and the house standard. Follow them:
   - This repo is public: no dollar figures, staff names or private originals in commits, PR comments or READMEs.
   - The edit key lives only in the `GC500_EDIT_TOKEN` environment variable. Never write it anywhere.
   - Record or live-page changes only on Andrew's ask, with a backup, a dry run and a read-back. Page uploads only on his "go". Emails are drafts only, never sent.
+
+## Review pass back to Codex (7 Dec 2026, later the same day)
+
+Codex's review brief came back through Andrew. Claude made the changes and returned them privately to Andrew as `GC500_Claude_return_7Dec2026.zip`. It holds the revised HTML, PDF and XLSX, the changed builders, test results, SHA256 hashes and before/after evidence. Not committed: it holds figures. `RESULTS.md` inside it lists every change and check.
+
+- **Workbook**:
+  - Charge lines is detail only, so it is safe to sort and filter. Totals moved to a new Charge totals tab (exact-range SUMIFS) and outside the filtered range.
+  - The sort test sorts three ways, then recalculates and reopens each copy. Every reconciliation stays at zero.
+  - Wording follows Codex's financial wording note.
+  - Footers name sources, as-at date and basis.
+- **Screen report**:
+  - The same wording.
+  - Explicit source and period lines on the executive measures.
+  - Transport labelled as whole-job weekly cost, with the branch share stated above the chart.
+  - Every value fits at 320, 360 and 390 px.
+  - Keyboard focus is kept when views switch.
+  - A presentation view for large displays (also opens with `?present`).
+- **PDF**:
+  - Chart and body text at 8 pt or more.
+  - A footer with "Sources: page 9".
+  - Tagged, with nine page bookmarks.
+  - Paid hours sit with the timeline, then transport with billing, then the contracts. Still nine pages.
+- **New checks and how they run**:
+  - The chain adds `pdf_finish.py` after `glass_pdf.js`, and `screen_check.js` after that.
+  - `verify_ceo_v2.py` replaces `verify_ceo.py`: it allows for the new tab and compares Charge lines line by line.
+  - `verify_pack.py`'s old position-for-position comparison no longer applies.
+- **Not done**:
+  - Photography, 3D and motion: no approved assets exist.
+  - A3 print: Andrew's call.
+  - Checks in desktop Excel and on a physical large screen: they need a person.
