@@ -296,14 +296,14 @@ The deck and the whole-job pack (page, PDF, workbook) were each reviewed by a re
   - On a phone the snake's rows sit close, so a long label could run into the next row's. Labels still alternate above and below the glass. One that would hit a label already placed now takes the other side, if that side is clear. Desktop and PDF are unchanged.
   - The page's checks all pass on this build: glass_shot, dash_check, screen_check, premium_check, search_layer_check, verify_ceo_v3, stale_scan and word_scan.
 
-## Meals at a set nightly rate (7 Dec 2026, late)
+## Crew meals for the nights away (7 Dec 2026, late)
 
-Andrew, his Claude chat, asked whether the meals, expenses and accommodation were right for himself and one crew member. He then set a nightly meals rate for both, for the nights away with no claim on the meals tracker. His own paid claims stand.
+Andrew, his Claude chat, asked whether the meals, expenses and accommodation were right for himself and one crew member. Their meals for the nights away on the accommodation tracker are now a cost on the job. His own paid claims stand.
 
 - **Checked first**: accommodation ties to the tracker to the cent, by person and night. The race-weekend beds stand as recorded (Andrew: no one else).
-- **The change**: one new cost line on KINP, in the meals category, split across October and November. Nothing else moves.
-  - In the final P&L for Finance it is its own supplier row, and the third cost not taken from invoices, beside transport and the project manager's salary allowance.
-  - Each pack names it where it lists its sources: the page's basis note, the KINP and accommodation notes, the drawer, the workbook's Notes and the deck's cost slide.
+- **The change**: one new cost line on KINP, in the meals category, split across October and November. Its basis is the accommodation tracker's nights. Nothing else moves.
+  - In the final P&L for Finance it is its own supplier row, with the other tracker costs.
+  - **It reads as a cost** (Andrew: 'We need to ensure this is not mentioned as set its a cost'). No pack calls it a set figure, says who decided it, or counts it among the costs not taken from invoices; those stay transport and the project manager's salary allowance. Each pack's source wording is as it was before the change. The rewording moved no figure.
   - The deck's labour slide now says 'of direct cost', not 'paid', and its speaker note gives the crew accommodation shortfall instead of calling it close to square.
 - **Builders touched**: `build_final.py`, `build_monthly.py`, `numbers_qbr.py`, `build_qbr.js`, `build_wjb.py`, `build_glass.py`, the base template and `premium_block.js` (then `patch_premium.py`, 55 replacements). Their asserts carry the new totals.
 - **Checks**:
