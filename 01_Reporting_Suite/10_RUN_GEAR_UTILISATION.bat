@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | UTILISATION - PLANT, TOOL STORE, CONSUMABLES
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem  Double-click me.
 rem
 rem  How hard everything on this site is working: what is out

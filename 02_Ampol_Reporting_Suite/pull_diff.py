@@ -1,6 +1,6 @@
 """COATES | AMPOL TOOL STORE - what changed since the last pull.
 
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (03 Sep 2026): a snapshot says where everything is; a client also
 wants to know what MOVED. Two honest sources, both already in Data\\:

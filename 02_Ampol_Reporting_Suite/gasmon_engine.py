@@ -4,7 +4,7 @@
 =====================================================================
 COATES | AMPOL GAS MONITOR ENGINE - every number from the SiteIQ exports
 =====================================================================
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (02 Sep 2026)
   The gas monitor report was being questioned on accuracy. The cause:

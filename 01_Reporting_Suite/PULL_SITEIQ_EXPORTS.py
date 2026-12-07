@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | PULL SITEIQ EXPORTS - Downloads -> Data_SiteIQ, safely
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  THE JOB (Andrew, 27 Jul 2026): SiteIQ downloads land in Downloads
 #  with long names, and some of them belong to OTHER sites. Copying the

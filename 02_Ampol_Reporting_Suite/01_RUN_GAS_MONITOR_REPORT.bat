@@ -3,7 +3,7 @@ title Coates Ampol - 01 Gas Monitor Report
 rem ============================================================
 rem  COATES - AMPOL TOOL STORE (Lytton Refinery)
 rem  01 - GAS MONITOR REPORT (K2-style PDF + email draft)
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  02 Sep 2026: every number is counted from RENTAL_STOCK.xlsx and
 rem  TRANSACTIONS.xlsx in Data\ (gasmon_engine.py). The gas workbook

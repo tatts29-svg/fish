@@ -1,6 +1,6 @@
 # =============================================================================
 #  COATES | AMPOL TOOL STORE - ON-HIRE, UTILISATION & COMPLIANCE REPORT KIT
-#  Author: Andrew Fisher  |  The Coates Way  |  POWERED BY SITEIQ
+#  Author: Andrew Fisher  |  The Coates Way
 #
 #  Reads every input from the suite's one Data area (ampol_paths; never
 #  modifies the workbook). Reports: Executive Summary, Tooling On-Hire
@@ -1781,7 +1781,7 @@ def page(title, subtitle, body, limits, standard_break=False):
 <div class="band"><h1>Coates &nbsp;|&nbsp; Ampol Tool Store</h1>
 <div class="sub">{esc(subtitle)}</div>
 <div class="meta">Generated {esc(GENERATED)} &nbsp;|&nbsp; Data as at {esc(DATA_ASAT)}</div>
-<div class="meta">The Coates Way &nbsp;|&nbsp; POWERED BY SITEIQ &nbsp;|&nbsp; Author: Andrew Fisher</div></div>
+<div class="meta">The Coates Way &nbsp;|&nbsp; Author: Andrew Fisher</div></div>
 <div class="wrap"><!--BODY-START-->{body}
 <h2{' class="pb"' if standard_break else ''}>Our standard</h2>
 <p class="story">{esc(LSR_LINE)} Every issue and every return runs through the double scan
@@ -1794,7 +1794,7 @@ and it comes off your list the same day.</p>
 <!--BODY-END--></div>
 <div class="footer">Data as at {esc(DATA_ASAT)} |
 Coates Hire Operations Pty Limited | ABN 50 009 779 338 | www.coates.com.au |
-POWERED BY SITEIQ | Care Deeply &middot; Customer Focused &middot; Be Our Best &middot; One Team &middot; Competitive Spirit</div>
+Care Deeply &middot; Customer Focused &middot; Be Our Best &middot; One Team &middot; Competitive Spirit</div>
 </body></html>"""
 
 
@@ -4549,7 +4549,7 @@ def email_html(subtitle, inner_note, html_doc, card_html=""):
   <div style="font-family:Arial,sans-serif;font-size:22px;font-weight:900;color:#fff;">Coates &nbsp;|&nbsp; Ampol Tool Store</div>
   <div style="font-family:Arial,sans-serif;font-size:12px;font-weight:700;color:{ORANGE};margin-top:5px;">{subtitle}</div>
   <div style="font-family:Arial,sans-serif;font-size:10px;color:#bbbbbb;margin-top:6px;">Generated {esc(GENERATED)} &nbsp;|&nbsp; Data as at {esc(DATA_ASAT)}</div>
-  <div style="font-family:Arial,sans-serif;font-size:10px;color:#bbbbbb;margin-top:3px;">The Coates Way &nbsp;|&nbsp; POWERED BY SITEIQ &nbsp;|&nbsp; Author: Andrew Fisher</div>
+  <div style="font-family:Arial,sans-serif;font-size:10px;color:#bbbbbb;margin-top:3px;">The Coates Way &nbsp;|&nbsp; Author: Andrew Fisher</div>
 </td></tr>
 <tr><td style="padding:18px 26px;font-family:Arial,sans-serif;">
   <p style="font-size:11px;color:{GREY};margin:0 0 10px 0;">{inner_note}</p>
@@ -4560,7 +4560,7 @@ def email_html(subtitle, inner_note, html_doc, card_html=""):
  font-family:Arial,sans-serif;font-size:9px;color:{GREY};line-height:1.7;">
  Data as at {esc(DATA_ASAT)} |
  Coates Hire Operations Pty Limited | ABN 50 009 779 338 | www.coates.com.au |
- POWERED BY SITEIQ<br/>Care Deeply &middot; Customer Focused &middot; Be Our Best &middot;
+ Care Deeply &middot; Customer Focused &middot; Be Our Best &middot;
  One Team &middot; Competitive Spirit</td></tr>
 </table></td></tr></table>"""
 

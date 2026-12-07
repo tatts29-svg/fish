@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | ARCHIVE OLD REPORTS - one zip, then clear the space
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "previous days can go."
 #

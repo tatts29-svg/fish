@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | K2 COST TRACKING SNAPSHOT
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Reads the Daily Tracking tab (forecast vs actual) and the live plant
 #  position, and tells the cost story. Dark Coates dashboard framed on
@@ -1136,7 +1136,7 @@ def build_html(cost, ov, charges_data, roster, wbname, svc=None):
         "<div class='site'>Cement Australia · K2 Shutdown 2026 · Gladstone</div>"
         "<h1>Cost Tracking Snapshot</h1>"
         "<div class='rp'>Reporting period {period} · {days} active days</div>"
-        "</div><div><div class='siteiq'>POWERED BY SITEIQ</div>"
+        "</div><div>"
         "<div class='meta'>As at<br><b>{asat}</b><br><br>Author<br><b>Andrew Fisher</b><br><br>PAGEMARK</div></div></div>"
         "<div class='rule'></div>"
         "<div class='banner'><span class='pill'>On plan</span><p>{banner}</p></div>"
@@ -1586,7 +1586,7 @@ def build_html(cost, ov, charges_data, roster, wbname, svc=None):
 
     footer = ("<div class='foot'><span>Data source: <b>SiteIQ</b> · Extract {asat} · Contracted daily rates; "
               "unpriced items excluded, never estimated · Point-in-time snapshot, shared weekly.</span>"
-              "<span style='white-space:nowrap'>Author: <b>Andrew Fisher</b> · POWERED BY SITEIQ</span></div>"
+              "<span style='white-space:nowrap'>Author: <b>Andrew Fisher</b></div>"
               ).format(asat=asat)
 
     # assemble - one story per sheet; empty sections have already dropped off
@@ -1612,7 +1612,7 @@ def build_html(cost, ov, charges_data, roster, wbname, svc=None):
         return ("<div class='hd2'><div>"
                 "<div class='brand'>COATES<span>Equipped for anything</span></div>"
                 "<h1>Cost Tracking Snapshot</h1><div class='rp'>{sub}</div>"
-                "</div><div><div class='siteiq'>POWERED BY SITEIQ</div>"
+                "</div><div>"
                 "<div class='meta'>As at <b>{asat}</b><br>Page {pg} of {tp}</div></div></div>"
                 ).format(sub=sub, asat=asat, pg=pg, tp=total_pages)
 
@@ -2017,7 +2017,7 @@ def billing_doc(bill, asat, wbname, ds_name, svc=None, charges_data=None):
                 ("Plant v tooling &middot; the whole shut", page3)]
     footer = ("<div class='foot'><span>COATES INTERNAL &middot; billing forecast &middot; "
               "what SiteIQ bills, month by month.</span>"
-              "<span style='white-space:nowrap'>Author: <b>Andrew Fisher</b> · POWERED BY SITEIQ</span></div>")
+              "<span style='white-space:nowrap'>Author: <b>Andrew Fisher</b></div>")
 
     def _hdr(sub, pg):
         return ("<div class='hd2'><div>"
@@ -2302,7 +2302,7 @@ def email_body(cost, ov, charges_data, roster, asat):
         "<td><span style='{f}font-size:24px;font-weight:900;color:{o};'>COATES</span> <span style='{f}font-size:12px;color:{w};'>Equipped for anything</span><br>"
         "<span style='{f}font-size:20px;font-weight:bold;color:{w};'>Cost Tracking Snapshot</span><br>"
         "<span style='{f}font-size:10.5px;color:{m};'>Cement Australia &middot; K2 Shutdown 2026 &middot; Gladstone &nbsp;|&nbsp; Reporting period {period} &middot; {days} active days</span></td>"
-        "<td align='right' valign='top' style='{f}font-size:10px;font-weight:bold;color:{o};'>POWERED BY SITEIQ<br>"
+        "<td align='right' valign='top' style='{f}font-size:10px;font-weight:bold;color:{o};'>"
         "<span style='color:{m};font-weight:normal;'>As at {asat}<br>Author Andrew Fisher</span></td></tr></table></td></tr>"
         "<tr><td style='padding:10px 22px 0;'><table width='100%' cellpadding='0' cellspacing='0'><tr>"
         "<td bgcolor='#0f2a14' style='border-left:4px solid #0ca30c;padding:13px 15px;{f}font-size:13px;color:{t};line-height:1.6;'>"
@@ -2312,7 +2312,7 @@ def email_body(cost, ov, charges_data, roster, asat):
         "<tr><td style='padding:18px 22px 16px;'><div style='border-top:1px solid {l};padding-top:10px;{f}font-size:9.5px;color:{m};line-height:1.55;'>"
         "Figures from the K2 workbook Daily Tracking (read-only) at contracted daily rates; unpriced items excluded, never estimated. A client day runs 6:00am to 6:00am. "
         "Point-in-time snapshot, refreshed and shared weekly.<br><span style='color:{o};font-weight:bold;'>Care Deeply &middot; Customer Focused &middot; Be Our Best &middot; One Team &middot; Competitive Spirit</span><br>"
-        "Author: Andrew Fisher &nbsp;|&nbsp; POWERED BY <span style='color:{o};font-weight:bold;'>SITEIQ</span></div></td></tr>"
+        "Author: Andrew Fisher</div></td></tr>"
         "</table>"
     ).format(
         f=FN, o=ORGC, w=W, m=MUT, t=TXT, l=LINE, period=period, days=cost["days"], asat=asat,

@@ -1,6 +1,6 @@
 """COATES | AMPOL TOOL STORE - park the old workbooks (button 14).
 
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (03 Sep 2026): the three .xlsm workbooks in Data\\ stopped being a
 source of numbers in v1.1 to v1.4 - every report counts from the SiteIQ
@@ -33,7 +33,7 @@ lookup files (pricing, descriptions, serial registers, calibration and
 rigging registers). Refreshing these workbooks changes nothing on any page.
 
 They are kept, not deleted, in case an old tab is ever wanted for reference.
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 """
 
 

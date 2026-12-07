@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | UPDATE CONTACTS - your Outlook list into the address book
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 27 Jul 2026): "we need to update all my contacts for
 #  emails" - and he keeps the real list in Outlook, exported as a CSV.

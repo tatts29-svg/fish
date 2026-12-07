@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | PULL SITEIQ EXPORTS - Downloads -> Data, safely
 #  Ampol Tool Store (Lytton Refinery)
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  THE JOB: SiteIQ downloads land in Downloads with long names, and
 #  some of them belong to OTHER sites. Copying the wrong one in would

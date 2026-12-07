@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | PHOTO HUNT - the wanted list for gear pictures
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  One row per product variant (and consumable SKU): the code a photo
 #  must be named, what it is in plain English, how many items hide
@@ -117,7 +117,7 @@ def main():
             '</style></head><body>'
             '<div class="hd"><b>COATES</b><span>PHOTO HUNT &mdash; Cement Australia '
             'K2 &middot; Gladstone</span></div>'
-            '<div class="meta">Built __ASAT__ &middot; POWERED BY SITEIQ &middot; '
+            '<div class="meta">Built __ASAT__ &middot; '
             'Author: Andrew Fisher</div>'
             '<div class="prog"><b>__DONE__ of __TOTAL__</b> pictures collected'
             '<div class="bar"><i style="width:__PC__%"></i></div>'
@@ -128,7 +128,7 @@ def main():
             + secs +
             '<div class="foot">One photo per variant covers every item behind it '
             '&middot; phone photos of the shelf work great &middot; jpg or png '
-            '&middot; POWERED BY SITEIQ</div>'
+            '</div>'
             '</body></html>')
     #  token swap, never .format - the CSS is full of { } braces
     page = (page.replace('__ASAT__', dt.datetime.now().strftime('%d %b %Y - %H:%M'))

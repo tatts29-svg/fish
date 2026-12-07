@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 report_history - the movement scoreboard for the Ampol suite.
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHAT THIS IS
   Every report writes its key figures here once per run, keyed by the

@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | TIDY THE FOLDER - readable again
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Moves the read-once paperwork into Docs\ and the dated
 rem  one-offs and applied update zips into _Archive\. Nothing

@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | BUILD DAILY EMAIL PACKS
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Turns today's built reports into the day's email packs: one folder
 #  per company, dated, with the report that goes in the body, the PDFs
@@ -453,7 +453,7 @@ def control_html(packs, date_tag, book, generated, fixed_cc):
             "<div class='foot'>Nothing here has been sent. Each pack is a "
             "draft in its company folder - open the .eml, read it, press "
             "Send.<br>Fixed oversight Cc on every external pack: {fixed}<br>"
-            "Andrew Fisher | Shutdown Manager | Coates | POWERED BY SITEIQ"
+            "Andrew Fisher | Shutdown Manager | Coates"
             "</div></div></body></html>").format(
                 b=BRAND, disp=disp, gen=generated.strftime("%d %b %Y %H:%M"),
                 book=esc(os.path.basename(book)), tiles=tiles,

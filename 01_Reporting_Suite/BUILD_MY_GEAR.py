@@ -28,7 +28,7 @@
 #  A short summary line sits under the person's gear list as well, so the
 #  obligation reads as one job, not a scatter of little chips.
 #
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 # ==========================================================================
 import base64, glob, html, io, json, os, re, sys
 import datetime as dt
@@ -1124,7 +1124,7 @@ h3.sec{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:1
 __UICSS__
 __STORECSS__
 </style></head><body><div class="wrap">
-<div class="brand"><div class="logo">coates<b>Equipped for anything</b></div><div class="siteiq">POWERED BY SITEIQ<br><span style="color:#8B9099;font-weight:600;letter-spacing:0">Cement Australia K2 &middot; Gladstone</span></div></div>
+<div class="brand"><div class="logo">coates<b>Equipped for anything</b></div><div class="siteiq"><span style="color:#8B9099;font-weight:600;letter-spacing:0">Cement Australia K2 &middot; Gladstone</span></div></div>
 <div id="landing"><div class="hero">
 <h1 class="mg">MY <b>GEAR</b></h1>
 <div class="mgkick">K2 Digital Tool Store</div>
@@ -1139,7 +1139,7 @@ __PULSE__
 <div class="idbox">__IDROW__
 <button class="btn" onclick="go()">OPEN MY GEAR</button>
 <div class="err" id="err"></div><div class="subline" id="scanhelp"></div></div></div>
-<div class="ft"><b style="color:#F26222">Updated once a day, about 7:00 AM.</b> Anything taken or handed back since then shows on tomorrow's refresh.<br>Read-only SiteIQ snapshot as at __ASOF__ &middot; locked to your own ID — a wrong number shows nothing.<br><span class="val">POWERED BY SITEIQ</span> · Built by Andrew Fisher</div>
+<div class="ft"><b style="color:#F26222">Updated once a day, about 7:00 AM.</b> Anything taken or handed back since then shows on tomorrow's refresh.<br>Read-only SiteIQ snapshot as at __ASOF__ &middot; locked to your own ID — a wrong number shows nothing.<br> · Built by Andrew Fisher</div>
 __SHELF__
 </div>
 <div id="result" class="card"></div>
@@ -1292,7 +1292,7 @@ function go(){
  // same rule as the landing page.
  html+='<div class="actions"><button class="primary" onclick="saveCard()">&#128241; Save picture</button><button onclick="printCard()">&#128424;&#65039; Print A4</button><button id="cardscan" onclick="startScan()" hidden>&#9635; Scan another</button><button onclick="reset()">Done</button></div>'
  +'<div class="subline" style="text-align:center">Save puts your report on your phone as a picture — no signal needed. Print gives you one clean A4 page; pick the store Wi-Fi printer in the print menu.</div>'
- +'<div class="ft">Coates · K2 Shutdown 2026 · Gladstone &middot; a keepsake of your shutdown<div class="val">Care Deeply · Customer Focused · Be Our Best · One Team · Competitive Spirit</div>POWERED BY SITEIQ · Author: Andrew Fisher</div></div>';
+ +'<div class="ft">Coates · K2 Shutdown 2026 · Gladstone &middot; a keepsake of your shutdown<div class="val">Care Deeply · Customer Focused · Be Our Best · One Team · Competitive Spirit</div>Author: Andrew Fisher</div></div>';
  document.getElementById('result').innerHTML=html;
  // the card's own Scan button lives inside that HTML, so reveal it now
  try{ revealScanControls(); }catch(e){}

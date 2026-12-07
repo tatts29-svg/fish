@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | MY GEAR over HTTPS - so the phone camera scanner works
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 27 Jul 2026): the Scan button on My Gear lets a bloke
 #  scan his own ID card instead of typing the number. Every browser on

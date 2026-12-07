@@ -1,6 +1,6 @@
 # Ampol tool store reporting suite - Excel files the reports read
 
-Ampol tool store reporting suite - Excel files the reports read. Author: Andrew Fisher | POWERED BY SITEIQ. As at 03 Sep 2026 (suite v1.13).
+Ampol tool store reporting suite - Excel files the reports read. Author: Andrew Fisher. As at 03 Sep 2026 (suite v1.13).
 
 ## Who this is for
 

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ampol_names - one place for how names are SHOWN across the Ampol suite.
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (02 Sep 2026): SiteIQ still carries the site's former name on
 thousands of item descriptions and on one customer account. The site is

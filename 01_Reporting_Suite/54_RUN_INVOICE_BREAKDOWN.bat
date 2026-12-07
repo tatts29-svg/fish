@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | INVOICE BREAKDOWN - what the SiteIQ invoice is made of
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  SiteIQ renders the month's invoice as one line. This builds
 rem  the professional companion page: the invoice broken into its

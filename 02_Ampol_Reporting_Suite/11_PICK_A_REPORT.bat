@@ -3,7 +3,7 @@ title Coates Ampol - 11 Pick A Report
 rem ============================================================
 rem  COATES - AMPOL TOOL STORE (Lytton Refinery)
 rem  11 - PICK A REPORT (numbered menu when you only want one thing)
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Every report reads its Excels from Data\  - one area, always.
 rem  Output lands in Reports\(today's date) - dated, never overwritten.

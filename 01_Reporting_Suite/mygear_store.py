@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | MY GEAR - WHAT'S IN THE STORE
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 29 Jul 2026): "a what's available in the tool store -
 #  consumables and rental - a really defined list of what is available

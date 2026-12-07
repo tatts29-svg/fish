@@ -1,6 +1,6 @@
 ============================================================
  MY GEAR - SCORECARD + DUAL ROUTER KIT  |  23 Jul 2026
- Author: Andrew Fisher | POWERED BY SITEIQ
+ Author: Andrew Fisher
 ============================================================
 
 WHAT GOES WHERE

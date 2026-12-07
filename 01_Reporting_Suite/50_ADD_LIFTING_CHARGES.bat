@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | ADD LIFTING CHARGES - slings & shackles
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Records the 17 approved lifting consumable lines (round
 rem  slings + shackles, approved by David Moore) in the charge

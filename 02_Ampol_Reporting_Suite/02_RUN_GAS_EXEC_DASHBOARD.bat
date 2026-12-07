@@ -3,7 +3,7 @@ title Coates Ampol - 02 Gas Executive Dashboard
 rem ============================================================
 rem  COATES - AMPOL TOOL STORE (Lytton Refinery)
 rem  02 - GAS EXECUTIVE DASHBOARD (V18 email dashboard)
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Every report reads its Excels from Data\  - one area, always.
 rem  Output lands in Reports\(today's date) - dated, never overwritten.

@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | DAILY SAFETY CONVERSATION
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  One conversation a day, on the report, every day of the shutdown.
 #  Twenty topics written by A. Fisher, 25 Jul 2026 - the whole life of a

@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | INVOICE BREAKDOWN - what the SiteIQ invoice is made of
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 30 Jul 2026): "generally its a one line invoice so i
 #  just want to supply clarity professionally on whats it made of...
@@ -380,14 +380,14 @@ def main():
     footer = ("<div class='foot'><span>Data source: <b>SiteIQ</b> &middot; Extract {a} &middot; "
               "Progress invoice breakdown &mdash; final invoice next month &middot; every figure "
               "is SiteIQ's own invoiced line.</span>"
-              "<span style='white-space:nowrap'>Author: <b>Andrew Fisher</b> &middot; "
-              "POWERED BY SITEIQ</span></div>").format(a=asat)
+              "<span style='white-space:nowrap'>Author: <b>Andrew Fisher</b>"
+              "</span></div>").format(a=asat)
     sheets = []
     for i, (sub, inner) in enumerate(sections, 1):
         hd = ("<div class='hd2'><div>"
               "<div class='brand'>COATES<span>Equipped for anything</span></div>"
               "<h1>Invoice Breakdown &mdash; {m}</h1><div class='rp'>{sub}</div>"
-              "</div><div><div class='siteiq'>POWERED BY SITEIQ</div>"
+              "</div><div>"
               "<div class='meta'>As at <b>{a}</b><br>Page {p} of {tp}</div></div></div>"
               ).format(m=mname, sub=sub, a=asat, p=i, tp=total_pages)
         sheets.append("<section class='sheet'><div class='panel'>" + hd +

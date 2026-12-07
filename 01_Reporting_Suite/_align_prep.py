@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | K2 ALIGN PREP - feeds ALIGN_EXCEL_DATA.ps1 without COM
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Reads the master equipment file + the RENTAL_STOCK export with
 #  openpyxl (no Excel involved - corporate Excel dialogs, sensitivity

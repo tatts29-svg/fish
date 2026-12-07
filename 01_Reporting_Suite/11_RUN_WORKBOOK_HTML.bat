@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | BUILD WORKBOOK HTML PAGES
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem  Double-click me. Reads your K2 workbook (read-only) and
 rem  rebuilds an HTML page for every tab into K2_Workbook_Pages\
 rem  It never changes your workbook.

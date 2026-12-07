@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | ADD GEAR - one new item, every file it belongs in
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  New gear turns up on site - a sub-hire, a swap, an extra machine -
 #  and three files need to know about it before the reports can tell

@@ -1,7 +1,7 @@
 # ==========================================================================
 #  COATES | GAS MONITOR & RADIO FLEET UTILISATION
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Right-sizing check for the two flat-billed fleets: how many gas monitors
 #  and radio handsets we have, how many are currently on hire, and how many
@@ -37,7 +37,7 @@ function Norm([object]$v) { if ($null -eq $v) { '' } else { ([string]$v).Trim() 
 
 Write-Output "=============================================================="
 Write-Output " COATES | GAS MONITOR & RADIO FLEET UTILISATION"
-Write-Output " Author: Andrew Fisher | POWERED BY SITEIQ"
+Write-Output " Author: Andrew Fisher"
 Write-Output "=============================================================="
 
 $wbPath = Find-Newest 'Cement_Australia_Report*K2*.xlsm' 'the K2 report workbook'

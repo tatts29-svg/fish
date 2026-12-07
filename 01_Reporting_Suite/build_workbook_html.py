@@ -2,7 +2,7 @@
 # =====================================================================
 #  COATES | K2 WORKBOOK -> HTML MIRROR
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Turns every tab of the K2 workbook into its own clean, dark
 #  Coates-branded web page, all tied together with a Home hub and a
@@ -296,7 +296,7 @@ def header_html(title, asat):
         "<div><div class='kick'>Coates · K2 Workbook</div>"
         "<h1>" + html.escape(title) + "</h1>"
         "<div class='site'>" + SITE + "</div></div>"
-        "<div><div class='siteiq'>POWERED BY <span class='o'>SITEIQ</span></div>"
+        "<div>"
         "<div class='meta'>As at " + asat + "<br>Author: <b style='color:#cfd3da'>Andrew Fisher</b></div>"
         "</div></div></header>"
     )

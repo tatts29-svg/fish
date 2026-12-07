@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | CHECK MY SETUP - new computer, one honest answer
 #  Ampol Tool Store (Lytton Refinery)
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Run me FIRST on any new machine, or any time something says it
 #  "cannot access" a file. I check the things that actually break a

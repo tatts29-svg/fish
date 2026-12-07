@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | WHICH MACHINE IS THIS - name it once, know it forever
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "lets name, on your system as Andrews
 #  Laptop and Work Laptop, so when we work on both we know which one

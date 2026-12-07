@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | PRINT ITEM LABELS - QR stickers on the Zebra
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Prints QR item labels straight to the store's Zebra ZT230
 rem  over the store Wi-Fi router - no driver, no install, no IT.

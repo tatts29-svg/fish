@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 k2flow - the Coates house frame for FLOWING reports.
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHAT THIS IS
   k2shell renders fixed A4 pages (each page authored by hand, measured
@@ -15,8 +15,8 @@ WHAT THIS IS
     - the dark hero band on page 1 (kicker, title, project, as-at, author)
     - a compact running header on every page (kicker, title, as-at)
     - the KEY strip under the hero
-    - a footer on every page: the tool store team, Author, POWERED BY
-      SITEIQ, and "Page N of M"
+    - a footer on every page: the tool store team, Author and
+      "Page N of M"
     - the k2style tiles, tables, callouts, notes and SVG charts
 
 HOW (02 Sep 2026)
@@ -67,7 +67,7 @@ FLOW_CSS = """
   @bottom-left  { content: "YOUR COATES TOOL STORE TEAM  \\2022  __TEAM__"; vertical-align: top; margin-left: 4mm; margin-top: 2.2mm;
                   font-family: "Lato","Calibri","Carlito","Segoe UI",sans-serif;
                   font-size: 6.6pt; font-weight: 700; letter-spacing: 0.6pt; color: #8A9AAC; }
-  @bottom-center{ content: "Author: Andrew Fisher   |   POWERED BY SITEIQ"; vertical-align: top; margin-top: 2.2mm;
+  @bottom-center{ content: "Author: Andrew Fisher"; vertical-align: top; margin-top: 2.2mm;
                   font-family: "Lato","Calibri","Carlito","Segoe UI",sans-serif;
                   font-size: 6.8pt; font-weight: 700; color: #16202C; letter-spacing: 0.5pt; }
   @bottom-right { content: "Page " counter(page) " of " counter(pages); vertical-align: top; margin-right: 4mm; margin-top: 2.2mm;

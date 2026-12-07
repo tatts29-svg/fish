@@ -12,7 +12,7 @@
 #    Reports = ALL, or comma list of tags (COMPANY, EXEC, DEMOB, DAILY...)
 #  Rows ADD to any recipients a kit already pre-fills - never replace.
 #
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #  Usage:  double-click 12_MAKE_OUTLOOK_DRAFTS.bat
 #          powershell -File MAKE_OUTLOOK_DRAFTS.ps1 [-Date yyyy-MM-dd] [-Test]
 # ==========================================================================

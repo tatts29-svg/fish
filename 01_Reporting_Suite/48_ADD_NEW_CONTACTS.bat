@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | ADD NEW CONTACTS - John Pickels' list, 28 Jul
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  One double-click:
 rem   - the four contractor contacts John sent (Industec &

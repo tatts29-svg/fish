@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | UPDATE POSTERS - same picture, fresh QR codes
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 27 Jul 2026): "use the picture as the template and
 #  update just the inner QR codes." The A3 poster and the window

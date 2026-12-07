@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ampol_master - the one editable workbook: descriptions, pricing, serials.
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (03 Sep 2026, Andrew): the four small workbooks Andrew maintained
 (Tooling_Description_Mapping, New_Descriptions___Andrew,
@@ -199,7 +199,7 @@ def build(out_path, mapping=None, new_desc=None, pricing=None, gas=None, radio=N
     rm = wb.create_sheet("Read me", 0)
     for line in [
         "AMPOL MASTER - descriptions, pricing and serial numbers in one editable workbook",
-        "Author: Andrew Fisher | POWERED BY SITEIQ",
+        "Author: Andrew Fisher",
         "",
         "Descriptions  - barcode -> corrected description. Feeds the tooling reports (button 04) and the",
         "                stocktake count worklist (05). A row with Changed? = No is skipped by the stocktake.",

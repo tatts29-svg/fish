@@ -1,6 +1,6 @@
 """COATES | AMPOL TOOL STORE - finish a PDF: properties and bookmarks.
 
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (03 Sep 2026): every PDF the suite prints had a title but no author,
 no subject and no navigation pane. A 57-page register with no bookmarks
@@ -23,7 +23,7 @@ import html as _html
 import re
 
 AUTHOR = "Andrew Fisher"
-CREATOR = "Coates Ampol Reporting Suite - POWERED BY SITEIQ"
+CREATOR = "Coates Ampol Reporting Suite"
 KEYWORDS_BASE = "Coates, Ampol, Lytton Refinery, tool store, SiteIQ"
 
 _TAG = re.compile(r"<[^>]+>")

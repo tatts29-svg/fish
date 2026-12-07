@@ -5,7 +5,7 @@ rem  COATES - AMPOL TOOL STORE (Lytton Refinery)
 rem  15 - DAILY POSITION (the six families on one A4 page - each
 rem       report's own RAG status, number and next action, read back
 rem       from what it recorded this morning; run after the six)
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Every report reads its Excels from Data\  - one area, always.
 rem  Output lands in Reports\(today's date) - dated, never overwritten.

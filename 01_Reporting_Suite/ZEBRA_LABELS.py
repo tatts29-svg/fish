@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | ZEBRA ITEM LABELS - QR stickers straight to the printer
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 30 Jul 2026): the stores sheets now carry a QR per
 #  item number - this puts the SAME code on a sticker, printed on the

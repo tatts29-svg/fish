@@ -2,7 +2,7 @@
 rem =====================================================================
 rem  COATES | BUILD TODAY'S EMAIL PACKS
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Takes today's reports and lays out the day's email packs:
 rem

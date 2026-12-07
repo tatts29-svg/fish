@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | SEPARATE INVOICE TRACKER - the second stream
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  The separate invoice - radios, gas monitors, welders,
 rem  forklift, crib gear - tracked SEPARATE to SiteIQ, with

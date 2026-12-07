@@ -1,7 +1,7 @@
 # ==========================================================================
 #  COATES | K2 ALIGN EXCEL DATA - one story, both places
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  THE JOB (A. Fisher, 24 Jul 2026): the Excel command centre must show the
 #  SAME TRUE DATA as the report suite - every morning, wherever the folder
@@ -183,7 +183,7 @@ function Num([object]$v) { if ($null -eq $v -or $v -eq '') { 0.0 } else { try { 
 Write-Output '=============================================================='
 Write-Output ' COATES | K2 ALIGN EXCEL DATA - one story, both places'
 Write-Output (' Run: {0}' -f (Get-Date -Format 'dd MMM yyyy HH:mm'))
-Write-Output ' Author: Andrew Fisher | POWERED BY SITEIQ'
+Write-Output ' Author: Andrew Fisher'
 Write-Output '=============================================================='
 
 $wbPath = Find-Newest 'Cement_Australia_Report*K2*.xlsm' 'the K2 report workbook'

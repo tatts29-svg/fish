@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | UTILISATION - plant, tool store and consumables, one model
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 29 Jul 2026): "utilisation of plant gear and tooling.
 #  want a insanely over powered simplified Utilisation report that

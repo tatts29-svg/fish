@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | PACK FOR CLAUDE - reconcile pack, one click
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Gathers the current copies of the version-reconcile files
 rem  on THIS machine into one zip in Downloads, named after

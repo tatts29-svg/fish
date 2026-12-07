@@ -3,7 +3,7 @@ title Coates Ampol - Run Everything
 rem ============================================================
 rem  COATES - AMPOL TOOL STORE (Lytton Refinery)
 rem  00 - RUN EVERYTHING (the whole morning in one button)
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Every report reads its Excels from Data\  - one area, always.
 rem  Output lands in Reports\(today's date) - dated, never overwritten.

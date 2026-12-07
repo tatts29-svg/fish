@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | PHOTO HUNT - the wanted list for gear pictures
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Builds Photo_Hunt.html - one row per product variant and
 rem  consumable SKU: the exact filename a photo must be saved

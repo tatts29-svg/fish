@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | MY GEAR - THE PHONE EXPERIENCE
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Three things the page needed, all of them phone-first
 #  (A. Fisher, 25 Jul 2026):
@@ -617,7 +617,6 @@ function drawPic(){
   x.fillStyle='#fff'; x.font='800 30px '+F; x.fillText('COATES',pad,66);
   x.fillStyle='#F26222'; x.fillText('.',pad+x.measureText('COATES').width+2,66);
   x.fillStyle='#8A97A8'; x.font='700 13px '+F; x.textAlign='right';
-  x.fillText('POWERED BY SITEIQ',W-pad,52);
   x.fillText('Cement Australia K2 · Gladstone',W-pad,72);
   x.textAlign='left';
   x.fillStyle='#fff'; x.font='800 54px '+F; x.fillText('MY',pad,140);
@@ -674,7 +673,7 @@ function drawPic(){
   y+=34;
   x.strokeStyle='#2A3340'; x.beginPath(); x.moveTo(pad,y); x.lineTo(W-pad,y); x.stroke();
   x.fillStyle='#8A97A8'; x.font='500 13px '+F; x.textAlign='center';
-  x.fillText('As at '+asof+'  ·  updated each morning  ·  POWERED BY SITEIQ',W/2,y+30);
+  x.fillText('As at '+asof+'  ·  updated each morning',W/2,y+30);
   x.fillText('Author: Andrew Fisher',W/2,y+52);
   x.textAlign='left';
   return c;

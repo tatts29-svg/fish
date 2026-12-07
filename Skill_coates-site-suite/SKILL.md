@@ -151,7 +151,7 @@ flat zip, no nested zips; include `SUITE_VERSION_MASTER.txt` so
 
 ## Branding — every output
 
-`POWERED BY SITEIQ` · `Author: Andrew Fisher` · Coates orange `#F26222` on
+`Author: Andrew Fisher` · no POWERED BY SITEIQ (Andrew, 7 Dec 2026) · Coates orange `#F26222` on
 near-black `#1D1D1B` · orange rounded border on every page · dates as
 `11 Jul 2026`, metric, 24-hour · data-as-at stamp from the export's
 modified time in every footer · RAG only with root cause, owner, deadline ·

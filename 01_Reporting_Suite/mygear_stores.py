@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | STORES TEAM PAGE - the counter's own view
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 29 Jul 2026): "can Coates have a direct sign in - opens
 #  up stores staff page. all the product groups, how many available,
@@ -2001,7 +2001,7 @@ function render(){
    +(MGR?'<div class="pane" id="p-mgr">'+paneMgr()+'</div>':'')
    +'<div class="pane" id="p-idle">'+helpBar('idle')+paneIdle()+'</div>'
    +'<div class="foot">Built from this morning\\'s SiteIQ exports &middot; '
-   +'read-only &middot; POWERED BY SITEIQ<br>Author: Andrew Fisher</div>';
+   +'read-only<br>Author: Andrew Fisher</div>';
   document.getElementById('app').innerHTML=h;
   countTiles();
 }
@@ -3076,7 +3076,7 @@ function prMailto(got){
   }
   if(cut)body+='...plus '+cut+' more - see the printed report.'+NL;
   body+=RULE+NL+got.r.length+' items on hire.'+NL
-   +'POWERED BY SITEIQ | Author: Andrew Fisher'+NL;
+   +'Author: Andrew Fisher'+NL;
   return 'mailto:?subject='+encodeURIComponent('Coates K2 on hire - '+got.t)
    +'&body='+encodeURIComponent(body);
 }
@@ -3152,7 +3152,7 @@ function prGo(flat){
 function prFrame(title,sub,asof,body,interim){
   var el=document.getElementById('prsheet');
   el.innerHTML='<div class="phead"><div class="pbrand">COATES<b>.</b>'
-   +'<span>POWERED BY SITEIQ</span></div>'
+   +'</div>'
    +'<div class="pmeta">Cement Australia K2 Shutdown 2026 &middot; Gladstone'
    +'<br>As at '+esc(asof||ASOF)+'</div></div>'
    +'<div class="ptitle">'+esc(title)+'</div>'
@@ -3161,7 +3161,7 @@ function prFrame(title,sub,asof,body,interim){
      +'The next morning build is the record.</div>':'')
    +body
    +'<div class="pfoot">Built from this morning&rsquo;s SiteIQ exports '
-   +'&middot; read-only &middot; POWERED BY SITEIQ &middot; '
+   +'&middot; read-only &middot; '
    +'Author: Andrew Fisher</div>';
   document.documentElement.className='pr';
   window.print();

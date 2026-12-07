@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | CHECK REPORTS - nothing goes out with a hole in it
 #  Ampol Tool Store (Lytton Refinery)
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (12 Aug 2026): a report that is WRONG never looks broken to the
 #  machine that made it. On another site a whole page of headline

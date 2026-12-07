@@ -5,7 +5,7 @@ rem  COATES - AMPOL TOOL STORE (Lytton Refinery)
 rem  13 - VERIFY NUMBERS (the truth table - a second, independent
 rem       count of today's key figures straight from the exports,
 rem       checked against the pages built today)
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Every report reads its Excels from Data\  - one area, always.
 rem  Output lands in Reports\(today's date) - dated, never overwritten.

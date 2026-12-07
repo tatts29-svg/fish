@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | IS IT WORKING? - the align watcher
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  The align runs Excel invisibly, so a long refresh and a proper
 #  freeze look identical from the outside. This watches Excel's CPU

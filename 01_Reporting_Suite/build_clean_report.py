@@ -1,7 +1,7 @@
 # ==========================================================================
 #  COATES | K2 CLEAN REGISTER  ->  Cement_Australia_Report_2026_K2_v11_5_CLEAN.xlsx
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  A clean, barcode-free workbook built straight off your current data.
 #    - ITEM_NUMBER is the asset identifier everywhere. ITEM_BARCODE is never
@@ -179,7 +179,7 @@ def style_cover(ws, asat, counts):
     ws.cell(2, 3, "Equipped for anything").font = Font(name=FONT, size=12, color="1F2937")
     ws.cell(4, 2, "Cement Australia K2 Shutdown 2026 — Gladstone").font = Font(name=FONT, bold=True, size=14, color=INK)
     ws.cell(5, 2, "Clean Equipment Register  ·  v11.5 CLEAN").font = Font(name=FONT, size=12, color="1F2937")
-    ws.cell(6, 2, "Data as at %s   ·   POWERED BY SITEIQ   ·   Author: Andrew Fisher" % asat).font = Font(name=FONT, size=9, color="8B9099")
+    ws.cell(6, 2, "Data as at %s   ·   Author: Andrew Fisher" % asat).font = Font(name=FONT, size=9, color="8B9099")
 
     y = 8
     lines = [

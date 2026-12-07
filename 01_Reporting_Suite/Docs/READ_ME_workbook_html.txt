@@ -1,7 +1,7 @@
 ================================================================
  COATES | K2 WORKBOOK -> HTML MIRROR
  Cement Australia K2 Shutdown 2026 - Gladstone
- Author: Andrew Fisher | POWERED BY SITEIQ
+ Author: Andrew Fisher
 ================================================================
 
 WHAT THIS IS

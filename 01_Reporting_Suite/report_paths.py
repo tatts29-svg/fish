@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | REPORT PATHS - one folder per day
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Every report generator in this suite asks this module where to save.
 #  It answers with Reports\<YYYY-MM-DD>\ for today (created if needed),

@@ -9,7 +9,7 @@ rem                        serials), the calibration and rigging
 rem                        registers, the store layout
 rem       Builds the master from the four old files and parks them
 rem       in Data\_Archive_workbooks. Moves only - nothing deleted.
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem ============================================================
 cd /d "%~dp0"
 set "PYCMD=python"

@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | TIDY THE FOLDER - the suite folder, readable again
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 29 Jul 2026): "there is hundreds of files in there -
 #  i wanted it cleaned up."

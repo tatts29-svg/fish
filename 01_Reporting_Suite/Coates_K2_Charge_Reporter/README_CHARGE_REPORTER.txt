@@ -2,7 +2,6 @@
  COATES | K2 CHARGE REPORTER
  Cement Australia K2 Shutdown 2026 - Gladstone
  Author: Andrew Fisher - Shutdown Manager, QLD & NT
- POWERED BY SITEIQ
 ============================================================
 
 WHAT THIS IS

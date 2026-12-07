@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | ALLOW PHONES IN - the firewall hole, one click
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  WHY (Andrew, 28 Jul 2026): "I got a touch can't get option
 rem  to push run as administration."

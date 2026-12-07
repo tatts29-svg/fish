@@ -762,7 +762,7 @@ h1.mg{text-align:center;font-size:56px}
 }
 
 </style></head><body><div class="wrap">
-<div class="brand"><div class="logo">coates<b>Equipped for anything</b></div><div class="siteiq">POWERED BY SITEIQ<br><span style="color:#8B9099;font-weight:600;letter-spacing:0">Cement Australia K2 &middot; Gladstone</span></div></div>
+<div class="brand"><div class="logo">coates<b>Equipped for anything</b></div><div class="siteiq"><span style="color:#8B9099;font-weight:600;letter-spacing:0">Cement Australia K2 &middot; Gladstone</span></div></div>
 <div id="landing"><div class="hero">
 <h1 class="mg">MY <b>GEAR</b></h1>
 <div class="mgkick">K2 Digital Tool Store</div>
@@ -783,7 +783,7 @@ h1.mg{text-align:center;font-size:56px}
 </div>
 <button class="btn" onclick="go()">OPEN MY GEAR</button>
 <div class="err" id="err"></div><div class="subline" id="scanhelp"></div></div></div>
-<div class="ft"><b style="color:#F26222">Updated once a day, about 7:00 AM.</b> Anything taken or handed back since then shows on tomorrow's refresh.<br>Read-only SiteIQ snapshot as at 29 Jul 2026 05:41 AM &middot; locked to your own ID — a wrong number shows nothing.<br><span class="val">POWERED BY SITEIQ</span> · Built by Andrew Fisher</div>
+<div class="ft"><b style="color:#F26222">Updated once a day, about 7:00 AM.</b> Anything taken or handed back since then shows on tomorrow's refresh.<br>Read-only SiteIQ snapshot as at 29 Jul 2026 05:41 AM &middot; locked to your own ID — a wrong number shows nothing.<br> · Built by Andrew Fisher</div>
 <div class='gshelf'><div class='gh'>Handy on site</div><button class='gbtn' onclick="openGuide('store')"><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 8l2-4h12l2 4M9 12h6'/></svg><div><b>What's in the store</b><span>4452 ready to hire &middot; 60 consumable lines &mdash; search it</span></div><em>&rsaquo;</em></button></div>
 </div>
 <div id="result" class="card"></div>
@@ -936,7 +936,7 @@ function go(){
  // same rule as the landing page.
  html+='<div class="actions"><button class="primary" onclick="saveCard()">&#128241; Save picture</button><button onclick="printCard()">&#128424;&#65039; Print A4</button><button id="cardscan" onclick="startScan()" hidden>&#9635; Scan another</button><button onclick="reset()">Done</button></div>'
  +'<div class="subline" style="text-align:center">Save puts your report on your phone as a picture — no signal needed. Print gives you one clean A4 page; pick the store Wi-Fi printer in the print menu.</div>'
- +'<div class="ft">Coates · K2 Shutdown 2026 · Gladstone &middot; a keepsake of your shutdown<div class="val">Care Deeply · Customer Focused · Be Our Best · One Team · Competitive Spirit</div>POWERED BY SITEIQ · Author: Andrew Fisher</div></div>';
+ +'<div class="ft">Coates · K2 Shutdown 2026 · Gladstone &middot; a keepsake of your shutdown<div class="val">Care Deeply · Customer Focused · Be Our Best · One Team · Competitive Spirit</div>Author: Andrew Fisher</div></div>';
  document.getElementById('result').innerHTML=html;
  // the card's own Scan button lives inside that HTML, so reveal it now
  try{ revealScanControls(); }catch(e){}
@@ -1159,7 +1159,6 @@ function drawPic(){
   x.fillStyle='#fff'; x.font='800 30px '+F; x.fillText('COATES',pad,66);
   x.fillStyle='#F26222'; x.fillText('.',pad+x.measureText('COATES').width+2,66);
   x.fillStyle='#8A97A8'; x.font='700 13px '+F; x.textAlign='right';
-  x.fillText('POWERED BY SITEIQ',W-pad,52);
   x.fillText('Cement Australia K2 · Gladstone',W-pad,72);
   x.textAlign='left';
   x.fillStyle='#fff'; x.font='800 54px '+F; x.fillText('MY',pad,140);
@@ -1216,7 +1215,7 @@ function drawPic(){
   y+=34;
   x.strokeStyle='#2A3340'; x.beginPath(); x.moveTo(pad,y); x.lineTo(W-pad,y); x.stroke();
   x.fillStyle='#8A97A8'; x.font='500 13px '+F; x.textAlign='center';
-  x.fillText('As at '+asof+'  ·  updated each morning  ·  POWERED BY SITEIQ',W/2,y+30);
+  x.fillText('As at '+asof+'  ·  updated each morning',W/2,y+30);
   x.fillText('Author: Andrew Fisher',W/2,y+52);
   x.textAlign='left';
   return c;

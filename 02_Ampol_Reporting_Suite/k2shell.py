@@ -6,7 +6,7 @@ COATES K2 HOUSE-STYLE SHELL - shared components
 Page shell, SVG chart kit (for the PDFs) and PIL chart kit + Outlook
 primitives (for the email). Extracted from the Ampol gas monitor kit
 so every Coates report builds from the same parts.
-Author: Andrew Fisher - POWERED BY SITEIQ
+Author: Andrew Fisher
 =====================================================================
 """
 
@@ -498,7 +498,7 @@ def team_cards(team):
 
 def footer(cfg, pno=None, ptot=None):
     """One footer for every page, fixed or flowing (03 Sep 2026): the team
-    on the left, Author and POWERED BY SITEIQ in the centre, the page
+    on the left, Author in the centre, the page
     number on the right - the same three things in the same places as
     the flowing reports' margin boxes."""
     bits = []
@@ -513,7 +513,7 @@ def footer(cfg, pno=None, ptot=None):
     return ('<div class="foot"><table class="foot-t"><tr>'
             f'<td class="fl"><div class="foot-h">Your Coates Tool Store Team</div>'
             f'<div class="foot-l">{line}</div></td>'
-            f'<td class="fc">Author: <b>Andrew Fisher</b> &nbsp;|&nbsp; POWERED BY SITEIQ</td>'
+            f'<td class="fc">Author: <b>Andrew Fisher</b></td>'
             f'<td class="fr">{page}</td></tr></table></div>')
 
 
@@ -538,7 +538,6 @@ def page1_head(cfg, gen_s, asat_s):
       <div class="sub">{esc(cfg['project'])}</div>
     </td>
     <td style="width:172px">
-      <div class="siteiq">POWERED BY <span class="q">SITEIQ</span></div>
       <div class="tagline">Equipped for anything</div>
     </td>
   </tr></table>
@@ -555,7 +554,6 @@ def cont_head(cfg, asat_s, pno, ptot):
     <h2>{esc(cfg['client'])} {esc(cfg['title'])}</h2>
   </td>
   <td style="width:205px">
-    <div class="siteiq">POWERED BY <span class="q">SITEIQ</span></div>
     <div class="asat">AS AT <b>{esc(asat_s.upper())}</b></div>
   </td>
 </tr></table>"""
@@ -1204,7 +1202,7 @@ def cover_inner(cfg, big, big_label, lines, gen_s, asat_s, rag=None, fresh="", c
             f'<div class="meta">Data as at <b>{esc(asat_s)}</b> {esc(cfg.get("asat_note", ""))}<br>'
             f'Generated <b>{esc(gen_s)}</b> &nbsp;|&nbsp; Author: <b>Andrew Fisher</b></div>{fresh_html}</div>'
             f'{cover_contents(contents)}'
-            f'<div class="cover-siteiq">POWERED BY <span class="q">SITEIQ</span>'
+            f'<div class="cover-siteiq">'
             f'<span class="tag">Equipped for anything</span></div>{cog}')
 
 
@@ -1284,7 +1282,6 @@ def position_card_png(cfg, asat_s, tiles, band, scores, path, foot=""):
     d.text((64, H - 128), "YOUR COATES TOOL STORE TEAM", font=_font(20, True), fill="#F36F21")
     team = " · ".join(f'{p["name"]} {p["role"]}'.strip() for p in cfg.get("team", []))
     d.text((64, H - 96), f"{team}  ·  Author: Andrew Fisher", font=_font(22), fill="#A7B6C4")
-    d.text((W - 64, H - 128), "POWERED BY SITEIQ", font=_font(22, True), fill="#FFFFFF", anchor="ra")
     if foot:
         d.text((64, H - 62), foot[:110], font=_font(19), fill="#8395A6")
     im.save(path, "PNG", optimize=True)

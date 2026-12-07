@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | ONE-OFF FIX - remove the 28 Jul lifting-consumable charges
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 30 Jul 2026): "can we delete these records please i
 #  have deleted off siteiq" - the seventeen lifting-consumable charge

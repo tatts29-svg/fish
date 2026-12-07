@@ -1,7 +1,7 @@
 # The daily email packs — what you've got and how it works
 
 **Coates | Cement Australia K2 Shutdown 2026 — Gladstone**
-Andrew Fisher | POWERED BY SITEIQ | 25 Jul 2026
+Andrew Fisher | 25 Jul 2026
 
 ---
 
@@ -187,4 +187,4 @@ just slightly more air. `pip install pillow` if you want them flush.
 
 ---
 
-Andrew Fisher | Shutdown Manager | Coates | POWERED BY SITEIQ
+Andrew Fisher | Shutdown Manager | Coates

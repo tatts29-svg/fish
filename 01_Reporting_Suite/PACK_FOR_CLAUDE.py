@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | PACK FOR CLAUDE - gather the reconcile files, one click
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 29 Jul 2026): two update streams touched the two
 #  laptops and the version masters fell out of step. Claude needs the

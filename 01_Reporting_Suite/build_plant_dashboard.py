@@ -1,7 +1,7 @@
 # ==========================================================================
 #  COATES | K2 PLANT ON SITE DASHBOARD
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Builds a single self-contained HTML dashboard from the SiteIQ exports in
 #  this folder:
@@ -431,7 +431,6 @@ footer b{color:var(--tx)}
 <div class="sub">Site plant, barriers &amp; rubbish chutes — on hire, idle and quantities</div>
 </div>
 <div class="meta">
-<div class="siteiq">POWERED BY SITEIQ</div>
 <div style="margin-top:8px">As at<br><span class="who">__ASAT__</span></div>
 <div style="margin-top:8px">Author<br><span class="who">Andrew Fisher</span></div>
 </div>
@@ -485,7 +484,7 @@ footer b{color:var(--tx)}
 <b>Plant ID</b> is your site register number, matched to each unit by asset number. "—" = not on the register.<br>
 <b>Compliance chips</b> under an item name come from the K2 master equipment file — a current inspection tag, a daily pre-start and logbook entry, or a same-day return. No chip means the master has nothing recorded against that item; it is never guessed here.<br>
 <b>Costs:</b> Daily $ = contracted daily hire rate (Coates Equipment card, register fallback). To Date $ = daily rate × days on hire (inclusive of the on-hire day). Items with no rate on file show "—" and are excluded from every total — never estimated.<br>
-Care Deeply · Customer Focused · Be Our Best · One Team · Competitive Spirit &nbsp;|&nbsp; Author: Andrew Fisher · POWERED BY SITEIQ
+Care Deeply · Customer Focused · Be Our Best · One Team · Competitive Spirit &nbsp;|&nbsp; Author: Andrew Fisher
 </footer>
 </div>
 
@@ -637,7 +636,7 @@ with open(outpath, 'w', encoding='utf-8') as f:
     f.write(html)
 print("==============================================================")
 print(" COATES | K2 PLANT ON SITE DASHBOARD")
-print(" Author: Andrew Fisher | POWERED BY SITEIQ")
+print(" Author: Andrew Fisher")
 print("==============================================================")
 print(" Data as at : %s" % asat)
 print(" Plant on site : %d  (on hire %d, idle %d)" % (n_plant, n_onhire, n_idle))
@@ -664,7 +663,7 @@ try:
     _hdrn = ("<div class='bandc'><div>"
              "<div class='k'>COATES &middot; PLANT ON SITE DASHBOARD</div>"
              "<h1>Site plant, chutes &amp; barriers</h1></div>"
-             "<div class='m'><span class='siq'>POWERED BY SITEIQ</span><br>"
+             "<div class='m'><br>"
              "As at <b>%s</b><br><span class='pgnum'></span></div></div>") % asat
     _wrap = (
         "<style>" + report_pages.page_css(1000, 1414, 1346) +

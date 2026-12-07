@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | SET UP THE COMPLIANCE FLAGS
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Adds the four compliance columns to K2_MASTER_EQUIPMENT_PRICING.xlsx
 #  and fills them in from the fleet we actually hold:
@@ -213,7 +213,7 @@ def main():
     path = find_master()
     print("=" * 68)
     print("  COATES K2 | COMPLIANCE FLAGS")
-    print("  Author: Andrew Fisher | POWERED BY SITEIQ")
+    print("  Author: Andrew Fisher")
     print("=" * 68)
     print("  Master file : {}".format(os.path.basename(path)))
 

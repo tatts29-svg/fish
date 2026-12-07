@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | LOG BOOKS - PLANT & EQUIPMENT SITE NOTICE
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  The laminated Log Books notice, rebuilt as clean vector HTML so it
 #  prints sharp at any size and drops straight into the daily Safety
@@ -215,8 +215,7 @@ td.bd{padding:12px 15px;vertical-align:top;font-size:13px;color:#33383F;
   <div class="foot">
     <div>Coates &middot; Equipped for anything &nbsp;|&nbsp; Issued __ISSUED__
       <br>Author: __AUTHOR__</div>
-    <div style="text-align:right">POWERED BY <span class="siq">SITEIQ</span>
-      <br>Cement Australia K2 Shutdown 2026 &middot; Gladstone</div>
+    <div style="text-align:right">Cement Australia K2 Shutdown 2026 &middot; Gladstone</div>
   </div>
 </div></body></html>""" \
         .replace("__ORG__", ORANGE).replace("__DARK__", DARK) \

@@ -1,7 +1,7 @@
 # ==========================================================================
 #  COATES | K2 DAILY TRACKING PREFILL
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Fills TODAY'S shift-day Actuals in the K2 workbook's Daily Tracking from
 #  live SiteIQ data. A shift day runs 05:00 to 05:00 the next morning - a
@@ -79,7 +79,7 @@ if ($ShiftDate -ne "") {
 Write-Output "=============================================================="
 Write-Output " COATES | K2 DAILY TRACKING PREFILL"
 Write-Output (" Shift day: {0} (05:00 -> 05:00 next day)" -f $shift.ToString('dd MMM yyyy'))
-Write-Output " Author: Andrew Fisher | POWERED BY SITEIQ"
+Write-Output " Author: Andrew Fisher"
 Write-Output "=============================================================="
 
 $wbPath    = Find-Newest 'Cement_Australia_Report*K2*.xlsm' 'the K2 report workbook'

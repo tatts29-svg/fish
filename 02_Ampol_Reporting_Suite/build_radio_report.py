@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Coates Ampol Site Radio On-Hire Report - The Coates Way
-Author: Andrew Fisher / POWERED BY SITEIQ
+Author: Andrew Fisher
 
 - Current year in full detail (radios + batteries, companies A-Z, serials
   joined from the radio register, STORAGE_UNIT from the master RENTAL_STOCK file)
@@ -1468,7 +1468,7 @@ Thanks all - radios are the backbone of safe communication on site, and getting 
 keeps the fleet available for everyone's next shutdown. Any questions, come see us at the Ampol Tool Store or reply here.<br><br>
 Kind regards,<br><b>Andrew Fisher</b><br>Ampol Tool Store \u00b7 Coates</td></tr>
 <tr><td style="border-top:1px solid #ccc;padding:10px 0;font-size:10px;color:#555;text-align:center">
-<b>Author: Andrew Fisher</b> &nbsp;\u2022&nbsp; <b style="color:{O}">POWERED BY SITEIQ</b><br>
+<b>Author: Andrew Fisher</b><br>
 <span style="color:{O};font-weight:bold">{COATES_VALUES}</span><br>{COATES_OBJECTIVE}<br>
 Data as at {data_asat or "TBC"} (SiteIQ RENTAL_STOCK export) &nbsp;\u2022&nbsp; Report built {refresh}</td></tr>
 </table></td></tr></table></body></html>""")
@@ -1489,12 +1489,12 @@ def frame_email(inner):
 <tr><td style="background:#1D1D1B;padding:18px 24px;font-family:Arial,sans-serif">
  <div style="font-size:21px;font-weight:900;color:#ffffff">Coates &nbsp;|&nbsp; Ampol Site Radios</div>
  <div style="font-size:12px;font-weight:700;color:#F26222;margin-top:4px">Return it or rescan it - on-hire and recovery report</div>
- <div style="font-size:10px;color:#bbbbbb;margin-top:6px">The Coates Way &nbsp;|&nbsp; POWERED BY SITEIQ &nbsp;|&nbsp; Author: Andrew Fisher</div>
+ <div style="font-size:10px;color:#bbbbbb;margin-top:6px">The Coates Way &nbsp;|&nbsp; Author: Andrew Fisher</div>
 </td></tr>
 <tr><td style="padding:14px 20px">{inner}</td></tr>
 <tr><td style="background:#F5F1EC;border-top:3px solid #F26222;padding:10px 20px;
  font-family:Arial,sans-serif;font-size:9px;color:#555555;line-height:1.7">{LSR_LINE}<br/>
- Coates Hire Operations Pty Limited | ABN 50 009 779 338 | www.coates.com.au | POWERED BY SITEIQ<br/>
+ Coates Hire Operations Pty Limited | ABN 50 009 779 338 | www.coates.com.au<br/>
  Care Deeply &middot; Customer Focused &middot; Be Our Best &middot; One Team &middot; Competitive Spirit</td></tr>
 </table></td></tr></table>"""
 

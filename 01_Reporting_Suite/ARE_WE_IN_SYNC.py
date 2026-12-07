@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | ARE WE IN SYNC? - one screen, one honest answer
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  THE QUESTION (Andrew, 27 Jul 2026): "the reports should always take
 #  the updated data - how do I keep in sync?"

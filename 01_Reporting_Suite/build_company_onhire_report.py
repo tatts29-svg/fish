@@ -3,7 +3,7 @@
 """
 K2 COMPANY ON-HIRE REPORT KIT
 Cement Australia K2 Shutdown 2026 - Gladstone
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 Produces a branded per-company on-hire report (PDF + HTML + Outlook .eml draft)
 from the SiteIQ exports sitting in the SAME folder as this script.
@@ -1457,7 +1457,7 @@ def header_html(title, company_line, asof, generated,
                 asof_label="RENTAL_STOCK export file time"):
     return (
         '<div class="band">'
-        '<div class="siteiq">POWERED BY <span class="o">SITEIQ</span><br>'
+        '<div class="siteiq">'
         '<span style="font-weight:normal;color:#bbb;">Equipped for anything</span></div>'
         '<div class="kicker">COATES &middot; {title}</div>'
         '<h1>{company}</h1>'
@@ -1480,8 +1480,7 @@ def footer_html(source_line):
         '<div class="values">Care Deeply &middot; Customer Focused &middot; '
         'Be Our Best &middot; One Team &middot; Competitive Spirit</div>'
         '<div class="auth">Author: Andrew Fisher &nbsp;|&nbsp; '
-        'POWERED BY <span style="color:{o};font-weight:bold;">SITEIQ</span> '
-        '&nbsp;|&nbsp; {src}</div>'
+        '{src}</div>'
         '</div>'
     ).format(o=COATES_ORANGE, src=esc(source_line))
 
@@ -7739,7 +7738,7 @@ something? Then you're ahead of this page. Thank you.</div>
 <div id='result'></div>
 </div>
 <div class='foot'><b style='color:#F26222'>SiteIQ My Gear</b> &bull;
-Two scans. Two looks. One standard. &bull; POWERED BY SITEIQ &bull;
+Two scans. Two looks. One standard. &bull;
 Author: Andrew Fisher<br>
 View-only &bull; nothing to log into &bull; no live connection into any
 system &mdash; a window, not a door<br>
@@ -7837,7 +7836,7 @@ g.fillStyle='#1D1D1B';g.fillRect(0,H-120,W,120);
 g.fillStyle='#ffffff';g.font='26px Segoe UI,Arial';
 g.fillText('Finished with gear? Over the counter - off your name in seconds.',pad,H-70);
 g.fillStyle='#F26222';g.font='bold 24px Segoe UI,Arial';
-g.fillText('SiteIQ My Gear  |  Two scans. Two looks. One standard.  |  POWERED BY SITEIQ',pad,H-32);
+g.fillText('SiteIQ My Gear  |  Two scans. Two looks. One standard.',pad,H-32);
 var url=c.toDataURL('image/png');
 var ov=document.createElement('div');ov.id='snapov';
 ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;'+
@@ -9907,8 +9906,8 @@ def _e_frame(kicker, heading, sub_meta, hero, inner, limits):
         '</span><br><span style="{f}font-size:11px;color:#dddddd;">{s}</span>'
         '<br><span style="{f}font-size:9px;color:#bbbbbb;">{m}</span></td>'
         '<td align="right" valign="top" style="{f}font-size:10px;'
-        'font-weight:bold;color:#ffffff;">POWERED BY <span style="color:{o};">'
-        'SITEIQ</span><br><span style="font-weight:normal;color:#bbbbbb;">'
+        'font-weight:bold;color:#ffffff;\">'
+        '<span style="font-weight:normal;color:#bbbbbb;">'
         'Equipped for anything</span></td>'
         '</tr></table></td></tr>'
         '<tr><td style="background:{o};padding:8px;{f}font-size:13px;'
@@ -9924,8 +9923,7 @@ def _e_frame(kicker, heading, sub_meta, hero, inner, limits):
         'Care Deeply &middot; Customer Focused &middot; Be Our Best &middot; '
         'One Team &middot; Competitive Spirit</span><br>'
         '<span style="color:#ffffff;font-size:9px;">Author: Andrew Fisher '
-        '&nbsp;|&nbsp; POWERED BY <span style="color:{o};font-weight:bold;">'
-        'SITEIQ</span></span></td></tr>'
+        '</span></td></tr>'
         '</table>'
         .format(dk=COATES_DARK, o=COATES_ORANGE, f=_F, k=esc(kicker),
                 h=esc(heading), s=esc(SHUTDOWN_NAME), m=esc(sub_meta),
@@ -9956,8 +9954,7 @@ def outlook_html(kicker, heading, paragraphs, stats, footer_note):
         '<span style="font-family:Calibri,Arial,sans-serif;font-size:22px;'
         'font-weight:bold;color:#ffffff;">{h}</span><br>'
         '<span style="font-family:Calibri,Arial,sans-serif;font-size:10px;'
-        'color:#bbbbbb;">{s} &nbsp;|&nbsp; Author: Andrew Fisher &nbsp;|&nbsp; '
-        'POWERED BY <span style="color:{o};font-weight:bold;">SITEIQ</span>'
+        'color:#bbbbbb;">{s} &nbsp;|&nbsp; Author: Andrew Fisher'
         '</span></td></tr>'
         '<tr><td style="background:{o};height:4px;font-size:0;">&nbsp;</td></tr>'
         '<tr><td style="padding:16px 20px 4px 20px;">'
@@ -10118,7 +10115,7 @@ def generate_repl_gap_list(models, date_tag):
                ".xlsx (ITEM_NUMBER + ITEM_DESCRIPTION + REPLACEMENT_COST_"
                "AUD, source 'priced by Andrew') - the next run flows it "
                "through the reports AND the Excel. One file feeds "
-               "everything. Author: Andrew Fisher | POWERED BY SITEIQ"])
+               "everything. Author: Andrew Fisher"])
     ws.append([])
     ws.append(["Rental Stock Description", "Item Number(s)",
                "Items On Hire Now", "Companies Holding",
@@ -10460,7 +10457,7 @@ def run(selected_company=None, do_all=False, do_plant=False, do_exec=False,
     print("=" * 62)
     print(" COATES | K2 COMPANY ON-HIRE REPORT")
     print(" {} ".format(SHUTDOWN_NAME))
-    print(" Author: Andrew Fisher | POWERED BY SITEIQ")
+    print(" Author: Andrew Fisher")
     print("=" * 62)
 
     global MASTER

@@ -4,7 +4,7 @@
 #  COATES | CONSUMABLES - what is on the shelf, what went out,
 #                          was the count right, and do we need to order
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 29 Jul 2026): "consumables stock. how many available.
 #  how many used. have we stock checked was it right was it ok.

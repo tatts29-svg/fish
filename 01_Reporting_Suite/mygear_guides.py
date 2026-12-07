@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | MY GEAR - THE SITE GUIDES
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  The three things a crew member actually needs on their phone at
 #  02:00, rebuilt as native HTML rather than bolted-on PDFs:

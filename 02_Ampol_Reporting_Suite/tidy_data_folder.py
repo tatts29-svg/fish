@@ -4,7 +4,7 @@
 =====================================================================
 COATES | AMPOL - TIDY THE DATA FOLDER (button 16)
 =====================================================================
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (03 Sep 2026, Andrew): the three SiteIQ pulls go into one folder and
 the workbooks Andrew edits into another, and the four small editable

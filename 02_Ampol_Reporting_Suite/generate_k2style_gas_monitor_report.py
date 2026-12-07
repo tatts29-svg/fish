@@ -6,7 +6,7 @@ COATES K2-STYLE REPORT - AMPOL GAS MONITOR OPERATIONS
 SiteIQ exports in -> Coates house-style PDF out
 =====================================================================
 Author: Andrew Fisher
-The Coates Way - Operational Excellence - POWERED BY SITEIQ
+The Coates Way - Operational Excellence
 
 WHAT THIS IS
   The Ampol gas monitor report in the K2 house style: white A4 pages

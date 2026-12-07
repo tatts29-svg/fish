@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | PICK A REPORT - just the ones you need
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "i reckon i just do one by one and ones i
 #  need then." Right call. RUN EVERYTHING builds all seventeen packs and

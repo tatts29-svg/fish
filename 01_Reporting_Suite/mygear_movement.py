@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | MY GEAR - MOVEMENT (how you're tracking, day on day)
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 29 Jul 2026): "lets add the movement."
 #

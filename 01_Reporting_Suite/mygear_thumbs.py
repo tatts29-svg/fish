@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | MY GEAR THUMBNAILS - a picture for every product variant
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 30 Jul 2026): "having a thumbnail of what the item
 #  looks like in my gear ... what if i got thumbnails for everything /

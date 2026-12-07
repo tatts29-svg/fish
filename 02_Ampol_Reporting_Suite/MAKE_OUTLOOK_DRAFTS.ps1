@@ -1,6 +1,6 @@
 # ============================================================
 #  COATES - AMPOL TOOL STORE - MAKE OUTLOOK DRAFTS
-#  Author: Andrew Fisher - POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Finds every *.draft.json manifest under Reports\<today> (every
 #  report family writes one) and turns each into a native Outlook

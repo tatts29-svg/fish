@@ -1,6 +1,6 @@
 """COATES | AMPOL TOOL STORE - the path oracle.
 
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (12 Aug 2026): Andrew asked for two things at once - "one area for
 all the Excels so all reports read from one area" and a suite that

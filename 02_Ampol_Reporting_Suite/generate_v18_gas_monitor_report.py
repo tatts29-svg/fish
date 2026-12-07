@@ -6,7 +6,7 @@ COATES V18 ELITE - AMPOL GAS MONITOR EXECUTIVE OPERATIONS DASHBOARD
 Full report generator: workbook in -> Outlook-safe .eml + HTML out
 =====================================================================
 Author: Andrew Fisher
-The Coates Way - Operational Excellence - POWERED BY SITEIQ
+The Coates Way - Operational Excellence
 
 WHAT THIS SCRIPT DOES
   1. Reads Ampol_Gas_Monitor_Report.xlsm
@@ -635,7 +635,6 @@ def hero(m, cfg, date_str, time_str, gen_str):
           <div style="margin-top:14px;">
             <span style="display:inline-block;background:{C['card2']};border:1px solid {C['line']};border-radius:4px;padding:5px 12px;font-size:9px;font-weight:900;color:{C['orange']};letter-spacing:2px;text-transform:uppercase;">THE COATES WAY</span>
             <span style="display:inline-block;margin-left:8px;font-size:9px;color:{C['muted']};font-weight:600;letter-spacing:.5px;">Operational Excellence &middot; Asset Performance &middot; Disciplined Execution</span>
-            <span style="display:inline-block;margin-left:8px;background:{C['card2']};border:1px solid {C['line']};border-radius:4px;padding:5px 12px;font-size:9px;font-weight:900;color:{C['muted']};letter-spacing:2px;text-transform:uppercase;">POWERED BY SITEIQ</span>
           </div>
         </td>
         <td style="padding:36px 32px 30px 0;vertical-align:top;text-align:right;width:300px;">
@@ -1322,7 +1321,7 @@ def footer(cfg, gen_str, asat_str=""):
           Learn more about our Reconciliation Action Plan.<br/>
           Coates Hire Operations Pty Limited &nbsp;|&nbsp; This email and any attachments are confidential and intended solely for the use of the named recipient(s).
           If you have received this email in error, please notify the sender immediately and delete it from your system.<br/>
-          Coates Hire Operations Pty Limited &nbsp;|&nbsp; ABN 50 009 779 338 &nbsp;|&nbsp; www.coates.com.au &nbsp;|&nbsp; POWERED BY SITEIQ
+          Coates Hire Operations Pty Limited &nbsp;|&nbsp; ABN 50 009 779 338 &nbsp;|&nbsp; www.coates.com.au
         </div>
       </td></tr>
     </table>

@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | K2 EXCEL ALIGNMENT CHECK - the proof, cell by cell
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Read-only. Opens the K2 workbook and recomputes every headline figure
 #  from the workbook's OWN tables with the same rules the report suite

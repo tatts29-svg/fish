@@ -4,7 +4,7 @@
 =====================================================================
 COATES | AMPOL - GAS MONITORS ON HIRE, BY COMPANY (button 18)
 =====================================================================
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (06 Sep 2026, Andrew): the gas monitor report's companion - every
 company holding a fleet gas monitor, every person under it, A to Z

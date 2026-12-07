@@ -1,7 +1,7 @@
 ============================================================
  COATES - AMPOL TOOL STORE (Lytton Refinery)
  THE REPORTING SUITE - START HERE
- Author: Andrew Fisher  |  POWERED BY SITEIQ
+ Author: Andrew Fisher
  Suite version: see SUITE_VERSION.txt
 ============================================================
 

@@ -7,7 +7,7 @@ rem  Coates_Report_Recipients.xlsx, and SENDS every one that
 rem  has a To address in the book. Reports with no address yet
 rem  are left in your Drafts folder for review instead - the
 rem  kit never guesses an email address.
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem ==========================================================
 cd /d "%~dp0"
 echo.

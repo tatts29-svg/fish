@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | K2 CHARGE REPORTER
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem  Double-click me. Opens the form in your browser to log a
 rem  Damage, Consumables, Fuel or Transport charge. Runs only
 rem  on this computer (127.0.0.1). Close the black window when

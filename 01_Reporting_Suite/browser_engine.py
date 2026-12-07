@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | BROWSER ENGINE - one place that finds the browser
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Three parts of the kit drive a headless browser: the PDFs, the page
 #  images pasted into emails, and the cost snapshot. They each used to

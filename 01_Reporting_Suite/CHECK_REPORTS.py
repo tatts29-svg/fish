@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | CHECK REPORTS - nothing goes out with a hole in it
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "i noticed in reports they are missing
 #  data". Every headline number on the Cement Australia activity report

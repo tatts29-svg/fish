@@ -1,6 +1,6 @@
 """COATES | AMPOL TOOL STORE - the daily position, one page (button 15).
 
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (03 Sep 2026): six report families, six PDFs, and a refinery manager
 with sixty seconds. This page puts the position of every family on one
@@ -263,7 +263,7 @@ def email_body(counts, asat_s, gen_s, rows, pdf_name):
             + (f", {counts['none']} not recorded" if counts['none'] else "") + ".</p>"
             f"<table style='border-collapse:collapse;font-size:10pt'>{''.join(lines)}</table>"
             f"<p>Each line is what that family's own report printed on its page 1 this morning; the detail is in that report.</p>"
-            f"<p>Andrew Fisher<br>Shutdown Manager, Coates<br>POWERED BY SITEIQ</p></body></html>")
+            f"<p>Andrew Fisher<br>Shutdown Manager, Coates</p></body></html>")
 
 
 def write_eml(path, subject, body_html, pdf_path, card_path=None):

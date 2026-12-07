@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | APPLY SUITE UPDATE - one zip in, improvements applied
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "ensuring we have a way for updates to
 #  happen easy if i want improvement done."

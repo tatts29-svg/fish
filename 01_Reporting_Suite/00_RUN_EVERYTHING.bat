@@ -2,7 +2,7 @@
 rem =====================================================================
 rem  COATES K2 - RUN EVERYTHING (the one button)
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  The whole morning in one press. Save fresh SiteIQ exports into
 rem  Data_SiteIQ\ first (over the top, same names), close the K2

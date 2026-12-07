@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | K2 MASTER EQUIPMENT FILE - one file feeds everything
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  K2_MASTER_EQUIPMENT_PRICING.xlsx is the single source for equipment
 #  identity across the whole suite AND the K2 Excel (per A. Fisher,

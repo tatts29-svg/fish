@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | ADD NEW CONTACTS - John Pickels' list, 28 Jul 2026
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY: John Pickels (Maintenance Planner, Cement Australia) sent
 #  through contact addresses for four contractors, and Andrew asked for

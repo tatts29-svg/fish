@@ -4,7 +4,7 @@
 =====================================================================
 COATES | AMPOL - ASSET NUMBERS (button 17)
 =====================================================================
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (03 Sep 2026, Andrew): when new gear is added to SiteIQ the store
 needs to know which asset number to give it - the main number (AMP200)
@@ -226,7 +226,7 @@ def write(path, prefix_rows, fam_rows, rows, other, asat, reg_path, tx_path, log
     rm = wb.create_sheet("Read me")
     for line in [
         "ASSET NUMBERS - which number to give new gear, and what every number is already used for",
-        "Author: Andrew Fisher | POWERED BY SITEIQ",
+        "Author: Andrew Fisher",
         "",
         f"Generated {datetime.now():%d %b %Y %H:%M} from the SiteIQ register pulled {asat:%d %b %Y %H:%M}"
         + (" and the TRANSACTIONS log for this year." if tx_path else "."),

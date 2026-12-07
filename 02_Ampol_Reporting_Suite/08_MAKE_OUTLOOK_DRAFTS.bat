@@ -3,7 +3,7 @@ title Coates Ampol - 08 Make Outlook Drafts
 rem ============================================================
 rem  COATES - AMPOL TOOL STORE (Lytton Refinery)
 rem  08 - MAKE OUTLOOK DRAFTS (from today's built reports)
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Every report reads its Excels from Data\  - one area, always.
 rem  Output lands in Reports\(today's date) - dated, never overwritten.

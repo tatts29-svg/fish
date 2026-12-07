@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | PEOPLE LIST - everyone on site, and who still has no card
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "how about i get a full full list, as this
 #  won't work doing it this way."

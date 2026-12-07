@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | MAKE MY QR CARDS - a personal QR sticker for every card
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "is it possible to have a scan their own
 #  number via qr barcode rather than entering their number - without

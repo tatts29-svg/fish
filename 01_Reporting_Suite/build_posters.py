@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | MY GEAR POSTERS - built to match the page they open
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Andrew, 27 Jul 2026: "looks very boring very basic - I want it to
 #  look fancy like this, or to suit what happens after you're in."
@@ -404,7 +404,7 @@ def poster_html(url, wifi=None, wifi_name="", mono=False):
             "<div class='frame'>"
             "<div class='top'><div class='logo'>coates"
             "<small>Equipped for anything</small></div>"
-            "<div class='siq'>POWERED BY SITEIQ"
+            "<div class='siq'>"
             "<small>Cement Australia K2 &middot; Gladstone</small></div></div>"
             "<div class='ghost'>K2</div>"
             "<div class='hero'><h1><em>MY</em> "
@@ -530,7 +530,7 @@ def process_html(url, mono=False, store="the Coates tool store"):
             "<div class='frame'>"
             "<div class='top'><div class='logo'>coates"
             "<small>Equipped for anything</small></div>"
-            "<div class='siq'>POWERED BY SITEIQ"
+            "<div class='siq'>"
             "<small>Cement Australia K2 &middot; Gladstone</small></div></div>"
             "<div class='hero'><h1><em>MY</em> <span>GEAR</span></h1>"
             "<div class='kick'>HOW IT WORKS</div></div>"
@@ -561,7 +561,7 @@ def window_html(url, mono=False):
             "<div class='frame'>"
             "<div class='top'><div class='logo'>coates"
             "<small>Equipped for anything</small></div>"
-            "<div class='siq'>POWERED BY SITEIQ</div></div>"
+            "</div>"
             "<div class='hero'><h1><em>MY</em> <span>GEAR</span></h1>"
             "<div class='kick'>SCAN ME</div>"
             "<div class='tag'>See everything in your name. "

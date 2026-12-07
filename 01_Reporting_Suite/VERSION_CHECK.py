@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | WHAT VERSION AM I - which machine is behind, and on what
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "the work one, the only way i can move
 #  files from one to the next is actually through here at the moment."

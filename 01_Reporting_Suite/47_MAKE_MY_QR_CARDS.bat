@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | MAKE MY QR CARDS - a sticker for every hire card
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Prints a personal QR sticker for everyone with a My Gear
 rem  card - scan it with the phone's normal camera app on the

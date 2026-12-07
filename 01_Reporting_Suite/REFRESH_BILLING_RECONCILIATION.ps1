@@ -1,7 +1,7 @@
 # ==========================================================================
 #  COATES | K2 BILLING RECONCILIATION
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Checks our own Daily Tracking Actuals against SiteIQ's real invoiced
 #  totals (DAILY_SUMMARY export), day by day, across every category that
@@ -54,7 +54,7 @@ function Norm([object]$v) { if ($null -eq $v) { '' } else { ([string]$v).Trim() 
 
 Write-Output "=============================================================="
 Write-Output " COATES | K2 BILLING RECONCILIATION"
-Write-Output " Author: Andrew Fisher | POWERED BY SITEIQ"
+Write-Output " Author: Andrew Fisher"
 Write-Output "=============================================================="
 
 $wbPath = Find-Newest 'Cement_Australia_Report*K2*.xlsm' 'the K2 report workbook'

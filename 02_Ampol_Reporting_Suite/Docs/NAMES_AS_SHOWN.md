@@ -1,6 +1,6 @@
 # Names as shown - the one style on every page
 
-Author: Andrew Fisher | POWERED BY SITEIQ. As at 06 Sep 2026.
+Author: Andrew Fisher. As at 06 Sep 2026.
 
 Every report reads its names from the raw SiteIQ exports and shows them
 one way. Matching, pricing, joins and counts always use the raw text -

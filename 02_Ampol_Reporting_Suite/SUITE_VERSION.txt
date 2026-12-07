@@ -1,6 +1,6 @@
 AMPOL REPORTING SUITE
 Version: 1.15  (06 Sep 2026)
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 v1.0 - 12 Aug 2026
   - First stand-up of the Ampol suite on the K2 pattern.

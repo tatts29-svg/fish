@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | UTILISATION REPORT - plant, tool store, consumables
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 29 Jul 2026): "want a insanely over powered simplified
 #  Utilisation report that covers everything.. plant.. toolstore and
@@ -197,7 +197,7 @@ def page(u, c, asof, sources):
       '<style>' + CSS + '</style></head><body>')
     a('<header><div class="hd"><div class="brand">'
       '<div class="logo">COATES<b>.</b></div>'
-      '<div class="tag">Powered by SiteIQ</div>'
+      ''
       '<h1>Utilisation &mdash; plant, tool store and consumables</h1>'
       '<div class="sub">Cement Australia K2 Shutdown 2026 &middot; Gladstone'
       '</div></div>'
@@ -364,7 +364,7 @@ def page(u, c, asof, sources):
                         for k, v in u['statuses']) + '</div>')
 
     a('<footer>Built from this morning&rsquo;s SiteIQ exports &middot; '
-      'read-only &middot; POWERED BY SITEIQ<br>'
+      'read-only<br>'
       + ' &middot; '.join(esc(os.path.basename(x)) for x in sources) +
       '<br>Author: Andrew Fisher</footer>')
     a('</div></body></html>')

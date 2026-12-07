@@ -2,7 +2,7 @@
 rem =====================================================================
 rem  COATES K2 - COMPLIANCE FLAGS
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Fills the four compliance columns in K2_MASTER_EQUIPMENT_PRICING.xlsx:
 rem

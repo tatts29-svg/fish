@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | EMAIL IMAGES - the report, pasted straight into the email
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Every report kit uses this module to put the ACTUAL report into the
 #  email body as clear, full-width images, in order - the same look as

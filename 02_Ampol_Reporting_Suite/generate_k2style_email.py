@@ -6,7 +6,7 @@ COATES - AMPOL GAS MONITOR OPERATIONS - OUTLOOK EMAIL (HOUSE STYLE)
 SiteIQ exports in -> ready-to-send .eml in the K2 look
 =====================================================================
 Author: Andrew Fisher
-The Coates Way - Operational Excellence - POWERED BY SITEIQ
+The Coates Way - Operational Excellence
 
 WHAT THIS IS
   The daily email in the Coates house style: an Outlook-safe .eml draft
@@ -130,7 +130,6 @@ def build_email_html(m, gen_s, asat_s, cfg, card_cid=""):
 <div style="{FONT}font-size:13px;color:#A7B6C4;padding-top:7px;">{esc(cfg['project'])}</div>
 </td>
 <td width="185" align="right" style="vertical-align:top;">
-<div style="{FONT}font-size:11px;font-weight:bold;letter-spacing:1.5px;color:#FFFFFF;">POWERED BY <span style="color:#F36F21;">SITEIQ</span></div>
 <div style="{FONT}font-size:11.5px;color:#8395A6;padding-top:5px;">Equipped for anything</div>
 </td></tr></table>
 <div style="{FONT}font-size:11px;color:#8395A6;padding-top:10px;line-height:1.6;">Generated: <b style="color:#FFFFFF;">{esc(gen_s)}</b> &nbsp;|&nbsp; Position as at: <b style="color:#FFFFFF;">{esc(asat_s)}</b> (SiteIQ register pull) &nbsp;|&nbsp; Author: <b style="color:#FFFFFF;">Andrew Fisher</b></div>
@@ -425,7 +424,7 @@ def build_email_html(m, gen_s, asat_s, cfg, card_cid=""):
 <div style="{FONT}font-size:11px;color:#8A9AAC;padding-top:5px;line-height:1.7;">{team_line}</div>
 <div style="{FONT}font-size:10px;color:#98A6B4;padding-top:9px;line-height:1.7;">
 Coates Hire &middot; 340 Curtin Ave W, Eagle Farm, QLD 4009 &middot; {esc(vt["author_email"])} &middot; {esc(vt["author_mobile"])}<br>
-Sources: SiteIQ RENTAL_STOCK (position as at {esc(asat_s)}) and TRANSACTIONS (issues {ws.strftime('%d %b %H:%M')} to {we.strftime('%d %b %Y %H:%M')}, returns to the pull). Every figure is counted from those two exports and the two are reconciled against each other on every build - see the data page of the PDF. The Coates Way - consistent execution, every day. <b style="color:#16202C;">POWERED BY SITEIQ</b></div>
+Sources: SiteIQ RENTAL_STOCK (position as at {esc(asat_s)}) and TRANSACTIONS (issues {ws.strftime('%d %b %H:%M')} to {we.strftime('%d %b %Y %H:%M')}, returns to the pull). Every figure is counted from those two exports and the two are reconciled against each other on every build - see the data page of the PDF. The Coates Way - consistent execution, every day. </div>
 </td></tr></table>""")
 
     body = "".join(f'<tr><td style="padding:0 24px;">{p}</td></tr>'

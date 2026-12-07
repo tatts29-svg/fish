@@ -48,7 +48,7 @@ pres.subject = "Did GC500 make money? Final P&L for the National CEO";
 const C = pres.SchemeColor;
 
 const FOOT_L = "GC500 2026 close-out · AUD ex GST · Source: final POs and V8s invoices to 4 Dec 2026 · Management figures, not yet reconciled to the GL";
-const FOOT_R = "Author: Andrew Fisher · POWERED BY SITEIQ";
+const FOOT_R = "Author: Andrew Fisher";
 
 // ---------- layouts ----------
 pres.defineSlideMaster({
@@ -117,7 +117,7 @@ s.addText([
 ], { x: 0.7, y: 3.65, w: 7.8, h: 1.0, fontSize: 22, color: C.background2, margin: 0, valign: "top", paraSpaceAfter: 4, isTextBox: true, objectName: "Support" });
 s.addText([
   { text: "Prepared for the National CEO · Tuesday 8 Dec 2026", options: { breakLine: true } },
-  { text: "Author: Andrew Fisher · POWERED BY SITEIQ", options: { bold: true } },
+  { text: "Author: Andrew Fisher", options: { bold: true } },
 ], { x: 0.7, y: 5.55, w: 7.8, h: 0.75, fontSize: 14, color: C.background2, margin: 0, valign: "top", paraSpaceAfter: 4, isTextBox: true, objectName: "Byline" });
 s.addImage({ path: COG, x: 8.85, y: 1.2, w: 3.9, h: 3.9, altText: "The Coates Way cog: Best Service and Value at the centre, the People, Operations, Assets and Financials pillars, and the seven traits", objectName: "Coates Way cog" });
 s.addText("The Coates Way: Best Service & Value", { x: 8.85, y: 5.2, w: 3.9, h: 0.35, fontSize: 12, color: "A6A6A6", align: "center", margin: 0, isTextBox: true, objectName: "Cog caption" });

@@ -15,7 +15,7 @@ customer and internal reports out of SiteIQ exports, and serves a page
 called **My Gear** that lets any worker on site see the gear signed out
 in their name from their phone.
 
-Branding on every output: `POWERED BY SITEIQ`, `Author: Andrew Fisher`.
+Branding on every output: `Author: Andrew Fisher`. No POWERED BY SITEIQ (Andrew, 7 Dec 2026: "remove the Powered by siteIQ we need to remove this"); SiteIQ is still named where it is the data source.
 Coates orange is `#F26222`, near-black is `#1D1D1B`.
 
 ---

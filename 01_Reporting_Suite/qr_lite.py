@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | QR LITE - QR codes with nothing installed
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  A small, complete QR encoder so the store's posters can be rebuilt
 #  on any machine with nothing but Python - no pip, no internet, no

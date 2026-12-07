@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | PICK A REPORT - just the ones you need
 #  Ampol Tool Store (Lytton Refinery)
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (12 Aug 2026): 00_RUN_EVERYTHING builds the whole morning, and
 #  most days that is right. But when only the radio count or the gas

@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | TEST DAILY EMAIL PACKS
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Proves the day's packs before anybody presses Send.
 #

@@ -7,7 +7,7 @@ One run -> client-ready PDF + Outlook email: the human-maintained
 calibration list joined to the live SiteIQ RENTAL_STOCK pull.
 =====================================================================
 Author: Andrew Fisher
-The Coates Way - Operational Excellence - POWERED BY SITEIQ
+The Coates Way - Operational Excellence
 
 WHAT THIS IS
   The calibration register's report of its own - the K2 house style,
@@ -1592,7 +1592,6 @@ def build_email_html(d, gen_s, S, marks, card_cid=""):
 <div style="{FONT}font-size:13px;color:#A7B6C4;padding-top:7px;">{esc(CONFIG['project'])}</div>
 </td>
 <td width="185" align="right" style="vertical-align:top;">
-<div style="{FONT}font-size:11px;font-weight:bold;letter-spacing:1.5px;color:#FFFFFF;">POWERED BY <span style="color:#F36F21;">SITEIQ</span></div>
 <div style="{FONT}font-size:11.5px;color:#8395A6;padding-top:5px;">Equipped for anything</div>
 </td></tr></table>
 <div style="{FONT}font-size:11px;color:#8395A6;padding-top:10px;line-height:1.6;">Generated: <b style="color:#FFFFFF;">{esc(gen_s)}</b> &nbsp;|&nbsp; Data as at: <b style="color:#FFFFFF;">{esc(asat_s)}</b> (SiteIQ RENTAL_STOCK request time) &nbsp;|&nbsp; Due dates last maintained: <b style="color:#FFFFFF;">{esc(S['maint_s'])}</b> &nbsp;|&nbsp; Author: <b style="color:#FFFFFF;">Andrew Fisher</b></div>
@@ -1713,7 +1712,7 @@ Due dates last maintained <b style="color:#B91C1C;">{esc(maint_short)}</b>, <b s
 <div style="{FONT}font-size:10px;font-weight:bold;letter-spacing:2px;color:#F36F21;text-transform:uppercase;">Your Coates Tool Store Team</div>
 <div style="{FONT}font-size:11px;color:#8A9AAC;padding-top:5px;line-height:1.7;">{team_line}</div>
 <div style="{FONT}font-size:10px;color:#98A6B4;padding-top:9px;line-height:1.7;">
-Coates Hire &middot; {S['source_note']} {S['view_words']} The Coates Way - consistent execution, every day. <b style="color:#16202C;">POWERED BY SITEIQ</b></div>
+Coates Hire &middot; {S['source_note']} {S['view_words']} The Coates Way - consistent execution, every day. </div>
 </td></tr></table>""")
 
     body = "".join(

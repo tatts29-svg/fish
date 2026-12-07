@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ampol_serials - barcode -> serial number, for the names as shown.
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (03 Sep 2026, Andrew): a gas monitor or a radio prints under one
 name with its serial in brackets - "Dräger X-am 5000 Gas Monitor

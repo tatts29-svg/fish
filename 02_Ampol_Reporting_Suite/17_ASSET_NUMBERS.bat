@@ -8,7 +8,7 @@ rem       highest /NNN used, the next number and the next ten, the
 rem       unused numbers below it, and the next new main number per
 rem       family (AMP, WG, CTX ...). Generated from RENTAL_STOCK and
 rem       the transaction log - never typed in, never edit the file.
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Output lands in Reports\(today's date)\Asset_Numbers - dated, never overwritten.
 rem ============================================================

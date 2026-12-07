@@ -1,5 +1,5 @@
 Ampol tool store reporting suite - Excel files the reports read.
-Author: Andrew Fisher | POWERED BY SITEIQ. As at 03 Sep 2026.
+Author: Andrew Fisher. As at 03 Sep 2026.
 
 PRICING LIST - WHAT MUST NOT CHANGE
 ===================================

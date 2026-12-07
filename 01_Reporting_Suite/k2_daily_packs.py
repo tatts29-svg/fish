@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | K2 DAILY REPORTING - the folders, the packs, the checks
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Builds the daily reporting structure A. Fisher specified (25 Jul
 #  2026), files every report where it belongs, and refuses to mark
@@ -666,7 +666,7 @@ def write_record(pack, date_tag, generated):
     w = lines.append
     w("COATES | K2 SHUTDOWN 2026 - EMAIL RECORD")
     w("Cement Australia K2 - Gladstone")
-    w("Author: Andrew Fisher | POWERED BY SITEIQ")
+    w("Author: Andrew Fisher")
     w("=" * 66)
     w("Company       : {}".format(pack["company"]))
     w("Package       : {}".format(pack["kind"]))

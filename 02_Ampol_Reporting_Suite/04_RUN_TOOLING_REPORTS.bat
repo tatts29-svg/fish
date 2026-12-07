@@ -7,7 +7,7 @@ rem       charges, utilisation, compliance). Per-company reports are off by
 rem       default (02 Sep 2026) - one-off: build_ampol_tooling_report.py --company NAME
 rem  Counts from Data\RENTAL_STOCK, TRANSACTIONS and STOCKTAKE (SiteIQ pulls).
 rem  The tooling workbook is NOT read - nothing to refresh (02 Sep 2026).
-rem  Author: Andrew Fisher - POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Every report reads its Excels from Data\  - one area, always.
 rem  Output lands in Reports\(today's date) - dated, never overwritten.

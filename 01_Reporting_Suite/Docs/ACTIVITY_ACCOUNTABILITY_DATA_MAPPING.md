@@ -2,7 +2,7 @@
 
 **Data mapping and feasibility, before we build anything**
 Coates | Cement Australia K2 Shutdown 2026 — Gladstone
-Author: Andrew Fisher | POWERED BY SITEIQ | 25 Jul 2026
+Author: Andrew Fisher | 25 Jul 2026
 
 ---
 

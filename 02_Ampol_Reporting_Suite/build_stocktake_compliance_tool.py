@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Coates Stocktake Compliance Tool V3 - The Coates Way
-Author: Andrew Fisher / POWERED BY SITEIQ
+Author: Andrew Fisher
 
 From the SiteIQ STOCKTAKE export (plus RENTAL_STOCK, the pricing workbook
 and the corrected-descriptions workbook), one run produces:
@@ -431,7 +431,7 @@ LSR_LINE = ("Life Saving Rule 5 \u2013 Tools and Equipment (SEQ-GL-009): nothing
 
 def sig_footer():
     return f"""<div class="cway"><span style="font-size:8pt;color:#555">{LSR_LINE}</span><br>{COATES_VALUES}<span class="obj">{COATES_OBJECTIVE}</span>
-<span class="obj"><b style="color:#1a1a1a">Author: Andrew Fisher</b> &nbsp;\u2022&nbsp; <b style="color:#e07000">POWERED BY SITEIQ</b></span></div>"""
+<span class="obj"><b style="color:#1a1a1a">Author: Andrew Fisher</b></div>"""
 
 def sev_chip(days):
     lbl = severity_label(days)
@@ -652,7 +652,7 @@ def build_client_report(rows, transit, export_dt, d):
         su[r["unit"]][0] += 1
         if bucket(r["days"]) == "ok": su[r["unit"]][1] += 1
     su_rows = sorted(((u, t, k, k / t * 100) for u, (t, k) in su.items() if t >= 10), key=lambda x: x[3])
-    css = CSS.replace("__FOOT__", f"Coates - Stocktake Compliance Report \u2013 {NOW.strftime('%d/%m/%Y')} - POWERED BY SITEIQ")
+    css = CSS.replace("__FOOT__", f"Coates - Stocktake Compliance Report \u2013 {NOW.strftime('%d/%m/%Y')}")
     rag = lambda p: ('#1e7d32', '#e7f3e9', 'GREEN') if p >= 90 else (('#b07700', '#fdf3dd', 'AMBER') if p >= 75 else ('#c00000', '#fbe9e9', 'RED'))
     c, bg, lbl = rag(comp)
     tier_rows = ""
@@ -745,7 +745,7 @@ def build_excel_worklist(rows, d, conflicts, xlsx_path):
     ws = wb.active; ws.title = "READ ME"
     ws["A1"] = "COATES STOCKTAKE COUNT WORKLIST \u2013 AMPOL TOOL STORE"
     ws["A1"].font = Font(name="Calibri", bold=True, size=14, color=ORANGE)
-    ws["A2"] = f"Author: Andrew Fisher  \u2022  POWERED BY SITEIQ  \u2022  Generated {NOW.strftime('%d/%m/%Y %I:%M %p')}"
+    ws["A2"] = f"Author: Andrew Fisher  \u2022  Generated {NOW.strftime('%d/%m/%Y %I:%M %p')}"
     ws["A2"].font = Font(name="Calibri", size=10, italic=True)
     lines = [
         "",
@@ -929,7 +929,7 @@ misplaced - relocate and fix in the system; mismatch - recount and report; damag
 <tr><td style="padding:12px 0;font-size:12px;line-height:1.6">{len(d['done7']):,} items scanned in the last 7 days - good work, keep the cadence.
 The compliance report (client-shareable) is attached too. Thanks team - daily, without exception. It's what makes this store trusted.<br><br>Andrew</td></tr>
 <tr><td style="border-top:1px solid #ccc;padding:8px 0;font-size:10px;color:#555;text-align:center">
-<b>Author: Andrew Fisher</b> &nbsp;\u2022&nbsp; <b style="color:{O}">POWERED BY SITEIQ</b><br>
+<b>Author: Andrew Fisher</b><br>
 <span style="color:{O};font-weight:bold">{COATES_VALUES}</span></td></tr>
 </table></td></tr></table></body></html>"""
     # standard Coates email frame: 2px dark border, dark hero, LSR footer
@@ -940,12 +940,12 @@ The compliance report (client-shareable) is attached too. Thanks team - daily, w
 <tr><td style="background:#1D1D1B;padding:16px 22px;font-family:Arial,sans-serif">
  <div style="font-size:20px;font-weight:900;color:#ffffff">Coates &nbsp;|&nbsp; Ampol Tool Store</div>
  <div style="font-size:12px;font-weight:700;color:#F26222;margin-top:4px">Daily Stocktake \u2013 the cadence that keeps this store trusted</div>
- <div style="font-size:10px;color:#bbbbbb;margin-top:5px">The Coates Way &nbsp;|&nbsp; POWERED BY SITEIQ &nbsp;|&nbsp; Author: Andrew Fisher</div>
+ <div style="font-size:10px;color:#bbbbbb;margin-top:5px">The Coates Way &nbsp;|&nbsp; Author: Andrew Fisher</div>
 </td></tr>
 <tr><td style="padding:6px 14px">{body}</td></tr>
 <tr><td style="background:#F5F1EC;border-top:3px solid #F26222;padding:9px 18px;
  font-family:Arial,sans-serif;font-size:9px;color:#555555;line-height:1.7">{LSR_LINE}<br/>
- Coates Hire Operations Pty Limited | ABN 50 009 779 338 | www.coates.com.au | POWERED BY SITEIQ</td></tr>
+ Coates Hire Operations Pty Limited | ABN 50 009 779 338 | www.coates.com.au</td></tr>
 </table></td></tr></table>"""
     subject = f"Ampol Tool Store \u2013 Stocktake Count Worklist \u2013 {NOW.strftime('%d/%m/%Y %I:%M %p')}"
     msg = MIMEMultipart("mixed")

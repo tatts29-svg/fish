@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | SYNC PCS - keep the work laptop and the personal one level
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "since about 4am we have been updating the
 #  old computer, i need to do all these updates onto my new computer -

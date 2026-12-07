@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | RECIPIENTS - every report email pre-addressed automatically
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Reads Coates_Report_Recipients*.xlsx (the same address book the
 #  MAKE_OUTLOOK_DRAFTS script uses) and answers: who gets this report?

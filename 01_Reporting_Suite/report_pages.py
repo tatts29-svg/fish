@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | REPORT PAGES - real pages, never snipped
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Turns any report body into PROPER PAGES, the same framed look as the
 #  Cost Tracking Snapshot: white A4 sheet, dark Coates panel with the
@@ -561,12 +561,11 @@ PAGINATE_JS = r"""
 
 
 def compact_header(kicker, title, asat_line):
-    """The page-2+ header: brand + report name on the left, POWERED BY
-    SITEIQ / as-at / page number on the right."""
+    """The page-2+ header: brand + report name on the left, as-at / page number on the right."""
     return ("<div class='bandc'><div>"
             "<div class='k'>COATES &middot; {k}</div>"
             "<h1>{t}</h1></div>"
-            "<div class='m'><span class='siq'>POWERED BY SITEIQ</span><br>"
+            "<div class='m'><br>"
             "As at <b>{a}</b><br><span class='pgnum'>&nbsp;</span></div></div>"
             ).format(k=kicker, t=title, a=asat_line)
 

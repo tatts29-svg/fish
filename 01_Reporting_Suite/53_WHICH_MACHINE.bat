@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | WHICH MACHINE IS THIS
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  WHY (Andrew, 28 Jul 2026): "lets name, on your system as
 rem  Andrews Laptop and Work Laptop, so when we work on both

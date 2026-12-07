@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | APPLY UPDATE - improvements in one double-click
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  HOW TO GET AN IMPROVEMENT DONE:
 rem    1. Ask Claude in the chat for what you want changed.

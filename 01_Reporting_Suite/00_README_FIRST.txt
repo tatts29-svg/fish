@@ -1,7 +1,7 @@
 ==============================================================
  COATES | K2 REPORTING SUITE
  Cement Australia K2 Shutdown 2026 - Gladstone
- Author: Andrew Fisher | POWERED BY SITEIQ
+ Author: Andrew Fisher
 ==============================================================
 
 WHAT'S NEW IN THIS PACKAGE (26 Jul 2026)

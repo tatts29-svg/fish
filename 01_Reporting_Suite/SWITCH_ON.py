@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | SWITCH ON - who actually receives their company's report
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 27 Jul 2026): the contacts import deliberately leaves
 #  every new person switched OFF - putting 65 people onto live client

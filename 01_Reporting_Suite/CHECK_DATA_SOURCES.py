@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | CHECK DATA SOURCES - where is the workbook actually looking?
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (new laptop, 27 Jul 2026): Power Query remembers the path it was
 #  built with. Move the kit to a new machine and any query with a

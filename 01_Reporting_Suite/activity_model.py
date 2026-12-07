@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | EQUIPMENT ACTIVITY & ACCOUNTABILITY - the model
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Two levels, one calculation.
 #

@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | EQUIPMENT COMPLIANCE - the line under the description
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Every hire line that needs a compliance check now says so, in words,
 #  right under the item description - on every report, every email and

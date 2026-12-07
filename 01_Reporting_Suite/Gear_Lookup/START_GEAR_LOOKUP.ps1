@@ -15,7 +15,7 @@
 #  or --lookup rebuilds the page) -> double-click START_GEAR_LOOKUP.bat.
 #  Leave the black window open while the store is open; close it to stop.
 #
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 # ==========================================================================
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -168,7 +168,7 @@ $poster = @"
 $qrHtml
 <div style='font-size:22px;margin-top:26px;line-height:1.6;'><b>1.</b> Join the <b>$wifiName</b> Wi-Fi (password at the counter)<br><b>2.</b> Scan with your phone camera &nbsp;&nbsp;<b>3.</b> Enter your ID number - your list appears in seconds</div>
 <div style='font-size:15px;color:#555;margin-top:24px;'>Finished with gear? Over the counter - off your name in seconds.<br>Updated each morning from SiteIQ &bull; Two scans. Two looks. One standard.</div>
-<div style='font-size:12px;color:#999;margin-top:18px;'>$url &bull; SiteIQ My Gear &bull; POWERED BY SITEIQ &bull; Author: Andrew Fisher</div>
+<div style='font-size:12px;color:#999;margin-top:18px;'>$url &bull; SiteIQ My Gear &bull; Author: Andrew Fisher</div>
 </body></html>
 "@
 $posterPath = Join-Path $lookupDir 'QR_Window_Poster.html'

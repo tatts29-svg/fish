@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | SUBMIT CHARGES - the 28 Jul 2026 batch
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  WHY (Andrew, 28 Jul 2026): "can i get you to submit 4 things for me,
 #  fill in the form for me and submit please."

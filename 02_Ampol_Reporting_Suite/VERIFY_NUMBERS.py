@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 VERIFY_NUMBERS - the truth table. Button 13.
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHAT THIS IS
   A second, deliberately simple count of the key figures on today's
@@ -386,7 +386,7 @@ CHECKS = [
 def main():
     print("=" * 70)
     print(" COATES | VERIFY NUMBERS - the truth table")
-    print(" Ampol Tool Store (Lytton Refinery) | POWERED BY SITEIQ")
+    print(" Ampol Tool Store (Lytton Refinery)")
     print("=" * 70)
     if not REPORTS.exists():
         sys.exit(f"ERROR: no Reports\\{DATESTR} folder - build the reports first (button 00).")

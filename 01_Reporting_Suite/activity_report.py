@@ -3,7 +3,7 @@
 # =====================================================================
 #  COATES | EQUIPMENT ACTIVITY & ACCOUNTABILITY - the pages
 #  Cement Australia K2 Shutdown 2026 - Gladstone
-#  Author: Andrew Fisher | POWERED BY SITEIQ
+#  Author: Andrew Fisher
 #
 #  Level 1  the company's whole position, for their management
 #  Level 2  one page per hirer, the evidence behind it

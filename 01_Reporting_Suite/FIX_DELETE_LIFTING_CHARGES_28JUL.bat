@@ -2,7 +2,7 @@
 rem ==========================================================
 rem  COATES | ONE-OFF FIX - remove the 28 Jul lifting charges
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem  Double-click me ONCE.
 rem
 rem  Deletes the seventeen lifting-consumable charge records

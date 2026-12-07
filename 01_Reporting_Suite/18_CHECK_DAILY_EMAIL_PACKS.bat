@@ -2,7 +2,7 @@
 rem =====================================================================
 rem  COATES | CHECK TODAY'S EMAIL PACKS
 rem  Cement Australia K2 Shutdown 2026 - Gladstone
-rem  Author: Andrew Fisher | POWERED BY SITEIQ
+rem  Author: Andrew Fisher
 rem
 rem  Proves the packs without building anything. Reads the routing
 rem  workbook for itself, opens every draft the way Outlook opens it,

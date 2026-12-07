@@ -1,6 +1,6 @@
 """COATES | AMPOL TOOL STORE - what the transaction log already knows.
 
-Author: Andrew Fisher | POWERED BY SITEIQ
+Author: Andrew Fisher
 
 WHY (03 Sep 2026): the TRANSACTIONS export holds every issue and return
 since 1 Jan - 90,000-odd real movements - and the reports were using a
