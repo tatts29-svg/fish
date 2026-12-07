@@ -254,4 +254,5 @@ Andrew confirmed two things about Job Connect's November orders. PO 4674225 (w/e
   - The deck's title slide says 'Job close-out', its file properties no longer say 'quarterly business review', and it is renamed `GC500_2026_Where_It_Stands_Dec2026` (PowerPoint and PDF).
   - New `checks/word_scan.py <files>` looks for CEO, QBR, 'quarterly business review', 'business review' and 'chief executive' in the text, file names, file properties and the workbook embedded in the page. It is clean on every file going out.
   - Builder and folder names (`ceo/`, `qbr/`, `numbers_qbr.py`, `verify_ceo_v3.py`) are internal and never appear in an output.
+  - Andrew, later: 'Make sure there is no powered by siteiq' and 'Remove the prepared for general manager'. The deck's title slide now reads just the date and the author. `word_scan.py` also looks for SITEIQ, 'powered by', 'general manager' and 'prepared for'; it is clean on every file going out.
 - **Superseded, do not send**: the 4 Dec CEO close-out slides (`ceo/`) and the interim job cost visual page predate the 6 and 7 Dec corrections. The whole-job pack (page, PDF, workbook) replaces both.
